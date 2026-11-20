@@ -11,12 +11,7 @@ public static class SecurityHeadersExtensions
             .UseSecurityHeaders(policies =>
             {
                 policies
-                    .AddDefaultSecurityHeaders()
-                    .AddCrossOriginResourcePolicy(opts =>
-                    {
-                        // this enables service worker to be able to load images
-                        opts.CrossOrigin();
-                    });
+                    .AddDefaultSecurityHeaders();
 
                 if (env.IsDevelopment())
                 {

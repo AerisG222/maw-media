@@ -99,4 +99,23 @@ public class StaticAssetCacheTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Fact]
+    public async Task MediaAssetIsOnlyEmbeddableFromTheSameSite()
+    {
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaRead);
+
+        var response = await client.GetAsync(
+            new Uri(Constants.FILE_NATURE_1.Path, UriKind.Relative),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        // the spa shows thumbnails, teasers and covers as plain <img>, which are
+        // no-cors requests and so subject to this header.  same-site is enough
+        // because the spa and api share mikeandwan.us - which the SameSite=Strict
+        // asset cookie needs anyway.  it was cross-origin while a service worker
+        // fetched the images, and must not drift back to that.
+        Assert.Equal(["same-site"], response.Headers.GetValues("Cross-Origin-Resource-Policy"));
+    }
 }
