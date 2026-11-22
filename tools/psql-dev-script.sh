@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$0")/pg-image.sh"
 PSQLUSER=postgres
 DB=maw_media
 SQLSCRIPT=src/db-postgres/loc2.sql
@@ -10,7 +11,7 @@ podman run -it --rm \
     --volume "/home/mmorano/maw-media/dev/pg-secrets:/secrets" \
     --volume "/home/mmorano/git/maw-media:/code:ro" \
     --security-opt label=disable \
-    docker.io/library/postgres:18-trixie \
+    "${PG_IMAGE}" \
         psql \
         -h localhost \
         -U "${PSQLUSER}" \

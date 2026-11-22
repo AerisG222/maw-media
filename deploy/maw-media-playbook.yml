@@ -1,4 +1,4 @@
-# narrowly focused ansible deployment playbook for www.mikeandwan.us
+# narrowly focused ansible deployment playbook for media.mikeandwan.us
 ---
 - name: Configure Service Account
   hosts: webservers
@@ -28,64 +28,8 @@
   hosts: webservers
   become: true
   become_user: "{{ svcacct_name }}"
-  vars:
-    pod: pod-maw-media
-    img_maw_media: "docker.io/aerisg222/maw-media:latest"
-    img_postgres: "docker.io/library/postgres:18-trixie"
-    img_rclone: "docker.io/rclone/rclone:1.75"
-    img_revgeo: "docker.io/aerisg222/maw-reverse-geocode:latest"
-    container_pg: maw-media-postgres
-    # matches DBNAME in src/db-postgres/deploy.sh
-    db_name: maw_media
-    container_media: maw-media
-    container_rclone: rclone-archive
-    container_revgeo: maw-reverse-geocode
-    dir_localroot: "{{ lookup('env', 'HOME') }}/maw-media/{{ mawenv }}"
-    dir_root: "/home/{{ svcacct_name }}"
-    dir_systemd: "{{ dir_root }}/.config/systemd/user"
-    dir_approot: "{{ dir_root }}/maw-media"
-    dir_pgdata: "{{ dir_approot }}/pg-data"
-    dir_pgsecrets: "{{ dir_approot }}/pg-secrets"
-    dir_pgbackups: "{{ dir_approot }}/pg-backups"
-    # the dump taken immediately before a schema deploy, and deliberately NOT
-    # under pg-backups: the nightly rclone job runs `sync /backups`, so anything
-    # left there is uploaded to drive and, worse, removed from the remote again as
-    # soon as the local copy is pruned.  these are throwaway local safety copies
-    # for a deploy that goes wrong, not archives - a different thing with a
-    # different lifetime, so a different directory.
-    dir_pgpredeploy: "{{ dir_approot }}/pg-predeploy"
-    dir_pgtsearch: "{{ dir_approot }}/pg-tsearch-data"
-    # where the schema scripts are staged on the target before deploy.sh runs
-    # them.  deploy.sh mounts its own working directory into the psql container as
-    # /tmp/context, so it has to be run from the directory it was copied to.
-    dir_dbdeploy: "{{ dir_approot }}/db-deploy"
-    # how many pre-deploy dumps to keep.  small: they exist to undo the deploy you
-    # just ran, and the nightly archive covers anything older
-    keep_predeploy_dumps: 5
-    # where postgres looks for text search dictionaries inside the image.  the
-    # major version is part of the path, so this moves with img_postgres.
-    dir_pgtsearch_dest: "/usr/share/postgresql/18/tsearch_data"
-    dir_mediaassets: "{{ dir_approot }}/media-assets"
-    dir_mediadp: "{{ dir_approot }}/media-data-protection"
-    dir_mediafaces: "{{ dir_approot }}/media-faces"
-    # published place cover images.  served from /assets/covers, which skips the
-    # per file access check, so it is deliberately its own directory rather than
-    # a subdirectory of media-assets.
-    dir_mediaplacecovers: "{{ dir_approot }}/media-place-covers"
-    dir_mediadownload: "{{ dir_approot }}/media-download"
-    dir_mediasecrets: "{{ dir_approot }}/media-secrets"
-    dir_mediaupload: "{{ dir_approot }}/media-upload"
-    dir_rcloneconf: "{{ dir_approot }}/rclone-config"
-    dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"
-    dir_scripts: "{{ dir_approot }}/scripts"
-    dir_podman_secrets: "{{ dir_approot }}/podman-secrets"
-    podman_authfile: "{{dir_podman_secrets}}/auth.json"
-    # the reverse-geocode job's client secret and google api key, passed with
-    # --env-file rather than as arguments, which every user on the host can read
-    dir_revgeo_secrets: "{{ dir_approot }}/reverse-geocode-secrets"
-    file_revgeo_env: "{{ dir_revgeo_secrets }}/reverse-geocode.env"
-    dir_kube: "{{ dir_approot }}/kube"
-    file_kube: "{{ dir_kube }}/kube.yml"
+  vars_files:
+    - vars/maw-media.yml
 
   tasks:
     - name: Create Directories
@@ -112,6 +56,23 @@
         - "{{ dir_scripts }}"
         - "{{ dir_podman_secrets }}"
         - "{{ dir_kube }}"
+
+    # tagged always, so a `--tags db` run checks too
+    - name: Check Postgres Data Versions
+      ansible.builtin.import_tasks: tasks/pg-data-versions.yml
+      tags: [always]
+
+    # without this, raising pg_major and deploying would start the new major on an empty
+    # pg-data/<major> directory: the api would come up against a blank database while
+    # the real data sat untouched in the older directory
+    - name: Ensure Postgres Data Is Ready For This Version
+      ansible.builtin.assert:
+        that: pg_major | int in pg_data_versions or pg_data_older | length == 0
+        fail_msg: >-
+          pg-data holds postgres {{ pg_data_older | max }} data but there is no postgres {{ pg_major }}
+          data yet.  run `./deploy.sh pg-upgrade` to carry it forward
+        quiet: true
+      tags: [always]
 
     - name: Copy Files
       ansible.builtin.copy:
@@ -330,6 +291,9 @@
       ansible.builtin.command:
         cmd: bash deploy.sh "{{ pod }}" "{{ dir_pgsecrets }}"
         chdir: "{{ dir_dbdeploy }}"
+      # the psql client, the same postgres as the server
+      environment:
+        PG_IMAGE: "{{ img_postgres }}"
       register: db_deploy
       changed_when: true
       tags: [db, never]

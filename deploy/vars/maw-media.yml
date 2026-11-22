@@ -1,0 +1,86 @@
+# shared by maw-media-playbook.yml and pg-upgrade-playbook.yml
+---
+pod: pod-maw-media
+
+# the postgres major version is the one setting to change for a postgres upgrade.  the
+# data for each major lives in its own pg-data/<major> directory, so after raising this
+# run `./deploy.sh pg-upgrade` - a plain deploy refuses to start a new major on an
+# empty directory while an older one still holds the data
+pg_major: 19
+
+img_maw_media: "docker.io/aerisg222/maw-media:latest"
+img_postgres: "docker.io/library/postgres:{{ pg_major }}-trixie"
+img_rclone: "docker.io/rclone/rclone:1.76"
+img_revgeo: "docker.io/aerisg222/maw-reverse-geocode:latest"
+container_pg: maw-media-postgres
+# matches DBNAME in src/db-postgres/deploy.sh
+db_name: maw_media
+container_media: maw-media
+container_rclone: rclone-archive
+container_revgeo: maw-reverse-geocode
+# what podman names the running containers - kube play prefixes the pod name
+pg_container_name: "{{ pod }}-{{ container_pg }}"
+www_container_name: "{{ pod }}-{{ container_media }}"
+# how the pod runs postgres (kube.yml.j2): uid 1654 in a keep-id user namespace.  a
+# pg-upgrade writes the new cluster the same way, so it belongs to the same user
+pg_run_user: "1654:0"
+pg_run_userns: "keep-id:uid=1654"
+dir_localroot: "{{ lookup('env', 'HOME') }}/maw-media/{{ mawenv }}"
+dir_root: "/home/{{ svcacct_name }}"
+dir_systemd: "{{ dir_root }}/.config/systemd/user"
+dir_approot: "{{ dir_root }}/maw-media"
+dir_pgdata: "{{ dir_approot }}/pg-data"
+dir_pgsecrets: "{{ dir_approot }}/pg-secrets"
+dir_pgbackups: "{{ dir_approot }}/pg-backups"
+# the dump taken immediately before a schema deploy, and deliberately NOT
+# under pg-backups: the nightly rclone job runs `sync /backups`, so anything
+# left there is uploaded to drive and, worse, removed from the remote again as
+# soon as the local copy is pruned.  these are throwaway local safety copies
+# for a deploy that goes wrong, not archives - a different thing with a
+# different lifetime, so a different directory.
+dir_pgpredeploy: "{{ dir_approot }}/pg-predeploy"
+# working files for pg-upgrade.  not under pg-backups for the same reason, and more:
+# the upgrade keeps role password hashes that the nightly backups leave out
+dir_pgupgrade: "{{ dir_approot }}/pg-upgrade"
+# the schema deploy's full text search scripts, in its order (src/db-postgres/deploy.sh).
+# a pg-upgrade reruns them before restoring the data, as they change objects that
+# pg_dump does not dump - see files/pg-upgrade.sh
+pg_upgrade_predata_scripts:
+  - full-text-search/extension-dict_xsyn.sql
+  - full-text-search/dictionary-xsyn.sql
+  - full-text-search/dictionary-english_hunspell.sql
+  - full-text-search/dictionary-english.sql
+# the text search dictionaries mounted into postgres (see kube.yml.j2), and where the
+# image looks for them.  the major version is part of that path, so it moves with
+# pg_major - and pg-upgrade mounts the same files into the new cluster, which can not
+# restore the dictionaries without them
+dir_pgtsearch: "{{ dir_approot }}/pg-tsearch-data"
+dir_pgtsearch_dest: "/usr/share/postgresql/{{ pg_major }}/tsearch_data"
+# where the schema scripts are staged on the target before deploy.sh runs
+# them.  deploy.sh mounts its own working directory into the psql container as
+# /tmp/context, so it has to be run from the directory it was copied to.
+dir_dbdeploy: "{{ dir_approot }}/db-deploy"
+# how many pre-deploy dumps to keep.  small: they exist to undo the deploy you
+# just ran, and the nightly archive covers anything older
+keep_predeploy_dumps: 5
+dir_mediaassets: "{{ dir_approot }}/media-assets"
+dir_mediadp: "{{ dir_approot }}/media-data-protection"
+dir_mediafaces: "{{ dir_approot }}/media-faces"
+# published place cover images.  served from /assets/covers, which skips the
+# per file access check, so it is deliberately its own directory rather than
+# a subdirectory of media-assets.
+dir_mediaplacecovers: "{{ dir_approot }}/media-place-covers"
+dir_mediadownload: "{{ dir_approot }}/media-download"
+dir_mediasecrets: "{{ dir_approot }}/media-secrets"
+dir_mediaupload: "{{ dir_approot }}/media-upload"
+dir_rcloneconf: "{{ dir_approot }}/rclone-config"
+dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"
+dir_scripts: "{{ dir_approot }}/scripts"
+dir_podman_secrets: "{{ dir_approot }}/podman-secrets"
+podman_authfile: "{{dir_podman_secrets}}/auth.json"
+# the reverse-geocode job's client secret and google api key, passed with
+# --env-file rather than as arguments, which every user on the host can read
+dir_revgeo_secrets: "{{ dir_approot }}/reverse-geocode-secrets"
+file_revgeo_env: "{{ dir_revgeo_secrets }}/reverse-geocode.env"
+dir_kube: "{{ dir_approot }}/kube"
+file_kube: "{{ dir_kube }}/kube.yml"

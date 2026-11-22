@@ -1,12 +1,25 @@
 #!/usr/bin/env python3
 import os
+import re
 import subprocess
+import sys
+from pathlib import Path
 from podman import PodmanClient
 
-POD = 'pod-maw-media'
-PG_IMG = 'docker.io/library/postgres:18-trixie'
-PG_CONTAINER = 'dev-media-pg'
-DATADIR = '/home/mmorano/maw-media/dev'
+# overridable - the pg-upgrade playbook passes these, and they allow trying it on a copy
+POD = os.environ.get('MAW_DEV_POD', 'pod-maw-media')
+
+# the same postgres as staging and prod: pg_major / img_postgres in deploy/vars/maw-media.yml
+def read_pg_image():
+    text = (Path(__file__).resolve().parent.parent / 'deploy' / 'vars' / 'maw-media.yml').read_text()
+    major = re.search(r'^pg_major:\s*(\d+)', text, re.MULTILINE).group(1)
+    image = re.search(r'^img_postgres:\s*"?([^"\n]+)"?', text, re.MULTILINE).group(1)
+
+    return int(major), image.replace('{{ pg_major }}', major)
+
+PG_MAJOR, PG_IMG = read_pg_image()
+PG_CONTAINER = os.environ.get('MAW_DEV_PG_CONTAINER', 'dev-media-pg')
+DATADIR = os.environ.get('MAW_DEV_DIR', '/home/mmorano/maw-media/dev')
 PGDATA = f"{DATADIR}/pg-data"
 PGPWD = f"{DATADIR}/pg-secrets"
 
@@ -17,7 +30,7 @@ PGPWD = f"{DATADIR}/pg-secrets"
 # StopWords = english, which reads english.stop from there.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TSEARCH_SRC = f"{REPO_ROOT}/src/db-postgres/tsearch_data"
-TSEARCH_DEST = '/usr/share/postgresql/18/tsearch_data'
+TSEARCH_DEST = f'/usr/share/postgresql/{PG_MAJOR}/tsearch_data'
 TSEARCH_FILES = ['en_us.dict', 'en_us.affix', 'maw_media_xsyn.rules']
 
 # make sure we start the podman service which is needed by the python api
@@ -41,6 +54,16 @@ pod.start()
 
 if not os.path.exists(PGDATA):
     os.makedirs(PGDATA)
+
+# each major keeps its data in pg-data/<major>.  creating the container for a newer major
+# while only older data exists would start it on an empty database, so stop and point at
+# the upgrade instead - the same guard the deploy has
+versions = [int(d) for d in os.listdir(PGDATA) if d.isdigit()]
+older = [v for v in versions if v < PG_MAJOR]
+
+if PG_MAJOR not in versions and older and not client.containers.exists(PG_CONTAINER):
+    sys.exit(f"pg-data holds postgres {max(older)} data but there is no postgres {PG_MAJOR} data yet - "
+             f"run ./deploy.sh pg-upgrade in deploy/ and pick dev")
 
 client.images.pull(PG_IMG)
 

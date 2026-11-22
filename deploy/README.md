@@ -69,6 +69,56 @@ podman exec -i pod-maw-media-maw-media-postgres \
     < ~/maw-media/pg-predeploy/maw_media.predeploy.<timestamp>.dump
 ```
 
+## Upgrading Postgres
+
+Each postgres major keeps its data in its own directory (`pg-data/<major>`), and the upgrade carries the data
+across with a dump and restore:
+
+1. Set `pg_major` in `vars/maw-media.yml` to the new version (check the release notes' incompatibilities first)
+2. `./deploy.sh pg-upgrade` and pick the environment - dev first, then staging, then prod
+
+`dev` upgrades the local dev pod (the one `tools/db-dev-start.py` creates) with the same playbook, through
+`inventories/dev.yml` and `vars/dev.yml` - it runs as you, needs no become password, and recreates the dev
+container on the new image instead of deploying.  Stop the dev api (`dotnet run`) first: nothing stops it for
+you, and anything it writes after the dump is lost.  The dev tools, the test harness and the schema deploy all
+read `pg_major` from the same vars file, so every environment agrees on the version, and `db-dev-start.py`
+has the same guard as the deploy below.
+
+The site is down for a few minutes while it:
+
+1. stops the api and dumps the old database with the new version's tools, into `pg-upgrade/<old>-to-<new>-<time>`
+2. stops postgres and restores into a new cluster, then checks every role, table row count, sequence and the
+   text search setup against the dump
+3. moves the new cluster into place as `pg-data/<new>` and starts the new image on it - an application deploy
+   for staging and prod (the schema is carried over by the restore, not redeployed), a new container for dev
+
+If anything fails before that, postgres is restarted on the old version with its data untouched.  A plain
+`./deploy.sh` refuses to start a new `pg_major` while only older data exists, so the upgrade can't be skipped
+by accident.
+
+The text search setup needs two things a dump does not carry, and the upgrade handles both:
+
+- the hunspell and xsyn files (`src/db-postgres/tsearch_data`) are mounted into the new cluster, which can
+  not restore the dictionaries without them
+- `full-text-search/dictionary-english.sql` remaps pg_catalog's `english` configuration and
+  `dictionary-xsyn.sql` configures dict_xsyn's `xsyn` - pg_dump leaves out built-in objects and extension
+  members, so the upgrade reruns the full text search scripts (`pg_upgrade_predata_scripts` in the vars) between
+  the schema and the data, before the materialized views compute their search vectors
+
+The same is true of the nightly and pre-deploy dumps: restoring one into a new, empty cluster leaves `english`
+stock.  Run the schema deploy after such a restore - it remaps `english` and rebuilds `media.category_search`.
+
+Settings made with `ALTER SYSTEM` are not carried over - the upgrade lists any it finds so they can be reapplied.
+
+Afterwards, the old data stays in `pg-data/<old>`:
+
+- to roll back: set `pg_major` back and `./deploy.sh` - for dev, `podman rm -f dev-media-pg && tools/db-dev-start.py`
+  (changes made since the upgrade are lost).  remove `pg-data/<new>` before upgrading again
+- once happy: as the service account, `podman unshare rm -rf ~/maw-media/pg-data/<old> ~/maw-media/pg-upgrade/<run>`
+
+When raising `pg_major`, also rerun `src/db-postgres/gen-tsearch-data.sh` and commit any change to the
+dictionaries (for 19 they came out identical).
+
 ## Control Node Setup
 
 1. Make sure python/pip are installed

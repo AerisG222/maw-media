@@ -16,7 +16,9 @@
 # nothing here touches it.
 set -euo pipefail
 
-IMAGE="docker.io/library/postgres:18-trixie"
+# the same postgres as everything else, from pg_major in deploy/vars/maw-media.yml
+source "$(dirname "${BASH_SOURCE[0]}")/../../tools/pg-image.sh"
+IMAGE="${PG_IMAGE}"
 OUTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tsearch_data"
 
 # the build noise goes to stderr so that stdout carries nothing but the tar

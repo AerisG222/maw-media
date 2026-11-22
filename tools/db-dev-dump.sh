@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$0")/pg-image.sh"
 PSQLUSER=postgres
 DB=maw_media
 
@@ -7,7 +8,7 @@ podman run --rm \
     --name dev-media-pg-dumpall \
     --env "POSTGRES_PASSWORD_FILE=/secrets/psql-${PSQLUSER}" \
     --volume "/home/mmorano/maw-media/dev/pg-secrets:/secrets" \
-    docker.io/library/postgres:18-trixie \
+    "${PG_IMAGE}" \
         pg_dumpall \
             -h localhost \
             -U "${PSQLUSER}" \
@@ -19,7 +20,7 @@ podman run --rm \
     --name dev-media-pg-dump \
     --env "POSTGRES_PASSWORD_FILE=/secrets/psql-${PSQLUSER}" \
     --volume "/home/mmorano/maw-media/dev/pg-secrets:/secrets" \
-    docker.io/library/postgres:18-trixie \
+    "${PG_IMAGE}" \
         pg_dump \
             -Fc \
             -h localhost \

@@ -2,7 +2,12 @@
 PROJ_ROOT=~/git/maw-media
 POD=integration-test-media-pod
 CON=integration-test-media-pgsql
-PGIMG="docker.io/library/postgres:18-trixie"
+# the same postgres as dev, staging and prod (pg_major in deploy/vars/maw-media.yml).
+# from PROJ_ROOT, as this runs from the test output directory.  exported for deploy.sh,
+# which takes its psql client from it
+source "${PROJ_ROOT}/tools/pg-image.sh"
+export PG_IMAGE
+PGIMG="${PG_IMAGE}"
 PWDDIR="$(pwd)/media-testing/pgpwd"
 
 # the full text search config needs the hunspell dictionaries and the xsyn rules
@@ -10,7 +15,7 @@ PWDDIR="$(pwd)/media-testing/pgpwd"
 # directory - a directory mount would hide the stock contents, and the
 # english_hunspell dictionary reads english.stop from there.
 TSEARCH_SRC="${PROJ_ROOT}/src/db-postgres/tsearch_data"
-TSEARCH_DEST="/usr/share/postgresql/18/tsearch_data"
+TSEARCH_DEST="/usr/share/postgresql/${PG_MAJOR}/tsearch_data"
 PGPWD=$(gpg --gen-random --armor 1 24 | base64)
 MEDIAPWD=$(gpg --gen-random --armor 1 24 | base64)
 
