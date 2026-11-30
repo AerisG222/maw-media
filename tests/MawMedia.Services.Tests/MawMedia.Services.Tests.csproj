@@ -21,7 +21,7 @@
         <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
         <PackageReference Include="Npgsql" />
         <PackageReference Include="Npgsql.NodaTime" />
-        <PackageReference Include="xunit.v3.mtp-v2" />
+        <PackageReference Include="xunit.v3" />
     </ItemGroup>
 
     <ItemGroup>
