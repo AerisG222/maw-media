@@ -1,5 +1,12 @@
 ---
 title: MaW Media Schema ERD
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
 ---
 erDiagram
     %% generated from src/db-postgres/tables/*.sql - all tables live in the `media` schema
@@ -333,3 +340,17 @@ erDiagram
     user ||--o{ clan : "created_by"
     clan ||--o{ clan_person : "clan_id"
     person ||--o{ clan_person : "person_id"
+
+    %% ---------------------------------------------------------------- styling (colour per area)
+
+    classDef access   fill:#3b2a4d,stroke:#b48ead,color:#eceff4
+    classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
+    classDef media    fill:#1f3447,stroke:#81a1c1,color:#eceff4
+    classDef place    fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4
+    classDef people   fill:#4a2626,stroke:#bf616a,color:#eceff4
+
+    class external_identity,user,role,user_role access
+    class category,category_role,category_favorite,category_media category
+    class type,scale,media,file,media_role,comment,favorite media
+    class location,point_of_interest,place_kind,place,place_alias place
+    class person_status,person,face,person_favorite,clan,clan_person people
