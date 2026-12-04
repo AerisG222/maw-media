@@ -1,0 +1,91 @@
+---
+title: MaW Media Schema ERD - place
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    location {
+        UUID id PK
+        NUMERIC(8_6) latitude UK "unique with longitude"
+        NUMERIC(9_6) longitude UK
+        UUID place_id FK "nullable; deepest resolved place"
+        TIMESTAMPTZ lookup_date
+        TEXT formatted_address
+        TEXT administrative_area_level_1
+        TEXT administrative_area_level_2
+        TEXT administrative_area_level_3
+        TEXT country
+        TEXT locality
+        TEXT neighborhood
+        TEXT sub_locality_level_1
+        TEXT sub_locality_level_2
+        TEXT postal_code
+        TEXT postal_code_suffix
+        TEXT premise
+        TEXT route
+        TEXT street_number
+        TEXT sub_premise
+    }
+
+    point_of_interest {
+        UUID location_id PK, FK
+        TEXT type PK
+        TEXT name
+    }
+
+    place_kind {
+        TEXT code PK
+        TEXT label
+        SMALLINT level UK
+    }
+
+    %% cover_* columns are added in place_2.sql (fk cycle place -> media -> location -> place)
+    place {
+        UUID id PK
+        UUID parent_id FK "nullable; null only for countries"
+        TEXT kind FK
+        TEXT name
+        TEXT slug UK "unique with parent_id, nulls not distinct"
+        TIMESTAMPTZ created
+        TIMESTAMPTZ modified
+        UUID cover_media_id FK "nullable"
+        UUID cover_file_id "nullable; no fk"
+        TIMESTAMPTZ cover_created
+        UUID cover_created_by FK "nullable"
+    }
+
+    %% no pk; (kind, parent_place_id, match_key) unique, nulls not distinct
+    place_alias {
+        UUID place_id FK
+        TEXT kind FK, UK
+        UUID parent_place_id FK, UK "nullable"
+        TEXT match_key UK
+        TIMESTAMPTZ created
+    }
+
+    %% relationships
+    location |o--o{ media : "location_id"
+    location |o--o{ media : "location_override_id"
+    location ||--o{ point_of_interest : "location_id"
+    place |o--o{ location : "place_id"
+    place |o--o{ place : "parent_id"
+    place_kind ||--o{ place : "kind"
+    media |o--o{ place : "cover_media_id"
+    user |o--o{ place : "cover_created_by"
+    place ||--o{ place_alias : "place_id"
+    place |o--o{ place_alias : "parent_place_id"
+    place_kind ||--o{ place_alias : "kind"
+
+    classDef place fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4
+    classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
+    classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
+    class location,point_of_interest,place_kind,place,place_alias place
+    class user access_ref
+    class media media_ref

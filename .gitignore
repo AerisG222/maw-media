@@ -25,7 +25,7 @@ hosting/.~lock.architecture.odg#
 
 tests/MawMedia.Services.Tests/media-testing
 *.dump
-src/db-postgres/design.svg
+**/__pycache__
 
 # python env for deployment
 .ansible

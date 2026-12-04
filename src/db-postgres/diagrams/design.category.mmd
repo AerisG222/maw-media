@@ -1,0 +1,68 @@
+---
+title: MaW Media Schema ERD - category
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    category {
+        UUID id PK
+        TEXT name
+        TEXT slug UK "unique with year"
+        DATE effective_date
+        SMALLINT year UK "generated from effective_date"
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ modified
+        UUID modified_by FK
+    }
+
+    category_role {
+        UUID category_id PK, FK
+        UUID role_id PK, FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+    }
+
+    category_favorite {
+        UUID created_by PK, FK
+        UUID category_id PK, FK
+        TIMESTAMPTZ created
+    }
+
+    category_media {
+        UUID category_id PK, FK
+        UUID media_id PK, FK
+        TEXT slug UK "unique with category_id"
+        BOOLEAN is_teaser
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ modified
+        UUID modified_by FK
+    }
+
+    %% relationships
+    user ||--o{ category : "created_by"
+    user ||--o{ category : "modified_by"
+    category ||--o{ category_role : "category_id"
+    role ||--o{ category_role : "role_id"
+    user ||--o{ category_role : "created_by"
+    category ||--o{ category_favorite : "category_id"
+    user ||--o{ category_favorite : "created_by"
+    category ||--o{ category_media : "category_id"
+    media ||--o{ category_media : "media_id"
+    user ||--o{ category_media : "created_by"
+    user ||--o{ category_media : "modified_by"
+
+    classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
+    classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
+    classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
+    class category,category_role,category_favorite,category_media category
+    class role,user access_ref
+    class media media_ref

@@ -1,0 +1,81 @@
+---
+title: MaW Media Schema ERD - people
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    person_status {
+        TEXT code PK
+        TEXT label
+        TEXT description
+        INTEGER sort_order
+    }
+
+    person {
+        UUID id PK
+        TEXT name "null until labelled"
+        TEXT slug UK
+        TEXT status_code FK "nullable; null once named"
+        UUID preferred_face_id "display hint; no fk"
+        INTEGER face_count
+        BIGINT source_revision
+        TIMESTAMPTZ source_modified
+        TIMESTAMPTZ published
+    }
+
+    face {
+        UUID id PK
+        UUID media_id FK
+        UUID person_id FK "nullable; on delete set null"
+        NUMERIC(7_6) box_x "normalised 0..1"
+        NUMERIC(7_6) box_y
+        NUMERIC(7_6) box_width
+        NUMERIC(7_6) box_height
+        REAL detection_score
+        BIGINT source_revision
+        TIMESTAMPTZ published
+    }
+
+    person_favorite {
+        UUID created_by PK, FK
+        UUID person_id PK, FK "on delete cascade"
+        TIMESTAMPTZ created
+    }
+
+    %% private to its creator
+    clan {
+        UUID id PK
+        TEXT name UK "unique per created_by, case/trim insensitive"
+        UUID created_by FK, UK
+        TIMESTAMPTZ created
+        TIMESTAMPTZ modified
+    }
+
+    clan_person {
+        UUID clan_id PK, FK "on delete cascade"
+        UUID person_id PK, FK "on delete cascade"
+    }
+
+    %% relationships
+    person_status |o--o{ person : "status_code"
+    media ||--o{ face : "media_id"
+    person |o--o{ face : "person_id"
+    person ||--o{ person_favorite : "person_id"
+    user ||--o{ person_favorite : "created_by"
+    user ||--o{ clan : "created_by"
+    clan ||--o{ clan_person : "clan_id"
+    person ||--o{ clan_person : "person_id"
+
+    classDef people fill:#4a2626,stroke:#bf616a,color:#eceff4
+    classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
+    classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
+    class person_status,person,face,person_favorite,clan,clan_person people
+    class user access_ref
+    class media media_ref

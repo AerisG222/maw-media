@@ -1,0 +1,115 @@
+---
+title: MaW Media Schema ERD - media
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    type {
+        UUID id PK
+        TEXT code UK
+    }
+
+    %% qqvg    ( 160 x  120)
+    %% qvg     ( 320 x  240)
+    %% nhd     ( 640 x  360)
+    %% hd      (1280 x  720)
+    %% full_hd (1920 x 1080)
+    %% qhd     (2560 x 1440)
+    %% 4k      (3840 x 2160)
+    %% 5k      (5120 x 2880)  - skip for now
+    %% 8k      (7680 × 4320)  - skip for now
+    %% src     ?
+    scale {
+        UUID id PK
+        TEXT code UK
+        INTEGER width
+        INTEGER height
+        BOOLEAN fills_dimensions
+    }
+
+    media {
+        UUID id PK
+        UUID type_id FK
+        UUID location_id FK "nullable"
+        UUID location_override_id FK "nullable; wins over location_id"
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ modified
+        UUID modified_by FK
+        REAL duration
+        JSONB metadata
+        NUMERIC(8_6) exif_latitude "generated from metadata"
+        NUMERIC(9_6) exif_longitude "generated from metadata"
+    }
+
+    file {
+        UUID id PK
+        UUID media_id FK, UK "unique with type_id, scale_id"
+        UUID type_id FK, UK
+        UUID scale_id FK, UK
+        INTEGER width
+        INTEGER height
+        BIGINT bytes
+        TEXT path
+    }
+
+    %% allow list narrowing the roles a category grants; no rows = follow category
+    media_role {
+        UUID media_id PK, FK "on delete cascade"
+        UUID role_id PK, FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+    }
+
+    comment {
+        UUID id PK
+        UUID media_id FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ modified
+        TEXT body
+    }
+
+    favorite {
+        UUID media_id PK, FK
+        UUID created_by PK, FK
+        TIMESTAMPTZ created
+    }
+
+    %% relationships
+    media ||--o{ category_media : "media_id"
+    type ||--o{ media : "type_id"
+    location |o--o{ media : "location_id"
+    location |o--o{ media : "location_override_id"
+    user ||--o{ media : "created_by"
+    user ||--o{ media : "modified_by"
+    media ||--o{ file : "media_id"
+    type ||--o{ file : "type_id"
+    scale ||--o{ file : "scale_id"
+    media ||--o{ media_role : "media_id"
+    role ||--o{ media_role : "role_id"
+    user ||--o{ media_role : "created_by"
+    media ||--o{ comment : "media_id"
+    user ||--o{ comment : "created_by"
+    media ||--o{ favorite : "media_id"
+    user ||--o{ favorite : "created_by"
+    media |o--o{ place : "cover_media_id"
+    media ||--o{ face : "media_id"
+
+    classDef media fill:#1f3447,stroke:#81a1c1,color:#eceff4
+    classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
+    classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
+    classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
+    classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
+    class type,scale,media,file,media_role,comment,favorite media
+    class role,user access_ref
+    class category_media category_ref
+    class face people_ref
+    class location,place place_ref

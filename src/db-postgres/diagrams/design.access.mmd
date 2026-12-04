@@ -1,0 +1,86 @@
+---
+title: MaW Media Schema ERD - access
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    %% external_id = nameidentifier
+    external_identity {
+        TEXT external_id PK
+        UUID user_id FK "nullable"
+        TIMESTAMPTZ created
+        TIMESTAMPTZ modified
+        TEXT name
+        TEXT email
+        BOOLEAN email_verified
+        TEXT given_name
+        TEXT surname
+        TEXT picture
+    }
+
+    user {
+        UUID id PK
+        TIMESTAMPTZ created
+        TIMESTAMPTZ modified
+        TEXT name
+        TEXT email
+        BOOLEAN email_verified
+        TEXT given_name
+        TEXT surname
+        TEXT picture_url
+    }
+
+    role {
+        UUID id PK
+        TEXT name UK
+        TIMESTAMPTZ created
+        UUID created_by FK
+    }
+
+    user_role {
+        UUID user_id PK, FK
+        UUID role_id PK, FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+    }
+
+    %% relationships
+    user |o--o{ external_identity : "user_id"
+    user ||--o{ role : "created_by"
+    user ||--o{ user_role : "user_id"
+    role ||--o{ user_role : "role_id"
+    user ||--o{ user_role : "created_by"
+    user ||--o{ category : "created_by"
+    user ||--o{ category : "modified_by"
+    role ||--o{ category_role : "role_id"
+    user ||--o{ category_role : "created_by"
+    user ||--o{ category_favorite : "created_by"
+    user ||--o{ category_media : "created_by"
+    user ||--o{ category_media : "modified_by"
+    user ||--o{ media : "created_by"
+    user ||--o{ media : "modified_by"
+    role ||--o{ media_role : "role_id"
+    user ||--o{ media_role : "created_by"
+    user ||--o{ comment : "created_by"
+    user ||--o{ favorite : "created_by"
+    user |o--o{ place : "cover_created_by"
+    user ||--o{ person_favorite : "created_by"
+    user ||--o{ clan : "created_by"
+
+    classDef access fill:#3b2a4d,stroke:#b48ead,color:#eceff4
+    classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
+    classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
+    classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
+    classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
+    class external_identity,user,role,user_role access
+    class category,category_favorite,category_media,category_role category_ref
+    class comment,favorite,media,media_role media_ref
+    class clan,person_favorite people_ref
+    class place place_ref
