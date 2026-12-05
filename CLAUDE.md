@@ -26,8 +26,11 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 - test: `dotnet test` (Microsoft.Testing.Platform, xunit v3). The fixture runs
   `test-up.sh`, which starts a throwaway podman postgres on port 9876 and deploys
   the schema with `src/db-postgres/deploy.sh`; needs podman and gpg.
+- run locally: `tools/db-dev-start.py` starts the dev postgres pod;
+  `tools/media-dev-start.sh` (run from `tools/`) loads the dev env file and runs the api
 - schema diagrams: `python3 src/db-postgres/gen-area-diagrams.py` - splits `design.mmd` into
-  per area diagrams and renders all of them to `src/db-postgres/diagrams/`
+  per area diagrams and renders all of them to `src/db-postgres/diagrams/` (rendering
+  uses `npx @mermaid-js/mermaid-cli`, so it needs node)
 - the postgres image/version for dev, test, staging and prod all come from
   `pg_major` in `deploy/vars/maw-media.yml` via `tools/pg-image.sh` - change it there only
 

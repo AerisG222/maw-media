@@ -25,7 +25,8 @@
 -- screen can show the current choice and a re-publish can redo it without asking
 -- again.  cover_file_id records the exact rendition that was copied, which is what
 -- makes it possible to tell later whether a cover predates a change to the
--- rendition pipeline.
+-- rendition pipeline.  it has no foreign key to media.file: deploy.sh runs this
+-- script before tables/media.file.sql, so media.file does not exist yet here.
 --
 -- there is no column naming the file.  it is always {place_id}.avif, derivable
 -- from the row itself, which is the same choice media.face makes for its crops -
