@@ -64,6 +64,13 @@ BEGIN
     -- see if there is a location that is very close, that has loaded metadata
     -- if it does, then let's copy the metadata into a new record (primarily
     -- to avoid potential costs for calling the google geocoding API)
+    --
+    -- the ABS() tolerance is deliberate.  it cannot use the unique (latitude,
+    -- longitude) index, but the same coordinate arrives with different last
+    -- digits from different applications, and an exact match misses it.  every
+    -- miss is a fresh paid geocoder lookup - this has cost real money before - so
+    -- rewriting it as an exact comparison is a correctness change with a billing
+    -- consequence, not an index optimisation.
     SELECT
         l.id
     INTO

@@ -14,6 +14,13 @@ RETURNS TABLE
 )
 AS $$
 BEGIN
+    -- deliberately counts the whole library, including categories the caller
+    -- cannot see: the stats page shows the size of the collection, not the
+    -- caller's slice of it.  what keeps this from being a leak is that an
+    -- inaccessible category contributes only its numbers - its name and id are
+    -- replaced by the 'Other' plug (category_id NULL) so the totals still add up.
+    -- a change that would expose an inaccessible category's name or id *is* a
+    -- leak; filtering the totals down to user_category is not a fix.
     RETURN QUERY
     WITH cat_stats AS
     (

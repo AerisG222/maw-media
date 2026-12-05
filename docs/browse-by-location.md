@@ -1,7 +1,7 @@
 # Browse by Location
 
 Status: **all phases complete.** Remaining optional work: `rename_place`, and the judgement calls in section 11
-Last updated: 2026-09-03
+Last updated: 2026-12-05 (media type filter, restricted media and covers)
 
 Lets a user pick a country, state, or city and see the media and categories from
 it - the location equivalent of the person/clan browse added in `c9bf927`.
@@ -571,8 +571,12 @@ stated reason the measurement contradicts should not ship.
 | `GET /places?parent={id}&kind=&q=` | `MediaReader` |
 | `GET /places/{id:guid}` | `MediaReader` |
 | `GET /places/{id:guid}/ancestors` | `MediaReader` |
-| `GET /places/{id:guid}/media?o=&f=&seed=` | `MediaReader` |
-| `GET /places/{id:guid}/categories?o=&f=` | `MediaReader` |
+| `GET /places/{id:guid}/media?o=&f=&seed=&t=` | `MediaReader` |
+| `GET /places/{id:guid}/categories?o=&f=&t=` | `MediaReader` |
+
+`t` (added 2026-10-31, `373b776`) narrows either listing to `photo` or `video`;
+any other value is a 400 rather than an empty page (`Routes/Extensions/MediaTypeFilter.cs`).
+The person, clan and search listings take the same parameter.
 
 The listing returns an **empty array**, not 404, when a place has no visible
 children - a place whose children the caller cannot see is legitimately a leaf to
@@ -585,7 +589,8 @@ locations lacking metadata" for the correction worker, and
 media browsing and must not be handed the correction worker's permissions.
 
 Reuse the person routes' 404-vs-empty rule verbatim: 404 on an empty first page
-with no filter; the favorites filter is exempt; `seed` is not exempt.
+with no filter; the favorites filter and the media type filter (`t`) are exempt;
+`seed` is not exempt.
 
 `Category.cs` - the `MediaCount` comment says "only the person/clan category
 views populate it"; update it to include places.
@@ -835,6 +840,13 @@ access check** the rest of `/assets` applies.
 
 Browsing needs no new endpoint - `GET /places/{id}/media` already lists exactly
 the candidates.
+
+A **restricted media cannot be a cover** (added 2026-10-06, `9f851d8`): a cover is
+shown to everyone browsing the place, a wider audience than the media's own. The
+refusal happens before the rendition is published, and `media.set_place_cover`
+refuses it again for any caller that skips the check. Restricting a media that is
+already a cover is refused with reason `place_cover`. See
+`docs/media-restrictions.md`, section 3 ("Routes with a wider audience").
 
 | route | authorization |
 |---|---|

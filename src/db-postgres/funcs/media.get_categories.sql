@@ -56,6 +56,13 @@ BEGIN
         WHERE
             (_id IS NULL OR c.id = _id)
             AND (_year IS NULL OR c.year = _year)
+            -- deliberate, not an oversight: the casts defeat
+            -- ix_media_category_modified, but the timestamps clients send back
+            -- differ slightly from the stored ones once they have been through
+            -- another application, so the truncation and the one second margin
+            -- keep a client from re-fetching categories it already has.  an exact
+            -- comparison here is a behaviour change, not a cheap index win - and
+            -- the query is already fast without the index.
             AND (_modified_after IS NULL OR c.modified::timestamptz(3) > (_modified_after::timestamptz(3) + INTERVAL '1 seconds'))
     ),
     types AS

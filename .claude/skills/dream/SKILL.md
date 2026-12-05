@@ -66,7 +66,7 @@ when cheap:
 - `src/db-postgres/design.mmd` vs `src/db-postgres/tables/*.sql` - every table,
   column, primary / unique key and foreign key; every table must also appear in
   one `class ... <area>` line. Update the diagram if needed and then try
-  `src/db-postgres/build-diagram.sh`; if rendering is unavailable, say so.
+  `python3 src/db-postgres/gen-area-diagrams.py`; if rendering is unavailable, say so.
 - `src/db-postgres/deploy.sh` queue vs the `.sql` files on disk - every file is
   queued exactly once, and nothing queued is missing.
 - `docs/*.md` - does the `Status` / `Last updated` header and the content still

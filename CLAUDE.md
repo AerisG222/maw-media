@@ -26,7 +26,7 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 - test: `dotnet test` (Microsoft.Testing.Platform, xunit v3). The fixture runs
   `test-up.sh`, which starts a throwaway podman postgres on port 9876 and deploys
   the schema with `src/db-postgres/deploy.sh`; needs podman and gpg.
-- schema diagrams: `src/db-postgres/build-diagram.sh` - splits `design.mmd` into
+- schema diagrams: `python3 src/db-postgres/gen-area-diagrams.py` - splits `design.mmd` into
   per area diagrams and renders all of them to `src/db-postgres/diagrams/`
 - the postgres image/version for dev, test, staging and prod all come from
   `pg_major` in `deploy/vars/maw-media.yml` via `tools/pg-image.sh` - change it there only
@@ -41,6 +41,10 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
   touching place.
 - Every script is re-runnable: `CREATE ... IF NOT EXISTS`, `CREATE OR REPLACE`, and
   `DO` blocks that check `pg_indexes` / `pg_constraint` before adding.
+- Changing a function's parameters makes `CREATE OR REPLACE` add an overload, so the
+  file first drops the previous signature spelled out in full:
+  `DROP FUNCTION IF EXISTS media.f(UUID, INTEGER, ...)` - never the bare name, which
+  is ambiguous once both exist.
 - Changes to an existing table are appended as dated blocks:
   `-- YYYY-MM-DD - begin - <what>` ... `-- YYYY-MM-DD - end - <what>`, with the why.
 - Naming: `pk_`, `fk_`, `uq_`, `ix_`, `ck_` + `media_<table>` + `$`-separated
@@ -58,12 +62,16 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 - The comments in these files are the primary record of *why* - keep them, and
   extend them when behaviour changes.
 - When tables change, update `design.mmd` (and its `class ... <area>` lines) and rerun
-  `build-diagram.sh`.
+  `gen-area-diagrams.py`.
 
 ## C# conventions
 
 - `TreatWarningsAsErrors`, nullable on, runtime async on (`Directory.Build.props`).
 - Central package management: versions live only in `Directory.Packages.props`.
+- Don't reference `Microsoft.Extensions.Logging.Abstractions` or `Microsoft.Extensions.Options`
+  directly - .NET 11 ships them with the framework, and a direct reference brings
+  back a second logging source generator (CS0757). Fix NU1510 by removing the
+  reference, never by suppressing it.
 - Seal types not designed for inheritance.
 
 ## Knowledge upkeep

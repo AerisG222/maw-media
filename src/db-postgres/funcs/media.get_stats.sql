@@ -14,6 +14,10 @@ RETURNS TABLE
 )
 AS $$
 BEGIN
+    -- deliberately library wide, so _user_id is unused: the stats page shows the
+    -- size of the whole collection, including categories the caller cannot see.
+    -- only aggregates leave here, never a category's name or id.  see
+    -- media.get_stats_for_year, which has the same rule and the 'Other' plug.
     RETURN QUERY
     WITH category_counts AS
     (
