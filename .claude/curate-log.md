@@ -1,7 +1,8 @@
-# dream log
+# curate log
 
-Runs of `/dream` (`.claude/skills/dream/SKILL.md`), newest last. Each entry
-names the last commit it reviewed; the next run starts from there.
+Runs of `/curate` (from `maw-agent-skills`; repo checks in `.claude/curate.md`),
+newest last. Each entry names the last commit it reviewed; the next run starts
+from there. The first entry was made by this repo's earlier `/dream` skill.
 
 ## 2026-12-05 - 61c3440
 

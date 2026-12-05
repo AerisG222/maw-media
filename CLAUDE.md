@@ -86,8 +86,9 @@ Put each piece of knowledge in the closest durable home:
 | user preferences, unsettled decisions | Claude's private memory |
 
 When a session settles something non-obvious, record it in one of these before
-finishing. `/dream` (`.claude/skills/dream/`) periodically verifies, promotes and
-prunes all of this; its runs are logged in `.claude/dream-log.md`.
+finishing. `/curate` (a user-level skill from the `maw-agent-skills` repo)
+periodically verifies, promotes and prunes all of this, using this repo's checks
+in `.claude/curate.md`; its runs are logged in `.claude/curate-log.md`.
 
 ## Commits
 
