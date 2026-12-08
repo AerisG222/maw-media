@@ -90,7 +90,20 @@ BEGIN
     --
     -- the known exception is video: QuickTime stores CreateDate in UTC, so a
     -- video sorts a few hours away from photos taken alongside it.
-    ORDER BY mic.created;
+    --
+    -- 2026-12-08 - the publisher now writes the instant of capture instead:
+    -- the date with its sub-seconds and its offset from utc, which also puts
+    -- videos in their place and survives a camera's clock setting changing
+    -- partway through a shoot (a daylight saving switch reordered an hour of
+    -- one).  media published before then keep the camera's clock time.  a
+    -- category is published at once, so its media are all one or the other -
+    -- unless a later publish adds to an older category.
+    --
+    -- the slug breaks ties.  media.created used to stop at the second, so the
+    -- frames of a burst shared one, and with nothing after it postgres was free
+    -- to return them in any order - a different one on another load.  the
+    -- slug is the file name, which a camera numbers in shooting order.
+    ORDER BY mic.created, mic.media_slug;
 END;
 $$ LANGUAGE plpgsql;
 
