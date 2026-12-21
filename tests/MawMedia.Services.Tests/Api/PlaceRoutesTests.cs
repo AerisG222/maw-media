@@ -58,9 +58,9 @@ public class PlaceRoutesTests
     [Fact]
     public async Task GetPlacesRequiresTheMediaReadScope()
     {
-        // the geocode maintenance scope must not open the browse, or a browse
-        // client would be handed the correction worker's permissions
-        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationRead);
+        // the place administration scope must not open the browse, or a browse
+        // client would be handed admin permissions
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationWrite);
 
         var response = await client.GetAsync(ROUTE_LIST, TestContext.Current.CancellationToken);
 

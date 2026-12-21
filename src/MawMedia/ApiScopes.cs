@@ -9,7 +9,6 @@ public static class ApiScopes
     public const string MediaWrite = "media:write";
     public const string CommentsRead = "comments:read";
     public const string CommentsWrite = "comments:write";
-    public const string LocationRead = "location:read";
     public const string LocationWrite = "location:write";
     public const string StatsRead = "stats:read";
 
@@ -26,8 +25,7 @@ public static class ApiScopes
             [MediaWrite] = "Modify media, GPS overrides and category teasers",
             [CommentsRead] = "Read comments on media",
             [CommentsWrite] = "Add comments to media",
-            [LocationRead] = "Read locations and reverse geocode data",
-            [LocationWrite] = "Update location reverse geocode data",
+            [LocationWrite] = "Administer places and landmark types",
             [StatsRead] = "Read media statistics",
             [FaceRecognitionPublish] = "Publish people and faces from the recognition pipeline",
             [FaceRecognitionRead] = "Read people and faces detected in media"
@@ -43,7 +41,6 @@ public static class ApiScopes
             [AuthorizationPolicies.MediaWriter] = MediaWrite,
             [AuthorizationPolicies.CommentsReader] = CommentsRead,
             [AuthorizationPolicies.CommentsWriter] = CommentsWrite,
-            [AuthorizationPolicies.LocationReader] = LocationRead,
             [AuthorizationPolicies.LocationWriter] = LocationWrite,
             [AuthorizationPolicies.StatsReader] = StatsRead,
             [AuthorizationPolicies.FaceRecognitionPublisher] = FaceRecognitionPublish,

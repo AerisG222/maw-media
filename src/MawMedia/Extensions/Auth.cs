@@ -69,11 +69,6 @@ public static class AuthExtensions
                         .RequireScope(oauth.Qualify(ApiScopes.CommentsWrite))
                 )
                 .AddPolicy(
-                    AuthorizationPolicies.LocationReader, p => p
-                        .RequireAuthenticatedUser()
-                        .RequireScope(oauth.Qualify(ApiScopes.LocationRead))
-                )
-                .AddPolicy(
                     AuthorizationPolicies.LocationWriter, p => p
                         .RequireAuthenticatedUser()
                         .RequireScope(oauth.Qualify(ApiScopes.LocationWrite))

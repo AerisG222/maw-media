@@ -17,10 +17,11 @@ public static class PlaceRoutes
 
     public static RouteGroupBuilder MapPlaceRoutes(this RouteGroupBuilder group)
     {
-        // gated on MediaReader rather than LocationReader.  location:read is the
-        // geocode maintenance scope - it lets the correction worker enumerate
-        // coordinates missing metadata - and browsing is plain media browsing.
-        // reusing it would hand every browse client the worker's permissions.
+        // gated on MediaReader, not a location scope.  location:write is place
+        // administration, and browsing is plain media browsing - reusing it would
+        // hand every browse client admin permissions.  (location:read, which let the
+        // ReverseGeocode tool list coordinates missing metadata, went with its
+        // routes when reverse geocoding became a job - see MawMedia.Jobs.)
 
         // returned whole rather than paged: each request is scoped to one parent,
         // so the largest answer is one country's states or one state's cities

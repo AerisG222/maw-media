@@ -6,10 +6,9 @@ namespace MawMedia.Services.Abstractions;
 //
 // deliberately separate from ILocationRepository, which is the geocode
 // *maintenance* side: that one finds coordinates missing metadata and writes it
-// back, is gated on the location:read / location:write scopes, and hard refuses
+// back, is used only by the reverse-geocode job (MawMedia.Jobs), and hard refuses
 // non-admins.  this is ordinary media browsing gated on media:read.  keeping them
-// apart is what stops a browse client from needing the correction worker's
-// permissions.
+// apart is what stops a browse client from needing the job's permissions.
 //
 // every method is scoped by userId, and a place holding nothing the caller may see
 // simply does not exist as far as this interface is concerned - the same rule

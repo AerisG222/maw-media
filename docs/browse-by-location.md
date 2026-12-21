@@ -587,6 +587,9 @@ drill-ins keep the person routes' 404 rule.
 locations lacking metadata" for the correction worker, and
 `get_locations_without_metadata` hard-refuses non-admins. Browsing is plain
 media browsing and must not be handed the correction worker's permissions.
+(2026-12-21: `location:read` and `LocationReader` are gone - reverse geocoding
+became a job in `MawMedia.Jobs` that reads the database directly, and took its
+`/locations` routes with it. The rule stands for `location:write`.)
 
 Reuse the person routes' 404-vs-empty rule verbatim: 404 on an empty first page
 with no filter; the favorites filter and the media type filter (`t`) are exempt;

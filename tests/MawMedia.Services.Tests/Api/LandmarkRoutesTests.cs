@@ -57,7 +57,7 @@ public class LandmarkRoutesTests
     {
         await Seed();
 
-        using var client = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.LocationRead);
+        using var client = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.LocationWrite);
 
         var response = await client.GetAsync(string.Format(null, route, Constants.MEDIA_PLACE_MA.Id), TestContext.Current.CancellationToken);
 
