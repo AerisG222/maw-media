@@ -1,0 +1,9 @@
+[Unit]
+Description=Fix inaccurate gps locations
+
+# every 15 minutes, as often as the api's background worker used to look
+[Timer]
+OnCalendar=*:0/15
+
+[Install]
+WantedBy=timers.target

@@ -3,17 +3,17 @@ using Microsoft.Extensions.Configuration;
 
 namespace MawMedia.LocationCorrectionWorker;
 
+// one location correction pass, for MawMedia.Jobs to run - see LocationFixer
 public static class IServiceCollectionExtensions
 {
-    public static IServiceCollection AddLocationCorrectionWorker(
+    public static IServiceCollection AddLocationFixer(
         this IServiceCollection services,
         IConfiguration configuration
     )
     {
         services
             .Configure<LocationCorrectionConfig>(configuration.GetSection("LocationCorrection"))
-            .AddScoped<ILocationFixer, LocationFixer>()
-            .AddHostedService<LocationCorrectionWorker>();
+            .AddScoped<ILocationFixer, LocationFixer>();
 
         return services;
     }

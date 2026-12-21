@@ -12,12 +12,21 @@ img_maw_media: "docker.io/aerisg222/maw-media:latest"
 img_postgres: "docker.io/library/postgres:{{ pg_major }}-trixie"
 img_rclone: "docker.io/rclone/rclone:1.76"
 img_revgeo: "docker.io/aerisg222/maw-reverse-geocode:latest"
+# the background jobs (src/MawMedia.Jobs), built from the same commit as img_maw_media
+img_maw_media_jobs: "docker.io/aerisg222/maw-media-jobs:latest"
 container_pg: maw-media-postgres
 # matches DBNAME in src/db-postgres/deploy.sh
 db_name: maw_media
 container_media: maw-media
 container_rclone: rclone-archive
 container_revgeo: maw-reverse-geocode
+container_landmarks: maw-media-landmarks
+container_location_correction: maw-media-location-correction
+# whether the landmarks timer runs.  prod only for now: each pass calls wikipedia and
+# wikidata, and staging has no need to fill its own copy.  the timer is installed
+# everywhere, so it can be started by hand (systemctl --user start
+# maw-media-landmarks.service) - but a deploy leaves it as this says
+landmarks_enabled: "{{ mawenv == 'prod' }}"
 # what podman names the running containers - kube play prefixes the pod name
 pg_container_name: "{{ pod }}-{{ container_pg }}"
 www_container_name: "{{ pod }}-{{ container_media }}"
@@ -72,6 +81,10 @@ dir_mediafaces: "{{ dir_approot }}/media-faces"
 dir_mediaplacecovers: "{{ dir_approot }}/media-place-covers"
 dir_mediadownload: "{{ dir_approot }}/media-download"
 dir_mediasecrets: "{{ dir_approot }}/media-secrets"
+# the jobs' own copy of the database password file.  apart from media-secrets because
+# that is mounted :Z (a label private to the api container) - a job mounting it too
+# would relabel it out from under the api
+dir_jobssecrets: "{{ dir_approot }}/jobs-secrets"
 dir_mediaupload: "{{ dir_approot }}/media-upload"
 dir_rcloneconf: "{{ dir_approot }}/rclone-config"
 dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"

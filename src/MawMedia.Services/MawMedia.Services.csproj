@@ -6,6 +6,7 @@
         <PackageReference Include="Microsoft.Extensions.Hosting" />
         <PackageReference Include="NodaTime.Serialization.SystemTextJson" />
         <PackageReference Include="Npgsql" />
+        <PackageReference Include="Npgsql.NodaTime" />
     </ItemGroup>
 
     <ItemGroup>

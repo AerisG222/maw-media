@@ -13,8 +13,9 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Services/` | repositories (Dapper over `media.*` functions), file stores, upload, zip downloads |
 | `src/MawMedia.Services.Abstractions/`, `src/MawMedia.Models/` | interfaces and models shared across projects |
 | `src/MawMedia.Authorization/` | scope and static asset authorization handlers |
-| `src/MawMedia.LocationCorrectionWorker/` | background worker that fixes inaccurate gps locations |
-| `src/MawMedia.LandmarkWorker/` | background worker that finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
+| `src/MawMedia.Jobs/` | the background jobs, one pass per run: `landmarks`, `location-correction`. Its own image (`Containerfile.jobs`), run by systemd timers beside the api; `tools/jobs-dev-run.sh <job>` on dev |
+| `src/MawMedia.LocationCorrectionWorker/` | the location-correction pass: fixes inaccurate gps locations |
+| `src/MawMedia.LandmarkWorker/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
 | `src/db-postgres/` | the whole schema - see below |
 | `tests/MawMedia.Services.Tests/` | integration tests against a real postgres |
 | `deploy/` | ansible playbooks (app, schema, pg-upgrade) - see `deploy/README.md` |

@@ -1,6 +1,7 @@
 <Solution>
     <Folder Name="/src/">
         <Project Path="src/MawMedia.Authorization/MawMedia.Authorization.csproj" />
+        <Project Path="src/MawMedia.Jobs/MawMedia.Jobs.csproj" />
         <Project Path="src/MawMedia.LandmarkWorker/MawMedia.LandmarkWorker.csproj" />
         <Project Path="src/MawMedia.LocationCorrectionWorker/MawMedia.LocationCorrectionWorker.csproj" />
         <Project Path="src/MawMedia.Models/MawMedia.Models.csproj" />

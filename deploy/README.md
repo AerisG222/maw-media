@@ -69,6 +69,28 @@ podman exec -i pod-maw-media-maw-media-postgres \
     < ~/maw-media/pg-predeploy/maw_media.predeploy.<timestamp>.dump
 ```
 
+## Background jobs
+
+The jobs in `src/MawMedia.Jobs` run from their own image, `maw-media-jobs`, built
+by the same workflow as the api. Each is a one shot container in the api's pod
+(for postgres), started by a systemd user timer:
+
+| timer | runs | where |
+| ----- | ---- | ----- |
+| `maw-media-location-correction.timer` | every 15 minutes | everywhere |
+| `maw-media-landmarks.timer` | hourly | where `landmarks_enabled` (vars/maw-media.yml) is true - prod |
+
+A deploy leaves each timer as the table says. Between deploys:
+
+```
+systemctl --user stop maw-media-landmarks.timer        # pause
+systemctl --user start maw-media-landmarks.service     # run a pass now
+~/maw-media/scripts/logs.sh maw-media-landmarks        # its log
+```
+
+They read the database password from their own copy of the passfile in
+`jobs-secrets/` - see `dir_jobssecrets` for why it is not shared with the api.
+
 ## Upgrading Postgres
 
 Each postgres major keeps its data in its own directory (`pg-data/<major>`), and the upgrade carries the data

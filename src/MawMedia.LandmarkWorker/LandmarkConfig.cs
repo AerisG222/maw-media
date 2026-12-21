@@ -1,14 +1,15 @@
+using MawMedia.Services.Abstractions;
+
 namespace MawMedia.LandmarkWorker;
 
 // the "Landmarks" config section.  the defaults are the production values; see
-// docs/landmarks.md, "The worker", for why each is what it is
+// docs/landmarks.md, "The worker", for why each is what it is.
+//
+// there is no switch to turn the worker on, and no poll interval: it is a job
+// (MawMedia.Jobs landmarks) run by a systemd timer, and the timer is both -
+// see deploy/templates/maw-media-landmarks.timer.j2
 public sealed class LandmarkConfig
 {
-    // off unless turned on, so a deploy never starts calling wikimedia by itself
-    public bool Enabled { get; set; }
-
-    public int PollIntervalInMinutes { get; set; } = 60;
-
     // the budget for one pass, across both wikimedia hosts.  what is left over is
     // picked up by the next pass, so the backlog drains at a steady rate rather
     // than in a burst
@@ -21,19 +22,11 @@ public sealed class LandmarkConfig
 
     public int RefreshAfterDays { get; set; } = 365;
 
-    // wikimedia's user agent policy asks for a way to reach the operator, and
-    // gives clients that do not identify themselves the lowest limits.
-    // {version} is replaced with this assembly's version
-    public string UserAgent { get; set; } = "maw-media/{version} (+https://github.com/AerisG222/maw-media)";
+    // see WikimediaUserAgent - {version} is replaced with the release's version
+    public string UserAgent { get; set; } = WikimediaUserAgent.DefaultTemplate;
 
-    // the user agent as sent - by the worker, and by the api when it fetches a
-    // landmark's summary
-    public string BuildUserAgent() =>
-        UserAgent.Replace(
-            "{version}",
-            typeof(LandmarkConfig).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
-            StringComparison.Ordinal
-        );
+    // the user agent as sent
+    public string BuildUserAgent() => WikimediaUserAgent.Build(UserAgent);
 
     // an admin - every landmark function refuses anyone else.  falls back to
     // LocationCorrection:UserId when not set

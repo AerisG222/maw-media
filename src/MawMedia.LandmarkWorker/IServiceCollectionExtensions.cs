@@ -4,9 +4,10 @@ using Microsoft.Extensions.Options;
 
 namespace MawMedia.LandmarkWorker;
 
+// one landmark pass, for MawMedia.Jobs to run - see LandmarkUpdater
 public static class IServiceCollectionExtensions
 {
-    public static IServiceCollection AddLandmarkWorker(
+    public static IServiceCollection AddLandmarkUpdater(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -24,7 +25,6 @@ public static class IServiceCollectionExtensions
                 }
             })
             .AddScoped<ILandmarkUpdater, LandmarkUpdater>()
-            .AddHostedService<LandmarkWorker>()
             // deliberately no resilience handler - see WikimediaClient
             .AddHttpClient<IWikimediaClient, WikimediaClient>((sp, client) =>
             {

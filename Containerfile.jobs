@@ -1,0 +1,36 @@
+# the maw-media-jobs image: the background jobs (src/MawMedia.Jobs), each run as a
+# one shot container by its own systemd timer - see deploy/templates/maw-media-*.timer.j2.
+# built from the same commit as the api's image (Containerfile), so the two always match
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-amd64 AS build
+WORKDIR /maw-media
+
+# restore
+COPY Directory.Build.props .
+COPY Directory.Packages.props .
+COPY nuget.config .
+COPY src/MawMedia.Jobs/MawMedia.Jobs.csproj src/MawMedia.Jobs/
+COPY src/MawMedia.LandmarkWorker/MawMedia.LandmarkWorker.csproj src/MawMedia.LandmarkWorker/
+COPY src/MawMedia.LocationCorrectionWorker/MawMedia.LocationCorrectionWorker.csproj src/MawMedia.LocationCorrectionWorker/
+COPY src/MawMedia.Models/MawMedia.Models.csproj src/MawMedia.Models/
+COPY src/MawMedia.Services/MawMedia.Services.csproj src/MawMedia.Services/
+COPY src/MawMedia.Services.Abstractions/MawMedia.Services.Abstractions.csproj src/MawMedia.Services.Abstractions/
+RUN dotnet restore --runtime linux-x64 src/MawMedia.Jobs/MawMedia.Jobs.csproj
+
+# build
+COPY src/. src/
+RUN dotnet publish \
+        --no-restore \
+        --no-self-contained \
+        -c Release \
+        -r linux-x64 \
+        -o /build \
+        src/MawMedia.Jobs/MawMedia.Jobs.csproj
+
+
+# build runtime image - no web server, so the plain runtime rather than aspnet
+FROM mcr.microsoft.com/dotnet/runtime:11.0-resolute-chiseled-extra-amd64
+WORKDIR /maw-media-jobs
+
+COPY --from=build /build .
+
+ENTRYPOINT [ "/maw-media-jobs/MawMedia.Jobs" ]

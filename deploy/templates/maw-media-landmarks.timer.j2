@@ -1,0 +1,12 @@
+[Unit]
+Description=Find the landmarks near where photos were taken, a budgeted pass at a time
+
+# hourly: each pass spends at most Landmarks:MaxRequestsPerRun requests, so this sets
+# how fast the backlog drains.  not Persistent - a pass missed while the host was down
+# is simply the next one
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

@@ -5,13 +5,13 @@ using Microsoft.Extensions.Options;
 
 namespace MawMedia.LandmarkWorker;
 
-internal interface ILandmarkUpdater
+public interface ILandmarkUpdater
 {
     Task<LandmarkPass> RunAsync(CancellationToken token = default);
 }
 
 // what one pass did, for the log and for tests
-internal sealed record LandmarkPass(
+public sealed record LandmarkPass(
     int Requests,
     int ClassesFetched,
     int CellsLookedUp,

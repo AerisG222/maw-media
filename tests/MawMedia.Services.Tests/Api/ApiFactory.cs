@@ -56,7 +56,6 @@ public class ApiFactory
             Set("CategoryDownload__RootDirectory", SharedDownloadRoot.Value);
             Set("CategoryDownload__CleanIntervalInMinutes", "60");
             Set("CategoryDownload__MinAgeBeforeDeleteInMinutes", "60");
-            Set("LocationCorrection__UserId", Guid.Empty.ToString());
         }
     }
 

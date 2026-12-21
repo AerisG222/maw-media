@@ -1,0 +1,18 @@
+{
+    "profiles": {
+        "landmarks": {
+            "commandName": "Project",
+            "commandLineArgs": "landmarks",
+            "environmentVariables": {
+                "DOTNET_ENVIRONMENT": "Development"
+            }
+        },
+        "location-correction": {
+            "commandName": "Project",
+            "commandLineArgs": "location-correction",
+            "environmentVariables": {
+                "DOTNET_ENVIRONMENT": "Development"
+            }
+        }
+    }
+}

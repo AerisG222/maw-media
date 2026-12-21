@@ -16,8 +16,30 @@ env:
   IID_FILE: image.iid
 
 jobs:
-  build:
+  # one tag for the run, so the api and jobs images built from a commit carry
+  # the same one
+  tag:
     runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.tag.outputs.value }}
+
+    steps:
+      - name: compute tag
+        id: tag
+        run: echo "value=$(date +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: tag
+    runs-on: ubuntu-latest
+
+    # the api, and the background jobs that run beside it (src/MawMedia.Jobs)
+    strategy:
+      matrix:
+        include:
+          - image: maw-media
+            containerfile: Containerfile
+          - image: maw-media-jobs
+            containerfile: Containerfile.jobs
 
     steps:
       - uses: actions/checkout@v7
@@ -25,16 +47,12 @@ jobs:
       - name: build container image
         run: |
           buildah bud \
-            -f Containerfile \
-            -t maw-media \
+            -f "${{ matrix.containerfile }}" \
+            -t "${{ matrix.image }}" \
             --iidfile "$IID_FILE"
 
       - name: populate image id variable
         run: echo "IID=$(cat $IID_FILE)" >> "$GITHUB_ENV"
-
-      - name: compute tag
-        id: tag
-        run: echo "value=$(date +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
 
       - name: log in to docker hub
         env:
@@ -46,10 +64,10 @@ jobs:
         run: |
           buildah push \
             "${IID}" \
-            docker://aerisg222/maw-media:"${{ steps.tag.outputs.value }}"
+            docker://aerisg222/${{ matrix.image }}:"${{ needs.tag.outputs.value }}"
 
       - name: push image with latest tag
         run: |
           buildah push \
             "${IID}" \
-            docker://aerisg222/maw-media:latest
+            docker://aerisg222/${{ matrix.image }}:latest

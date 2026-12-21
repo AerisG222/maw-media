@@ -46,6 +46,7 @@
         - "{{ dir_pgsecrets }}"
         - "{{ dir_mediaassets }}"
         - "{{ dir_mediasecrets }}"
+        - "{{ dir_jobssecrets }}"
         - "{{ dir_mediadp }}"
         - "{{ dir_mediafaces }}"
         - "{{ dir_mediaplacecovers }}"
@@ -86,6 +87,8 @@
           dest: "{{ dir_mediasecrets }}"
         - src: "{{ dir_localroot }}/media-secrets/npgsql-passfile-svc_maw_media"
           dest: "{{ dir_mediasecrets }}"
+        - src: "{{ dir_localroot }}/media-secrets/npgsql-passfile-svc_maw_media"
+          dest: "{{ dir_jobssecrets }}"
         - src: "{{ dir_localroot }}/rclone-config/rclone.conf"
           dest: "{{ dir_rcloneconf }}"
         - src: "{{ dir_localroot }}/rclone-secrets/rclone-gdrive-serviceaccount.json"
@@ -162,7 +165,7 @@
 
     # u+rw like the other rendered files: these name paths and settings for the
     # service account's jobs, and nothing else on the host has cause to read them
-    - name: Copy DB Maintenance and Reverse Geocode systemd services/timers
+    - name: Copy Maintenance, Reverse Geocode and Job systemd services/timers
       ansible.builtin.template:
         dest: "{{ dir_systemd }}/{{ item.dest }}"
         src: "{{ item.src }}"
@@ -174,6 +177,10 @@
         - { "src": "rclone-archive.timer.j2",    "dest": "rclone-archive.timer" }
         - { "src": "reverse-geocode.service.j2", "dest": "reverse-geocode.service" }
         - { "src": "reverse-geocode.timer.j2",   "dest": "reverse-geocode.timer" }
+        - { "src": "maw-media-landmarks.service.j2",           "dest": "maw-media-landmarks.service" }
+        - { "src": "maw-media-landmarks.timer.j2",             "dest": "maw-media-landmarks.timer" }
+        - { "src": "maw-media-location-correction.service.j2", "dest": "maw-media-location-correction.service" }
+        - { "src": "maw-media-location-correction.timer.j2",   "dest": "maw-media-location-correction.timer" }
 
     - name: Enable Maintenance Systemd Timers
       ansible.builtin.systemd_service:
@@ -186,6 +193,17 @@
         - "pg-maintenance.timer"
         - "rclone-archive.timer"
         - "reverse-geocode.timer"
+        - "maw-media-location-correction.timer"
+
+    # the one job that calls out to someone else's servers, so it runs only where
+    # landmarks_enabled says (vars/maw-media.yml) - and is stopped everywhere else
+    - name: Enable or Disable Landmarks Systemd Timer
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+        name: "maw-media-landmarks.timer"
+        scope: user
+        enabled: "{{ landmarks_enabled | bool }}"
+        state: "{{ 'started' if landmarks_enabled | bool else 'stopped' }}"
 
     - name: Prepare Admin Scripts
       ansible.builtin.template:

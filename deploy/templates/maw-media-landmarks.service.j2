@@ -1,0 +1,16 @@
+[Unit]
+Description=maw-media job to find the landmarks near where photos were taken (docs/landmarks.md)
+# postgres is reached through the pod - with the pod down there is nothing to do, and
+# this should not be what starts it
+After={{ pod }}.service
+Requisite={{ pod }}.service
+
+[Service]
+Type=oneshot
+# a pass is budgeted (Landmarks:MaxRequestsPerRun, 2s apart), so this is only a
+# backstop.  on timeout systemd stops podman run, which passes SIGTERM on, and the job
+# leaves what it was part way through to the next pass
+TimeoutStartSec=45min
+# --restart no / --replace: see rclone-archive.service.j2.  the admin it runs as is
+# the location corrector's (LandmarkConfig.UserId falls back to it)
+ExecStart=podman run --rm --restart no --replace --authfile {{ podman_authfile }} --pull newer --pod {{ pod }} --name {{ container_landmarks }} --user 1654 --tmpfs /tmp --read-only --env MAW_MEDIA_LocationCorrection__UserId={{ location_correction_userid }} --volume {{ dir_jobssecrets }}:/jobs-secrets:ro,Z {{ img_maw_media_jobs }} landmarks

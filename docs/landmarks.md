@@ -231,19 +231,24 @@ finds 3,648 cells and takes about 60 ms.
 
 ## 5. The worker - `src/MawMedia.LandmarkWorker/`
 
-Built the way `MawMedia.LocationCorrectionWorker` is, and hosted in the api the
-same way (`AddLandmarkWorker(builder.Configuration)` in `Program.cs`):
+A job, not part of the api: `MawMedia.Jobs landmarks` (`src/MawMedia.Jobs/`) runs
+one pass and exits. In deploys it runs from the `maw-media-jobs` image, in the
+api's pod, by `maw-media-landmarks.timer` - hourly, and only where
+`landmarks_enabled` says (`deploy/vars/maw-media.yml`: prod). The timer is the
+on / off switch and the poll interval both, so a job can be paused with
+`systemctl --user stop maw-media-landmarks.timer` and a pass run by hand with
+`systemctl --user start maw-media-landmarks.service`. On dev,
+`tools/jobs-dev-run.sh landmarks` runs a pass against the dev database. Location
+correction runs the same way.
 
-- a `BackgroundService` that wakes every `PollIntervalInMinutes`, takes a scope,
-  runs one pass, logs, and sleeps - an exception is logged and the next poll
-  tries again;
 - one pass asks for a batch and works through it until it has spent
   `MaxRequestsPerRun` requests, then stops. What is left is picked up on the next
-  poll, so the backlog **drains over time within a fixed hourly budget** instead
-  of in one burst;
+  pass, so the backlog **drains over time within a fixed hourly budget** instead
+  of in one burst. A pass that fails outright exits 1, which systemd shows as a
+  failed unit; the next one tries again;
 - `PerRequestDelayInMillis` between every request to either Wikimedia host;
 - **HTTP 429 ends the pass** - log the `retry-after` and leave the rest to the
-  next poll. No in-pass waiting and no Polly retry on 429: backing off is the
+  next pass. No in-pass waiting and no Polly retry on 429: backing off is the
   whole point of the budget;
 - **a failed request also ends the pass** (network, timeout, a 5xx). It says
   nothing about the cell, so marking the cell failed would only push a good cell
@@ -266,17 +271,15 @@ same way (`AddLandmarkWorker(builder.Configuration)` in `Program.cs`):
   finished, classes included, even if that takes the pass a few requests past
   its budget.
 
-`LandmarkConfig`, section `"Landmarks"`:
+`LandmarkConfig`, section `"Landmarks"` (`src/MawMedia.Jobs/appsettings.json`):
 
 | setting | default | note |
 |---|---|---|
-| `Enabled` | false | on in Development; off until deployed and checked |
-| `PollIntervalInMinutes` | 60 | |
 | `MaxRequestsPerRun` | 300 | about 150 cells an hour; the backfill drains in about a day |
 | `PerRequestDelayInMillis` | 2000 | |
 | `SearchRadiusInMeters` | 320 | see "Cells" |
 | `RefreshAfterDays` | 365 | |
-| `UserAgent` | `maw-media/{version} (+https://github.com/AerisG222/maw-media)` | |
+| `UserAgent` | `maw-media/{version} (+https://github.com/AerisG222/maw-media)` | `WikimediaUserAgent`; the api's summary client reads the same `Landmarks:UserAgent` |
 | `UserId` | - | falls back to `LocationCorrection:UserId`, so turning this on needs no new secret |
 
 The Wikimedia client (`WikimediaClient`) is a typed `HttpClient` with the

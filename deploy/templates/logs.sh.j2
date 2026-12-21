@@ -1,3 +1,4 @@
 #!/bin/bash
+# the api's log, or a job's: logs.sh [maw-media-landmarks | maw-media-location-correction]
 
-journalctl --user -r -u maw-media.service
+journalctl --user -r -u "${1:-maw-media}.service"

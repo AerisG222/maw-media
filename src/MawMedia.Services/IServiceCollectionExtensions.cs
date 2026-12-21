@@ -15,9 +15,7 @@ public static class IServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
-        DefaultTypeMap.MatchNamesWithUnderscores = true;
-        SqlMapper.AddTypeHandler(InstantHandler.Default);
-        //SqlMapper.AddTypeMap(typeof(string), System.Data.DbType.AnsiString);
+        ConfigureDapper();
 
         services
             .Configure<AssetConfig>(configuration.GetSection("Assets"))
@@ -42,5 +40,28 @@ public static class IServiceCollectionExtensions
             .AddHostedService<CategoryDownloadCleaner>();
 
         return services;
+    }
+
+    // what the jobs (MawMedia.Jobs) read and write through: the two repositories
+    // they use, rather than everything above - which brings the api's auth client,
+    // file stores and download cleaner with it
+    public static IServiceCollection AddJobRepositories(this IServiceCollection services)
+    {
+        ConfigureDapper();
+
+        services
+            .AddScoped<ILandmarkRepository, LandmarkRepository>()
+            .AddScoped<IMediaRepository, MediaRepository>()
+            .AddSingleton<IAssetPathBuilder, AssetPathBuilder>();
+
+        return services;
+    }
+
+    // process wide, and the same for every caller - setting it twice is harmless
+    static void ConfigureDapper()
+    {
+        DefaultTypeMap.MatchNamesWithUnderscores = true;
+        SqlMapper.AddTypeHandler(InstantHandler.Default);
+        //SqlMapper.AddTypeMap(typeof(string), System.Data.DbType.AnsiString);
     }
 }
