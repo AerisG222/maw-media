@@ -94,6 +94,52 @@ public class LocationRepositoryTests
         Assert.True(result);
     }
 
+    // google can name two places of one type at a location - shibuya crossing and the
+    // hachiko statue are both tourist attractions - and media.point_of_interest keeps
+    // one per type, so the second is an UPDATE.  maw_media was granted no UPDATE on
+    // the table, the whole save rolled back, and the location went back to be looked
+    // up (and paid for) again every night.
+    [Fact]
+    public async Task SetLocationWithTwoPointsOfInterestOfOneType()
+    {
+        var newId = Guid.CreateVersion7();
+        using var conn = _fixture.DataSource.CreateConnection();
+        var repo = GetRepo();
+
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO media.location (id, latitude, longitude)
+            VALUES (@newId, @latitude, @longitude);
+            """,
+            new
+            {
+                newId,
+                latitude = 35.6595m,
+                longitude = 139.7005m
+            }
+        );
+
+        var result = await repo.SetLocationMetadata(Constants.USER_ADMIN, new(
+            newId,
+            Instant.FromDateTimeUtc(DateTime.UtcNow),
+            "FormattedAddress",
+            null, null, null, "Country", null, null, null, null, null, null, null, null, null, null,
+            [
+                new("Tourist Attraction", "Shibuya Crossing"),
+                new("Tourist Attraction", "Hachiko Statue"),
+            ]
+        ), TestContext.Current.CancellationToken);
+
+        Assert.True(result);
+
+        var names = await conn.QueryAsync<string>(
+            "SELECT name FROM media.point_of_interest WHERE location_id = @newId;",
+            new { newId }
+        );
+
+        Assert.Equal("Hachiko Statue", Assert.Single(names));
+    }
+
     LocationRepository GetRepo()
     {
         return new LocationRepository(

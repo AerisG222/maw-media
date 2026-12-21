@@ -34,3 +34,13 @@ $$;
 GRANT SELECT, INSERT, DELETE
 ON media.point_of_interest
 TO maw_media;
+
+-- 2026-12-21 - begin - grant update for media.set_point_of_interest
+-- the table keeps one point of interest per type at a location, so a second of the
+-- same type - google gives two tourist attractions at shibuya - is an UPDATE in
+-- media.set_point_of_interest.  without the grant that failed, rolled back the
+-- location's whole metadata save, and left it to be geocoded again every night.
+GRANT UPDATE
+ON media.point_of_interest
+TO maw_media;
+-- 2026-12-21 - end - grant update for media.set_point_of_interest
