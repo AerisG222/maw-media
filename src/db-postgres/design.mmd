@@ -227,6 +227,60 @@ erDiagram
         TIMESTAMPTZ created
     }
 
+    %% ---------------------------------------------------------------- landmarks (wikipedia / wikidata, docs/landmarks.md)
+
+    %% wikidata item; began / ended carry wikidata's date precision
+    landmark {
+        TEXT wikidata_id PK
+        TEXT title
+        NUMERIC(8_6) latitude
+        NUMERIC(9_6) longitude
+        DATE began "nullable"
+        SMALLINT began_precision "nullable"
+        DATE ended "nullable"
+        SMALLINT ended_precision "nullable"
+        TIMESTAMPTZ updated
+    }
+
+    %% wikidata class; parents (P279) null until fetched
+    landmark_class {
+        TEXT wikidata_id PK
+        TEXT label "nullable"
+        TEXT_ARRAY parents "nullable"
+        TIMESTAMPTZ fetched "nullable"
+        BOOLEAN hidden_override "nullable; beats the rule"
+        UUID override_by FK "nullable"
+        TIMESTAMPTZ override_date "nullable"
+    }
+
+    landmark_landmark_class {
+        TEXT landmark_id PK, FK
+        TEXT class_id PK, FK
+    }
+
+    %% the deny list, seeded; matched two levels up from a landmark's classes
+    landmark_hidden_class {
+        TEXT wikidata_id PK
+        TEXT label
+        TEXT example
+    }
+
+    %% a coordinate rounded to 3 places; no fk - the cells are worked out from the media
+    landmark_cell {
+        NUMERIC(5_3) cell_latitude PK
+        NUMERIC(6_3) cell_longitude PK
+        TIMESTAMPTZ looked_up "nullable; last success"
+        INTEGER attempts "failures since then"
+        TIMESTAMPTZ next_attempt "nullable"
+        TEXT error "nullable"
+    }
+
+    landmark_cell_landmark {
+        NUMERIC(5_3) cell_latitude PK, FK
+        NUMERIC(6_3) cell_longitude PK, FK
+        TEXT landmark_id PK, FK
+    }
+
     %% ---------------------------------------------------------------- people / faces (published from maw-media-ai)
 
     person_status {
@@ -331,6 +385,13 @@ erDiagram
     place |o--o{ place_alias : "parent_place_id"
     place_kind ||--o{ place_alias : "kind"
 
+    %% landmarks
+    landmark ||--o{ landmark_landmark_class : "landmark_id"
+    landmark_class ||--o{ landmark_landmark_class : "class_id"
+    user |o--o{ landmark_class : "override_by"
+    landmark_cell ||--o{ landmark_cell_landmark : "cell_latitude, cell_longitude"
+    landmark ||--o{ landmark_cell_landmark : "landmark_id"
+
     %% people / faces
     person_status |o--o{ person : "status_code"
     media ||--o{ face : "media_id"
@@ -348,9 +409,11 @@ erDiagram
     classDef media    fill:#1f3447,stroke:#81a1c1,color:#eceff4
     classDef place    fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4
     classDef people   fill:#4a2626,stroke:#bf616a,color:#eceff4
+    classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
     class external_identity,user,role,user_role access
     class category,category_role,category_favorite,category_media category
     class type,scale,media,file,media_role,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place
     class person_status,person,face,person_favorite,clan,clan_person people
+    class landmark,landmark_class,landmark_landmark_class,landmark_hidden_class,landmark_cell,landmark_cell_landmark landmark

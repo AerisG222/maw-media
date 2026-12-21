@@ -1,0 +1,575 @@
+using Dapper;
+using NodaTime;
+
+namespace MawMedia.Services.Tests;
+
+// the landmark schema (docs/landmarks.md): the worker's batch, what it records,
+// and which landmarks are worth showing.  called straight through the service
+// account, as the worker will, so a missing grant fails here.
+//
+// only this class touches the landmark tables, so each test starts from empty
+// ones.  the cells themselves come from the seeded media, which other classes
+// also read and sometimes add to - so batch assertions are about the seeded
+// cells' presence and relative order, never the whole list.
+public class LandmarkTests
+{
+    static readonly TimeSpan Year = TimeSpan.FromDays(365);
+
+    readonly TestFixture _fixture;
+
+    public LandmarkTests(TestFixture fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+
+        _fixture = fixture;
+    }
+
+    sealed record Cell(decimal CellLatitude, decimal CellLongitude);
+
+    static (decimal Lat, decimal Lon) CellOf(DbLocationCoordinates location) =>
+        (Math.Round(location.Latitude, 3, MidpointRounding.AwayFromZero),
+         Math.Round(location.Longitude, 3, MidpointRounding.AwayFromZero));
+
+    sealed record DbLocationCoordinates(decimal Latitude, decimal Longitude);
+
+    // dapper binds by property name, which a tuple's element names are not at run time
+    static object CellArgs(DbLocationCoordinates location)
+    {
+        var (lat, lon) = CellOf(location);
+
+        return new { Lat = lat, Lon = lon };
+    }
+
+    static readonly DbLocationCoordinates MA = new(Constants.LOCATION_MA.Latitude, Constants.LOCATION_MA.Longitude);
+    static readonly DbLocationCoordinates NY = new(Constants.LOCATION_NY.Latitude, Constants.LOCATION_NY.Longitude);
+    static readonly DbLocationCoordinates UK = new(Constants.LOCATION_UK.Latitude, Constants.LOCATION_UK.Longitude);
+
+    // -------------------------------------------------------------- geometry
+
+    [Fact]
+    public async Task DistanceIsMetersOnTheEarthsSurface()
+    {
+        // a degree of latitude on a sphere of the earth's mean radius
+        var degree = await Scalar<double>("SELECT media.distance_meters(0, 0, 1, 0);");
+        Assert.Equal(111_195, degree, 0);
+
+        // and a degree of longitude shrinks with the cosine of the latitude
+        var east = await Scalar<double>("SELECT media.distance_meters(60, 0, 60, 1);");
+        Assert.Equal(degree / 2, east, tolerance: 1);
+
+        Assert.Equal(0, await Scalar<double>("SELECT media.distance_meters(42.3555, -71.0565, 42.3555, -71.0565);"));
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0)]
+    [InlineData(0, 1, 90)]
+    [InlineData(-1, 0, 180)]
+    [InlineData(0, -1, 270)]
+    public async Task BearingIsDegreesFromNorth(int toLatitude, int toLongitude, double expected)
+    {
+        var bearing = await Scalar<double>(
+            "SELECT media.bearing_degrees(0, 0, @toLatitude, @toLongitude);",
+            new { toLatitude, toLongitude });
+
+        Assert.Equal(expected, bearing, 6);
+    }
+
+    // -------------------------------------------------------------- when it stood
+
+    public static TheoryData<string?, int?, string?, int?, string, bool> ExistedData => new()
+    {
+        // nothing known is the common case, and means it stood
+        { null,         null, null,         null, "2023-06-01", true },
+
+        // known to the year: the whole year counts, before it does not
+        { "1998-01-01", 9,    null,         null, "1997-12-31", false },
+        { "1998-01-01", 9,    null,         null, "1998-01-01", true },
+        { "1998-01-01", 9,    null,         null, "1998-06-15", true },
+
+        // to the month, and to the day
+        { "1999-12-01", 10,   null,         null, "1999-11-30", false },
+        { "1999-12-01", 10,   null,         null, "1999-12-01", true },
+        { "1999-12-31", 11,   null,         null, "1999-12-30", false },
+        { "1999-12-31", 11,   null,         null, "1999-12-31", true },
+
+        // coarser than a year is too loose to rule anything out
+        { "1950-01-01", 8,    null,         null, "1901-01-01", true },
+
+        // ended: the latest it could have ended is what counts
+        { null,         null, "2015-01-01", 9,    "2015-12-31", true },
+        { null,         null, "2015-01-01", 9,    "2016-01-01", false },
+        { null,         null, "2015-02-01", 10,   "2015-02-28", true },
+        { null,         null, "2015-02-01", 10,   "2015-03-01", false },
+        { null,         null, "2015-02-10", 11,   "2015-02-11", false },
+        { null,         null, "1952-01-01", 7,    "2023-06-01", true },
+
+        // both
+        { "1951-01-01", 9,    "1952-01-01", 9,    "1951-07-01", true },
+        { "1951-01-01", 9,    "1952-01-01", 9,    "2023-06-01", false }
+    };
+
+    [Theory]
+    [MemberData(nameof(ExistedData))]
+    public async Task LandmarkExistedOnlyRulesOutWhatIsCertain(
+        string? began, int? beganPrecision, string? ended, int? endedPrecision, string at, bool expected)
+    {
+        var existed = await Scalar<bool>(
+            """
+            SELECT media.landmark_existed(
+                @began::DATE, @beganPrecision::SMALLINT, @ended::DATE, @endedPrecision::SMALLINT, @at::DATE);
+            """,
+            new { began, beganPrecision, ended, endedPrecision, at });
+
+        Assert.Equal(expected, existed);
+    }
+
+    // -------------------------------------------------------------- the batch
+
+    [Fact]
+    public async Task TheBatchStartsWithEveryCellNeverTried()
+    {
+        await Reset();
+
+        var batch = await Batch();
+
+        Assert.Contains(batch, c => Is(c, MA));
+        Assert.Contains(batch, c => Is(c, NY));
+        Assert.Contains(batch, c => Is(c, UK));
+
+        // a cell, not a location: each appears once however much was taken there
+        Assert.Equal(batch.Count, batch.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task TheBatchRespectsItsLimit()
+    {
+        await Reset();
+
+        Assert.Single(await Batch(limit: 1));
+    }
+
+    [Fact]
+    public async Task ALookedUpCellLeavesTheBatchUntilItIsDueForRefresh()
+    {
+        await Reset();
+
+        await Record(MA, "[]");
+
+        Assert.DoesNotContain(await Batch(), c => Is(c, MA));
+
+        // a year on, it is due again - but behind everything never tried
+        await Setup(
+            "UPDATE media.landmark_cell SET looked_up = NOW() - INTERVAL '400 days' WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+            CellArgs(MA));
+
+        var batch = await Batch();
+
+        Assert.Contains(batch, c => Is(c, MA));
+        Assert.True(Position(batch, MA) > Position(batch, NY));
+        Assert.True(Position(batch, MA) > Position(batch, UK));
+    }
+
+    [Fact]
+    public async Task AFailedCellWaitsOutItsBackoffThenComesBeforeRefreshes()
+    {
+        await Reset();
+
+        await Fail(NY, "429 too many requests");
+
+        // an hour's wait after the first failure
+        Assert.DoesNotContain(await Batch(), c => Is(c, NY));
+
+        var wait = await Scalar<double>(
+            "SELECT EXTRACT(EPOCH FROM next_attempt - NOW()) FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+            CellArgs(NY));
+        Assert.InRange(wait, 3500, 3600);
+
+        // once it has passed, the cell is back - after what was never tried, and
+        // before a stale cell due for refresh
+        await Record(MA, "[]");
+        await Setup(
+            "UPDATE media.landmark_cell SET looked_up = NOW() - INTERVAL '400 days' WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+            CellArgs(MA));
+        await Setup(
+            "UPDATE media.landmark_cell SET next_attempt = NOW() - INTERVAL '1 minute' WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+            CellArgs(NY));
+
+        var batch = await Batch();
+
+        Assert.True(Position(batch, NY) > Position(batch, UK));
+        Assert.True(Position(batch, NY) < Position(batch, MA));
+    }
+
+    [Fact]
+    public async Task BackoffDoublesAndIsCappedAtAWeek()
+    {
+        await Reset();
+
+        var waits = new List<double>();
+
+        for (var i = 0; i < 10; i++)
+        {
+            await Fail(UK, "boom");
+
+            waits.Add(await Scalar<double>(
+                "SELECT EXTRACT(EPOCH FROM next_attempt - NOW()) / 3600 FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+                CellArgs(UK)));
+        }
+
+        Assert.Equal([1, 2, 4, 8, 16, 32, 64, 128, 168, 168], waits.Select(w => Math.Round(w)));
+        Assert.Equal(10, await Scalar<int>(
+            "SELECT attempts FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;", CellArgs(UK)));
+    }
+
+    [Fact]
+    public async Task OnlyAnAdminGetsABatch()
+    {
+        await Reset();
+
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        var batch = await conn.QueryAsync<Cell>(
+            "SELECT * FROM media.get_landmark_cells_to_lookup(@user, 100, '365 days');",
+            new { user = Constants.USER_JOHNDOE });
+
+        Assert.Empty(batch);
+    }
+
+    // -------------------------------------------------------------- recording a lookup
+
+    const string PilgrimMonument = """
+        { "id": "Q886957", "title": "Pilgrim Monument", "latitude": 42.0526, "longitude": -70.1888,
+          "began": "1910-08-05", "began_precision": 11, "classes": ["Q900000001", "Q900000002"] }
+        """;
+
+    const string Library = """
+        { "id": "Q900000100", "title": "Provincetown Public Library (old)", "latitude": 42.0510, "longitude": -70.1870,
+          "classes": ["Q900000003"] }
+        """;
+
+    [Fact]
+    public async Task AResultRecordsTheCellItsLandmarksAndTheirClasses()
+    {
+        await Reset();
+
+        Assert.Equal(0, await Record(MA, $"[{PilgrimMonument}, {Library}]"));
+
+        Assert.Equal(["Q886957", "Q900000100"], await CellLandmarks(MA));
+        Assert.Equal(["Q900000001", "Q900000002"], await Classes("Q886957"));
+
+        var monument = await Single<(string Title, LocalDate Began, short BeganPrecision)>(
+            "SELECT title, began, began_precision FROM media.landmark WHERE wikidata_id = 'Q886957';");
+        Assert.Equal(("Pilgrim Monument", new LocalDate(1910, 8, 5), (short)11), monument);
+
+        // the classes exist, unfetched, for the worker to come back for
+        Assert.Equal(3, await Scalar<int>("SELECT COUNT(*) FROM media.landmark_class WHERE fetched IS NULL;"));
+    }
+
+    [Fact]
+    public async Task ALaterResultReplacesTheCellsLandmarksAndTheirClasses()
+    {
+        await Reset();
+
+        await Record(MA, $"[{PilgrimMonument}, {Library}]");
+
+        // the library's article lost its coordinates; the monument gained a class
+        var again = PilgrimMonument.Replace("\"Q900000002\"", "\"Q900000004\"", StringComparison.Ordinal);
+        await Record(MA, $"[{again}]");
+
+        Assert.Equal(["Q886957"], await CellLandmarks(MA));
+        Assert.Equal(["Q900000001", "Q900000004"], await Classes("Q886957"));
+    }
+
+    [Fact]
+    public async Task ALandmarkNearTwoCellsIsOneRow()
+    {
+        await Reset();
+
+        await Record(MA, $"[{PilgrimMonument}]");
+        await Record(NY, $"[{PilgrimMonument}]");
+
+        Assert.Equal(1, await Scalar<int>("SELECT COUNT(*) FROM media.landmark WHERE wikidata_id = 'Q886957';"));
+        Assert.Equal(["Q886957"], await CellLandmarks(NY));
+    }
+
+    [Fact]
+    public async Task ASuccessClearsEarlierFailures()
+    {
+        await Reset();
+
+        await Fail(UK, "boom");
+        await Fail(UK, "boom");
+        await Record(UK, "[]");
+
+        var cell = await Single<(int Attempts, Instant? NextAttempt, string? Error, Instant? LookedUp)>(
+            "SELECT attempts, next_attempt, error, looked_up FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;",
+            CellArgs(UK));
+
+        Assert.Equal(0, cell.Attempts);
+        Assert.Null(cell.NextAttempt);
+        Assert.Null(cell.Error);
+        Assert.NotNull(cell.LookedUp);
+    }
+
+    [Fact]
+    public async Task AFailedRefreshKeepsWhatWasFound()
+    {
+        await Reset();
+
+        await Record(MA, $"[{PilgrimMonument}]");
+        await Fail(MA, "503");
+
+        Assert.Equal(["Q886957"], await CellLandmarks(MA));
+        Assert.NotNull(await Scalar<Instant?>(
+            "SELECT looked_up FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;", CellArgs(MA)));
+    }
+
+    [Fact]
+    public async Task RecordingRefusesNonAdminsAndAnythingButAnArray()
+    {
+        await Reset();
+
+        await using var conn = _fixture.DataSource.CreateConnection();
+        var (lat, lon) = CellOf(MA);
+
+        Assert.Equal(1, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_cell_result(@user, @lat, @lon, '[]'::JSONB);",
+            new { user = Constants.USER_JOHNDOE, lat, lon }));
+        Assert.Equal(2, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_cell_result(@user, @lat, @lon, '{}'::JSONB);",
+            new { user = Constants.USER_ADMIN, lat, lon }));
+        Assert.Equal(1, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_cell_failure(@user, @lat, @lon, 'x');",
+            new { user = Constants.USER_JOHNDOE, lat, lon }));
+
+        Assert.Equal(0, await Scalar<int>("SELECT COUNT(*) FROM media.landmark_cell;"));
+    }
+
+    // -------------------------------------------------------------- classes and what is shown
+
+    [Fact]
+    public async Task ClassesAreFetchedTwoLevelsDeepAndNoFurther()
+    {
+        await Reset();
+
+        await Record(MA, $"[{PilgrimMonument}]");
+
+        // first the landmark's own classes
+        Assert.Equal(["Q900000001", "Q900000002"], await ClassesToFetch());
+
+        await SetClasses("""
+            [{ "id": "Q900000001", "label": "monument", "parents": ["Q900000010"] },
+             { "id": "Q900000002", "label": "tower", "parents": ["Q900000011"] }]
+            """);
+
+        // then their parents
+        Assert.Equal(["Q900000010", "Q900000011"], await ClassesToFetch());
+
+        await SetClasses("""
+            [{ "id": "Q900000010", "label": "built structure", "parents": ["Q900000020"] },
+             { "id": "Q900000011", "label": "building", "parents": [] }]
+            """);
+
+        // and never the grandparents - their ids in the parents' rows are all
+        // the rule needs
+        Assert.Empty(await ClassesToFetch());
+    }
+
+    [Fact]
+    public async Task ALandmarkIsHiddenOnlyWhenEveryClassIsHidden()
+    {
+        await Reset();
+
+        // a restaurant, two levels below the seeded 'business'
+        await Record(MA, """
+            [{ "id": "Q900000200", "title": "Lobster Pot", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000030"] },
+             { "id": "Q900000201", "title": "Criterion Theatre", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000030", "Q900000031"] },
+             { "id": "Q900000202", "title": "Unclassified", "latitude": 42.05, "longitude": -70.18 }]
+            """);
+        await SetClasses("""
+            [{ "id": "Q900000030", "label": "restaurant", "parents": ["Q900000040"] },
+             { "id": "Q900000031", "label": "theatre building", "parents": [] },
+             { "id": "Q900000040", "label": "shop", "parents": ["Q4830453"] }]
+            """);
+
+        Assert.True(await Hidden("Q900000030"));
+        Assert.False(await Hidden("Q900000031"));
+
+        // the restaurant goes; the theatre is a business *and* a building, and
+        // stays; a landmark with no classes at all is shown
+        Assert.Equal(["Q900000201", "Q900000202"], await Shown());
+    }
+
+    [Fact]
+    public async Task TheRuleStopsAtGrandparents()
+    {
+        await Reset();
+
+        await Record(MA, """
+            [{ "id": "Q900000300", "title": "Deep", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000050"] }]
+            """);
+        // business is a great-grandparent here - beyond what the rule looks at
+        await SetClasses("""
+            [{ "id": "Q900000050", "label": "a", "parents": ["Q900000051"] },
+             { "id": "Q900000051", "label": "b", "parents": ["Q900000052"] },
+             { "id": "Q900000052", "label": "c", "parents": ["Q4830453"] }]
+            """);
+
+        Assert.False(await Hidden("Q900000050"));
+        Assert.Equal(["Q900000300"], await Shown());
+    }
+
+    [Fact]
+    public async Task AnAdminsDecisionBeatsTheRuleAndSurvivesARefetch()
+    {
+        await Reset();
+
+        await Record(MA, """
+            [{ "id": "Q900000400", "title": "Hotel", "latitude": 42.05, "longitude": -70.18, "classes": ["Q27686"] },
+             { "id": "Q900000401", "title": "Carousel", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000060"] }]
+            """);
+        await SetClasses("""[{ "id": "Q900000060", "label": "carousel", "parents": [] }]""");
+
+        Assert.Equal(["Q900000401"], await Shown());
+
+        // flip both
+        Assert.Equal(0, await SetHidden("Q27686", false));
+        Assert.Equal(0, await SetHidden("Q900000060", true));
+
+        Assert.Equal(["Q900000400"], await Shown());
+
+        // fetching the class again must not undo the decision
+        await SetClasses("""[{ "id": "Q900000060", "label": "carousel", "parents": [] }]""");
+        Assert.True(await Hidden("Q900000060"));
+
+        // null hands it back to the rule
+        Assert.Equal(0, await SetHidden("Q900000060", null));
+        Assert.False(await Hidden("Q900000060"));
+        Assert.Null(await Scalar<Guid?>("SELECT override_by FROM media.landmark_class WHERE wikidata_id = 'Q900000060';"));
+
+        Assert.Equal(2, await SetHidden("Q999999999", true));
+    }
+
+    // -------------------------------------------------------------- helpers
+
+    static bool Is(Cell cell, DbLocationCoordinates location)
+    {
+        var (lat, lon) = CellOf(location);
+
+        return cell.CellLatitude == lat && cell.CellLongitude == lon;
+    }
+
+    static int Position(List<Cell> batch, DbLocationCoordinates location) =>
+        batch.FindIndex(c => Is(c, location));
+
+    async Task<List<Cell>> Batch(int limit = 10_000)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return (await conn.QueryAsync<Cell>(
+            "SELECT * FROM media.get_landmark_cells_to_lookup(@user, @limit, '365 days');",
+            new { user = Constants.USER_ADMIN, limit })).ToList();
+    }
+
+    async Task<int> Record(DbLocationCoordinates location, string landmarks)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+        var (lat, lon) = CellOf(location);
+
+        return await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_cell_result(@user, @lat, @lon, @landmarks::JSONB);",
+            new { user = Constants.USER_ADMIN, lat, lon, landmarks });
+    }
+
+    async Task Fail(DbLocationCoordinates location, string error)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+        var (lat, lon) = CellOf(location);
+
+        Assert.Equal(0, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_cell_failure(@user, @lat, @lon, @error);",
+            new { user = Constants.USER_ADMIN, lat, lon, error }));
+    }
+
+    async Task SetClasses(string classes)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        Assert.Equal(0, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_classes(@user, @classes::JSONB);",
+            new { user = Constants.USER_ADMIN, classes }));
+    }
+
+    async Task<int> SetHidden(string classId, bool? hidden)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return await conn.ExecuteScalarAsync<int>(
+            "SELECT media.set_landmark_class_hidden(@user, @classId, @hidden);",
+            new { user = Constants.USER_ADMIN, classId, hidden });
+    }
+
+    async Task<List<string>> ClassesToFetch()
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return (await conn.QueryAsync<string>(
+            "SELECT * FROM media.get_landmark_classes_to_fetch(@user, 100);",
+            new { user = Constants.USER_ADMIN })).ToList();
+    }
+
+    async Task<List<string>> CellLandmarks(DbLocationCoordinates location) =>
+        await List<string>(
+            "SELECT landmark_id FROM media.landmark_cell_landmark WHERE cell_latitude = @Lat AND cell_longitude = @Lon ORDER BY 1;",
+            CellArgs(location));
+
+    async Task<List<string>> Classes(string landmarkId) =>
+        await List<string>(
+            "SELECT class_id FROM media.landmark_landmark_class WHERE landmark_id = @landmarkId ORDER BY 1;",
+            new { landmarkId });
+
+    async Task<bool> Hidden(string classId) =>
+        await Scalar<bool>("SELECT hidden FROM media.landmark_class_hidden WHERE class_id = @classId;", new { classId });
+
+    async Task<List<string>> Shown() =>
+        await List<string>("SELECT landmark_id FROM media.landmark_shown ORDER BY 1;");
+
+    async Task<T> Scalar<T>(string sql, object? args = null)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return (await conn.ExecuteScalarAsync<T>(sql, args))!;
+    }
+
+    async Task<T> Single<T>(string sql, object? args = null)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return await conn.QuerySingleAsync<T>(sql, args);
+    }
+
+    async Task<List<T>> List<T>(string sql, object? args = null)
+    {
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        return (await conn.QueryAsync<T>(sql, args)).ToList();
+    }
+
+    async Task Setup(string sql, object? args = null)
+    {
+        await using var conn = _fixture.SetupDataSource.CreateConnection();
+
+        await conn.ExecuteAsync(sql, args);
+    }
+
+    // the service account may not delete most of these - nothing in the app ever
+    // should - so the reset runs as the setup account
+    Task Reset() => Setup(
+        """
+        DELETE FROM media.landmark_cell_landmark;
+        DELETE FROM media.landmark_landmark_class;
+        DELETE FROM media.landmark;
+        DELETE FROM media.landmark_class;
+        DELETE FROM media.landmark_cell;
+        """);
+}

@@ -1,0 +1,76 @@
+---
+title: MaW Media Schema ERD - landmark
+config:
+  theme: dark
+  htmlLabels: false
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+erDiagram
+    %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
+
+    %% wikidata item; began / ended carry wikidata's date precision
+    landmark {
+        TEXT wikidata_id PK
+        TEXT title
+        NUMERIC(8_6) latitude
+        NUMERIC(9_6) longitude
+        DATE began "nullable"
+        SMALLINT began_precision "nullable"
+        DATE ended "nullable"
+        SMALLINT ended_precision "nullable"
+        TIMESTAMPTZ updated
+    }
+
+    %% wikidata class; parents (P279) null until fetched
+    landmark_class {
+        TEXT wikidata_id PK
+        TEXT label "nullable"
+        TEXT_ARRAY parents "nullable"
+        TIMESTAMPTZ fetched "nullable"
+        BOOLEAN hidden_override "nullable; beats the rule"
+        UUID override_by FK "nullable"
+        TIMESTAMPTZ override_date "nullable"
+    }
+
+    landmark_landmark_class {
+        TEXT landmark_id PK, FK
+        TEXT class_id PK, FK
+    }
+
+    %% the deny list, seeded; matched two levels up from a landmark's classes
+    landmark_hidden_class {
+        TEXT wikidata_id PK
+        TEXT label
+        TEXT example
+    }
+
+    %% a coordinate rounded to 3 places; no fk - the cells are worked out from the media
+    landmark_cell {
+        NUMERIC(5_3) cell_latitude PK
+        NUMERIC(6_3) cell_longitude PK
+        TIMESTAMPTZ looked_up "nullable; last success"
+        INTEGER attempts "failures since then"
+        TIMESTAMPTZ next_attempt "nullable"
+        TEXT error "nullable"
+    }
+
+    landmark_cell_landmark {
+        NUMERIC(5_3) cell_latitude PK, FK
+        NUMERIC(6_3) cell_longitude PK, FK
+        TEXT landmark_id PK, FK
+    }
+
+    %% relationships
+    landmark ||--o{ landmark_landmark_class : "landmark_id"
+    landmark_class ||--o{ landmark_landmark_class : "class_id"
+    user |o--o{ landmark_class : "override_by"
+    landmark_cell ||--o{ landmark_cell_landmark : "cell_latitude, cell_longitude"
+    landmark ||--o{ landmark_cell_landmark : "landmark_id"
+
+    classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
+    classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
+    class landmark,landmark_class,landmark_landmark_class,landmark_hidden_class,landmark_cell,landmark_cell_landmark landmark
+    class user access_ref

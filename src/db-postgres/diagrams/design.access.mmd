@@ -71,16 +71,19 @@ erDiagram
     user ||--o{ comment : "created_by"
     user ||--o{ favorite : "created_by"
     user |o--o{ place : "cover_created_by"
+    user |o--o{ landmark_class : "override_by"
     user ||--o{ person_favorite : "created_by"
     user ||--o{ clan : "created_by"
 
     classDef access fill:#3b2a4d,stroke:#b48ead,color:#eceff4
     classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
+    classDef landmark_ref fill:#1f3f3f,stroke:#88c0d0,color:#eceff4,stroke-dasharray:5 3
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
     class external_identity,user,role,user_role access
     class category,category_favorite,category_media,category_role category_ref
+    class landmark_class landmark_ref
     class comment,favorite,media,media_role media_ref
     class clan,person_favorite people_ref
     class place place_ref
