@@ -1,6 +1,6 @@
 # Landmarks
 
-Status: **phases 1-4 of 6 done** (schema, worker, api, client); phase 5's api is done, its screen in progress. Decisions in section 9
+Status: **phases 1-4 of 6 done** (schema, worker, api, client); phase 5's api and screen are built, the review on dev still to do. Decisions in section 9
 Last updated: 2026-12-21
 
 Name the statues, monuments and buildings near where a photograph was taken, and
@@ -357,7 +357,7 @@ later phases:
 | 2 | the worker and its config | replayed responses in tests, and a pass against the live api on dev (189 cells, 1,352 landmarks, no failures) - **done 2026-12-21** |
 | 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule - **done 2026-12-21** |
 | 4 | the Where card | component tests; seen in the browser on a Soho photo - **done 2026-12-21** (maw-photos-solid `landmark-data`) |
-| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden - routes and the gone rule **done 2026-12-21**; screen next |
+| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden - routes, the gone rule and the screen (settings > Landmarks, admins only) **done 2026-12-21**; the review on dev next |
 | 6 | compass direction: rank what was in front of the camera first | see below |
 
 **Compass direction (phase 6).** 9,583 of 92,972 located media record
