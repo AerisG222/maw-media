@@ -29,12 +29,8 @@ public static class IServiceCollectionExtensions
             .AddHttpClient<IWikimediaClient, WikimediaClient>((sp, client) =>
             {
                 var config = sp.GetRequiredService<IOptions<LandmarkConfig>>().Value;
-                var version = typeof(WikimediaClient).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-                client.DefaultRequestHeaders.TryAddWithoutValidation(
-                    "User-Agent",
-                    config.UserAgent.Replace("{version}", version, StringComparison.Ordinal)
-                );
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", config.BuildUserAgent());
                 client.Timeout = TimeSpan.FromSeconds(30);
             });
 

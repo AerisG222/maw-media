@@ -1,0 +1,18 @@
+{
+ "type": "standard",
+ "title": "Pilgrim Monument",
+ "displaytitle": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Pilgrim Monument</span></span>",
+ "wikibase_item": "Q886957",
+ "description": "Monument in Provincetown, Massachusetts, USA",
+ "thumbnail": {
+  "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/PilgrimMonumentbasrelief.jpg/330px-PilgrimMonumentbasrelief.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "width": 330,
+  "height": 544
+ },
+ "extract": "The Pilgrim Monument in Provincetown, Massachusetts, was built between 1907 and 1910 to commemorate the first landfall of the Pilgrims in 1620 and the signing of the Mayflower Compact in Provincetown Harbor. This 252-foot-7+1⁄2-inch-tall (77.0 m) campanile is the tallest all-granite structure in the United States and is part of the Provincetown Historic District.",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Pilgrim_Monument"
+  }
+ }
+}

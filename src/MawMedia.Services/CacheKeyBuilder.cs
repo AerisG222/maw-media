@@ -32,5 +32,9 @@ public static class CacheKeyBuilder
     // first answer stand in for every face.
     public static string CanViewFace(Guid userId, Guid faceId) => $"face-{userId}-{faceId}";
 
+    // per landmark, not per user: the overview is the same for everyone, and
+    // access is checked before the cache is consulted
+    public static string LandmarkSummary(string landmarkId) => $"landmark-summary-{landmarkId}";
+
     public static string UserState(string externalId) => $"user-state-{externalId}";
 }

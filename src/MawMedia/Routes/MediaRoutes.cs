@@ -68,6 +68,13 @@ public static class MediaRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaReader);
 
         group
+            .MapGet("/{id}/landmarks", GetMediaLandmarks)
+            .WithName("media-landmarks")
+            .WithSummary("Landmarks near Media")
+            .WithDescription("Lists the landmarks within 250m of where a media was taken, nearest first: named statues, monuments and buildings from wikipedia, leaving out hidden types and anything that did not stand when the media was taken. Each id opens a summary at /landmarks/{id}/summary. Empty for media with no location, or whose area has not been looked up yet.")
+            .RequireAuthorization(AuthorizationPolicies.MediaReader);
+
+        group
             .MapPut("/{id}/favorite", FavoriteMedia)
             .WithName("favorite-media")
             .WithSummary("Favorite Media")
@@ -279,6 +286,23 @@ public static class MediaRoutes
         return userId != null
             ? TypedResults.Ok(await repo.GetMediaPlaces(userId.Value, request.GetBaseUrl(), id, token))
             : TypedResults.Ok(Array.Empty<Place>().AsEnumerable());
+    }
+
+    static async Task<Ok<IReadOnlyList<MediaLandmark>>> GetMediaLandmarks(
+        ILandmarkRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        // empty rather than 404, as for places: no location, not looked up yet
+        // and not visible are all "nothing to name", and the media route already
+        // tells those apart
+        return userId != null
+            ? TypedResults.Ok(await repo.GetMediaLandmarks(userId.Value, id, token))
+            : TypedResults.Ok<IReadOnlyList<MediaLandmark>>([]);
     }
 
     static async Task<IResult> GetMetadata(

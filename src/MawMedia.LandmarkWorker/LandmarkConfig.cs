@@ -26,6 +26,15 @@ public sealed class LandmarkConfig
     // {version} is replaced with this assembly's version
     public string UserAgent { get; set; } = "maw-media/{version} (+https://github.com/AerisG222/maw-media)";
 
+    // the user agent as sent - by the worker, and by the api when it fetches a
+    // landmark's summary
+    public string BuildUserAgent() =>
+        UserAgent.Replace(
+            "{version}",
+            typeof(LandmarkConfig).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
+            StringComparison.Ordinal
+        );
+
     // an admin - every landmark function refuses anyone else.  falls back to
     // LocationCorrection:UserId when not set
     public Guid UserId { get; set; } = Guid.Empty;

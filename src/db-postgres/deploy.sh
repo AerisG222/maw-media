@@ -298,6 +298,11 @@ function main() {
     queue "funcs/media.get_landmark_classes_to_fetch.sql"
     queue "funcs/media.landmark_existed.sql"
     queue "funcs/media.landmark_payload.sql"
+    # a view, but it calls distance_meters, bearing_degrees and landmark_existed,
+    # so it is created after them rather than with the other views
+    queue "views/media.media_landmark.sql"
+    queue "funcs/media.get_landmark_title.sql"
+    queue "funcs/media.get_media_landmarks.sql"
     queue "funcs/media.get_locations_without_metadata.sql"
     queue "funcs/media.get_media.sql"
     queue "funcs/media.get_media_faces.sql"

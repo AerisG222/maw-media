@@ -13,6 +13,9 @@ namespace MawMedia.Services.Tests;
 // ones.  the cells themselves come from the seeded media, which other classes
 // also read and sometimes add to - so batch assertions are about the seeded
 // cells' presence and relative order, never the whole list.
+// shares a collection with LandmarkRoutesTests, the only other class that
+// touches these tables, so Reset never empties them under it
+[Collection(nameof(LandmarkCollection))]
 public class LandmarkTests
 {
     static readonly TimeSpan Year = TimeSpan.FromDays(365);
@@ -514,6 +517,88 @@ public class LandmarkTests
     LandmarkRepository Repo() =>
         new(new FakeLogger<LandmarkRepository>(), _fixture.DataSource.CreateConnection());
 
+    // -------------------------------------------------------------- what a reader sees
+
+    // around the seeded MA location (42.3555, -71.0565), which MEDIA_PLACE_MA is
+    // recorded at and MEDIA_PLACE_OVERRIDE is corrected to
+    internal static string ReaderLandmarks(int nextYear) => $$"""
+        [
+          { "id": "Q910000001", "title": "North", "latitude": 42.356, "longitude": -71.0565, "classes": [] },
+          { "id": "Q910000002", "title": "East", "latitude": 42.3555, "longitude": -71.056, "classes": [] },
+          { "id": "Q910000003", "title": "Too far", "latitude": 42.358, "longitude": -71.0565, "classes": [] },
+          { "id": "Q910000004", "title": "A restaurant", "latitude": 42.3556, "longitude": -71.0565, "classes": ["Q11707"] },
+          { "id": "Q910000005", "title": "Not built yet", "latitude": 42.3554, "longitude": -71.0565,
+            "began": "{{nextYear}}-01-01", "began_precision": 9, "classes": [] },
+          { "id": "Q910000006", "title": "Long gone", "latitude": 42.3556, "longitude": -71.0566,
+            "ended": "2000-01-01", "ended_precision": 9, "classes": [] }
+        ]
+        """;
+
+    internal const string UkLandmark = """
+        [{ "id": "Q910000010", "title": "London thing", "latitude": 51.5075, "longitude": -0.1278, "classes": [] }]
+        """;
+
+    [Fact]
+    public async Task AMediaListsWhatStoodNearItNearestFirst()
+    {
+        await Reset();
+        await Record(MA, ReaderLandmarks(DateTime.UtcNow.Year + 1));
+
+        var landmarks = await Repo().GetMediaLandmarks(Constants.USER_ADMIN, Constants.MEDIA_PLACE_MA.Id, TestContext.Current.CancellationToken);
+
+        // too far, hidden by type, not yet built and long gone are all left out
+        Assert.Equal(["Q910000002", "Q910000001"], landmarks.Select(l => l.Id));
+
+        var east = landmarks[0];
+        Assert.Equal("East", east.Title);
+        Assert.Equal(41, east.DistanceMeters, 0);
+        Assert.Equal(90, east.BearingDegrees, 0);
+        Assert.Equal(0, landmarks[1].BearingDegrees, 0);
+    }
+
+    [Fact]
+    public async Task AnOverriddenMediaListsWhatIsNearWhereItWasCorrectedTo()
+    {
+        await Reset();
+        await Record(MA, ReaderLandmarks(DateTime.UtcNow.Year + 1));
+
+        var landmarks = await Repo().GetMediaLandmarks(Constants.USER_JOHNDOE, Constants.MEDIA_PLACE_OVERRIDE.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Q910000002", "Q910000001"], landmarks.Select(l => l.Id));
+    }
+
+    [Fact]
+    public async Task AMediaTheCallerCannotSeeListsNothing()
+    {
+        await Reset();
+        await Record(UK, UkLandmark);
+
+        var repo = Repo();
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Single(await repo.GetMediaLandmarks(Constants.USER_ADMIN, Constants.MEDIA_PLACE_UK.Id, token));
+        Assert.Empty(await repo.GetMediaLandmarks(Constants.USER_JOHNDOE, Constants.MEDIA_PLACE_UK.Id, token));
+    }
+
+    [Fact]
+    public async Task ATitleIsOnlyGivenForALandmarkListedOnAMediaTheCallerCanSee()
+    {
+        await Reset();
+        await Record(MA, ReaderLandmarks(DateTime.UtcNow.Year + 1));
+        await Record(UK, UkLandmark);
+
+        var repo = Repo();
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal("North", await repo.GetLandmarkTitle(Constants.USER_JOHNDOE, "Q910000001", token));
+        Assert.Equal("London thing", await repo.GetLandmarkTitle(Constants.USER_ADMIN, "Q910000010", token));
+
+        Assert.Null(await repo.GetLandmarkTitle(Constants.USER_JOHNDOE, "Q910000010", token));     // admin-only media
+        Assert.Null(await repo.GetLandmarkTitle(Constants.USER_ADMIN, "Q910000003", token));       // too far
+        Assert.Null(await repo.GetLandmarkTitle(Constants.USER_ADMIN, "Q910000004", token));       // hidden type
+        Assert.Null(await repo.GetLandmarkTitle(Constants.USER_ADMIN, "Q999999999", token));       // unknown
+    }
+
     // -------------------------------------------------------------- helpers
 
     static bool Is(Cell cell, DbLocationCoordinates location)
@@ -637,3 +722,6 @@ public class LandmarkTests
         DELETE FROM media.landmark_cell;
         """);
 }
+
+[CollectionDefinition(nameof(LandmarkCollection))]
+public sealed class LandmarkCollection;

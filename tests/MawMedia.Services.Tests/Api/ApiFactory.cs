@@ -1,4 +1,5 @@
 using MawMedia.Services;
+using MawMedia.Services.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -169,6 +170,10 @@ public class ApiFactory
             // background workers have nothing to do here, and the location
             // corrector would immediately start polling
             services.RemoveAll<IHostedService>();
+
+            // no live calls to wikipedia from tests
+            services.RemoveAll<IWikipediaSummaryClient>();
+            services.AddSingleton<IWikipediaSummaryClient, FakeWikipediaSummaryClient>();
 
             services
                 .AddAuthentication(TestAuthHandler.SCHEME)

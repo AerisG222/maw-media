@@ -37,6 +37,7 @@ builder.Services
     .AddSingleton<IClock>(SystemClock.Instance)
     .AddMediaAuthorizationHandler()
     .AddLandmarkWorker(builder.Configuration)
+    .AddLandmarkSummaries(builder.Configuration)
     .AddLocationCorrectionWorker(builder.Configuration)
     .AddMediaServices(builder.Configuration);
 
@@ -70,6 +71,7 @@ api.MapGroup("/categories").MapCategoryRoutes();
 api.MapGroup("/clans").MapClanRoutes();
 api.MapGroup("/config").MapConfigRoutes();
 api.MapGroup("/faces").MapFaceRoutes();
+api.MapGroup("/landmarks").MapLandmarkRoutes();
 api.MapGroup("/locations").MapLocationRoutes();
 api.MapGroup("/media").MapMediaRoutes();
 api.MapGroup("/persons").MapPersonRoutes();

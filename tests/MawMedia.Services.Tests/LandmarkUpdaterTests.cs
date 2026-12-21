@@ -214,5 +214,12 @@ public class LandmarkUpdaterTests
 
             return Task.FromResult(0);
         }
+
+        // the readers' side, which the worker never touches
+        public Task<IReadOnlyList<MediaLandmark>> GetMediaLandmarks(Guid userId, Guid mediaId, CancellationToken token = default) =>
+            throw new NotSupportedException();
+
+        public Task<string?> GetLandmarkTitle(Guid userId, string landmarkId, CancellationToken token = default) =>
+            throw new NotSupportedException();
     }
 }

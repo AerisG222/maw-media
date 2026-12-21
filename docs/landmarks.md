@@ -1,8 +1,7 @@
 # Landmarks
 
-Status: **phases 1-2 of 6 done** (schema, worker); phase 2 still to be run against
-the live api on dev. Decisions in section 9
-Last updated: 2026-12-20
+Status: **phases 1-3 of 6 done** (schema, worker, api). Decisions in section 9
+Last updated: 2026-12-21
 
 Name the statues, monuments and buildings near where a photograph was taken, and
 let a reader open a short overview of each - the Where card's answer to "what is
@@ -268,23 +267,35 @@ live calls in tests.
 
 | route | scope | what |
 |---|---|---|
-| `GET /media/{id}/landmarks` | `MediaReader` | `[{ id, title, distanceMeters, bearing }]`, nearest first, within 250 m, hidden types left out, and anything that did not exist when the photo was taken (section 3). Override aware and access checked exactly as `/points-of-interest` is; empty rather than 404. |
-| `GET /landmarks/{id}/summary` | `MediaReader` | the Wikipedia overview: `{ title, extract, thumbnailUrl, articleUrl }`. 404 unless the landmark is near a media the caller can see. |
-| `PUT /landmarks/types/{id}` | `LocationWrite` | an admin's show/hide for one type |
-| `GET /landmarks/types` | `LocationWrite` | every type, with how many landmarks carry it - the list to prune from |
+| `GET /media/{id}/landmarks` | `MediaReader` | `[{ id, title, distanceMeters, bearingDegrees }]`, nearest first. Empty, not 404, for a media the caller cannot see, one with no location, and one whose cell is not looked up yet - the media route tells those apart. |
+| `GET /landmarks/{id}/summary` | `MediaReader` | the Wikipedia overview: `{ title, description, extract, thumbnailUrl, articleUrl }`. 404 unless the landmark is listed on a media the caller can see, or when Wikipedia has no such article; 502 when Wikipedia fails. |
+| `PUT /landmarks/types/{id}`, `GET /landmarks/types` | `LocationWrite` | an admin's show/hide for one type, and every type with its landmark count - **phase 5**, not built yet |
 
-The summary is fetched by the api, not the browser:
+**One rule for what a media shows**: `views/media.media_landmark.sql` - the
+landmarks of the media's cell within 250 m of its own coordinate, not hidden by
+type, and standing on the day it was taken (override aware, through
+`media.media_location`). `media.get_media_landmarks` lists from it and
+`media.get_landmark_title` checks against it, so a summary is reachable exactly
+when its landmark is listed on a media the caller can see. Measured on dev
+(2026-12-21): about 4 ms for a media's list, under 10 ms for the title check.
 
-- the client's CSP allows neither Wikipedia in `connect-src` nor in `img-src`,
-  and proxying keeps it that way for the text;
+The summary is fetched by the api (`WikipediaSummaryClient`, from the REST
+`page/summary` endpoint), not the browser:
+
+- the client's CSP allows Wikipedia in neither `connect-src` nor `img-src`, and
+  proxying keeps it that way for the text;
 - the title comes from `media.landmark`, never from the request, so this is not
-  an open proxy;
-- it is cached in `HybridCache` for a week, which keeps readers' clicks out of
-  the worker's request budget and stays fresh enough for an encyclopedia.
+  an open proxy; the id must look like a wikidata id (`Q` and digits) before the
+  database is asked;
+- it is cached in `HybridCache` for a week, per landmark - access is checked
+  before the cache, every time. A missing article is cached like any answer; a
+  failure is not, so the next click retries. No resilience handler: a reader is
+  waiting, with a 10 second timeout.
 
-The thumbnail is the one thing the browser loads from Wikimedia, so
-`https://upload.wikimedia.org` is added to the client's `img-src` (prod and
-staging nginx confs).
+The thumbnail is the one thing the browser loads from Wikimedia. The summary api
+serves it from **`https://thumb.wikimedia.org`** (checked 2026-12-21; the plan had
+assumed `upload.wikimedia.org`), so that is what the client's `img-src` needs in
+the prod and staging nginx confs.
 
 ## 7. Client (maw-photos-solid)
 
@@ -305,8 +316,8 @@ staging nginx confs).
 | # | what | done when |
 |---|---|---|
 | 1 | schema, `distance_meters`, batch and result functions, tests | **done 2026-12-20** |
-| 2 | the worker and its config | replayed responses in tests - **done 2026-12-20**; still to do: a run against the live api on dev |
-| 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule |
+| 2 | the worker and its config | replayed responses in tests, and a pass against the live api on dev (189 cells, 1,352 landmarks, no failures) - **done 2026-12-21** |
+| 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule - **done 2026-12-21** |
 | 4 | the Where card | component tests; seen in the browser on London and Provincetown photos |
 | 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden |
 | 6 | compass direction: rank what was in front of the camera first | see below |

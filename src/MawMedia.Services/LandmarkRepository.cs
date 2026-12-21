@@ -152,6 +152,43 @@ public sealed class LandmarkRepository
         );
     }
 
+    public async Task<IReadOnlyList<MediaLandmark>> GetMediaLandmarks(
+        Guid userId,
+        Guid mediaId,
+        CancellationToken token = default
+    ) =>
+        (await Query<MediaLandmark>(
+            """
+            SELECT
+                landmark_id AS id,
+                title,
+                distance_meters,
+                bearing_degrees
+            FROM media.get_media_landmarks(@userId, @mediaId);
+            """,
+            new
+            {
+                userId,
+                mediaId
+            },
+            token
+        )).ToList();
+
+    public Task<string?> GetLandmarkTitle(
+        Guid userId,
+        string landmarkId,
+        CancellationToken token = default
+    ) =>
+        ExecuteScalar<string>(
+            "SELECT media.get_landmark_title(@userId, @landmarkId);",
+            new
+            {
+                userId,
+                landmarkId
+            },
+            token
+        );
+
     static string? FormatDate(LandmarkDate? date) =>
         date == null ? null : LocalDatePattern.Iso.Format(date.Date);
 }
