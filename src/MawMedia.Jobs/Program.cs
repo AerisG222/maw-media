@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using MawMedia.Jobs;
-using MawMedia.LandmarkWorker;
-using MawMedia.LocationCorrectionWorker;
-using MawMedia.ReverseGeocodeWorker;
+using MawMedia.Jobs.Landmarks;
+using MawMedia.Jobs.LocationCorrection;
+using MawMedia.Jobs.ReverseGeocode;
 using MawMedia.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

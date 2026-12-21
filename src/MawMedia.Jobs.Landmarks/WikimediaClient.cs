@@ -6,7 +6,7 @@ using MawMedia.Models;
 using Microsoft.Extensions.Options;
 using NodaTime;
 
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 // the two wikimedia apis the worker uses: english wikipedia's geosearch, to find
 // what is near a cell, and wikidata's wbgetentities, to learn what those things

@@ -1,6 +1,6 @@
 using MawMedia.Services.Abstractions;
 
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 // the "Landmarks" config section.  the defaults are the production values; see
 // docs/landmarks.md, "The worker", for why each is what it is.

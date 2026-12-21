@@ -1,5 +1,5 @@
 using System.Net;
-using MawMedia.LandmarkWorker;
+using MawMedia.Jobs.Landmarks;
 using MawMedia.Models;
 using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging.Testing;

@@ -3,7 +3,7 @@ using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 public interface ILandmarkUpdater
 {

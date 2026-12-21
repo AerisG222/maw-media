@@ -1,4 +1,4 @@
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 internal sealed class ReverseGeocodeResult
 {

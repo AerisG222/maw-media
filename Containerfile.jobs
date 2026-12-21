@@ -9,10 +9,10 @@ COPY Directory.Build.props .
 COPY Directory.Packages.props .
 COPY nuget.config .
 COPY src/MawMedia.Jobs/MawMedia.Jobs.csproj src/MawMedia.Jobs/
-COPY src/MawMedia.LandmarkWorker/MawMedia.LandmarkWorker.csproj src/MawMedia.LandmarkWorker/
-COPY src/MawMedia.LocationCorrectionWorker/MawMedia.LocationCorrectionWorker.csproj src/MawMedia.LocationCorrectionWorker/
+COPY src/MawMedia.Jobs.Landmarks/MawMedia.Jobs.Landmarks.csproj src/MawMedia.Jobs.Landmarks/
+COPY src/MawMedia.Jobs.LocationCorrection/MawMedia.Jobs.LocationCorrection.csproj src/MawMedia.Jobs.LocationCorrection/
+COPY src/MawMedia.Jobs.ReverseGeocode/MawMedia.Jobs.ReverseGeocode.csproj src/MawMedia.Jobs.ReverseGeocode/
 COPY src/MawMedia.Models/MawMedia.Models.csproj src/MawMedia.Models/
-COPY src/MawMedia.ReverseGeocodeWorker/MawMedia.ReverseGeocodeWorker.csproj src/MawMedia.ReverseGeocodeWorker/
 COPY src/MawMedia.Services/MawMedia.Services.csproj src/MawMedia.Services/
 COPY src/MawMedia.Services.Abstractions/MawMedia.Services.Abstractions.csproj src/MawMedia.Services.Abstractions/
 RUN dotnet restore --runtime linux-x64 src/MawMedia.Jobs/MawMedia.Jobs.csproj

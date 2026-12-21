@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using MawMedia.Models;
-using MawMedia.ReverseGeocodeWorker;
+using MawMedia.Jobs.ReverseGeocode;
 using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;

@@ -14,9 +14,9 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Services.Abstractions/`, `src/MawMedia.Models/` | interfaces and models shared across projects |
 | `src/MawMedia.Authorization/` | scope and static asset authorization handlers |
 | `src/MawMedia.Jobs/` | the background jobs, one pass per run: `landmarks`, `location-correction`, `reverse-geocode`. Its own image (`Containerfile.jobs`), run by systemd timers beside the api; `tools/jobs-dev-run.sh <job>` on dev |
-| `src/MawMedia.LocationCorrectionWorker/` | the location-correction pass: fixes inaccurate gps locations |
-| `src/MawMedia.LandmarkWorker/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
-| `src/MawMedia.ReverseGeocodeWorker/` | the reverse-geocode pass: google's address and points of interest for locations without them |
+| `src/MawMedia.Jobs.Landmarks/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
+| `src/MawMedia.Jobs.LocationCorrection/` | the location-correction pass: fixes inaccurate gps locations |
+| `src/MawMedia.Jobs.ReverseGeocode/` | the reverse-geocode pass: google's address and points of interest for locations without them |
 | `src/db-postgres/` | the whole schema - see below |
 | `tests/MawMedia.Services.Tests/` | integration tests against a real postgres |
 | `deploy/` | ansible playbooks (app, schema, pg-upgrade) - see `deploy/README.md` |

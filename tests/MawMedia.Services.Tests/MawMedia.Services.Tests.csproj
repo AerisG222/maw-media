@@ -29,8 +29,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\MawMedia\MawMedia.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.Services\MawMedia.Services.csproj" />
-        <ProjectReference Include="..\..\src\MawMedia.LandmarkWorker\MawMedia.LandmarkWorker.csproj" />
-        <ProjectReference Include="..\..\src\MawMedia.ReverseGeocodeWorker\MawMedia.ReverseGeocodeWorker.csproj" />
+        <ProjectReference Include="..\..\src\MawMedia.Jobs.Landmarks\MawMedia.Jobs.Landmarks.csproj" />
+        <ProjectReference Include="..\..\src\MawMedia.Jobs.ReverseGeocode\MawMedia.Jobs.ReverseGeocode.csproj" />
     </ItemGroup>
 
 </Project>

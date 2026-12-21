@@ -1,6 +1,6 @@
 using MawMedia.Models;
 
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 internal interface IWikimediaClient
 {

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 // google's reverse geocode api: the address, and the points of interest, at a
 // latitude / longitude.  ported from the ReverseGeocode tool, which this job

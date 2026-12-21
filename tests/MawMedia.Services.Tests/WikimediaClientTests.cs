@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using MawMedia.LandmarkWorker;
+using MawMedia.Jobs.Landmarks;
 using MawMedia.Models;
 using Microsoft.Extensions.Options;
 using NodaTime;

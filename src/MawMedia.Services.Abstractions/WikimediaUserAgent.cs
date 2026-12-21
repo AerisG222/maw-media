@@ -3,7 +3,7 @@ namespace MawMedia.Services.Abstractions;
 // how maw-media names itself to wikimedia - the landmark job's lookups and the
 // api's summaries alike.  wikimedia's user agent policy asks for a way to reach
 // the operator, and gives clients that do not identify themselves the lowest
-// limits.  here because both the api and MawMedia.LandmarkWorker reference this
+// limits.  here because both the api and MawMedia.Jobs.Landmarks reference this
 // project, and the api no longer references the worker
 public static class WikimediaUserAgent
 {

@@ -11,9 +11,9 @@
 
     <ItemGroup>
         <ProjectReference Include="..\MawMedia.Services\MawMedia.Services.csproj" />
-        <ProjectReference Include="..\MawMedia.LandmarkWorker\MawMedia.LandmarkWorker.csproj" />
-        <ProjectReference Include="..\MawMedia.LocationCorrectionWorker\MawMedia.LocationCorrectionWorker.csproj" />
-        <ProjectReference Include="..\MawMedia.ReverseGeocodeWorker\MawMedia.ReverseGeocodeWorker.csproj" />
+        <ProjectReference Include="..\MawMedia.Jobs.Landmarks\MawMedia.Jobs.Landmarks.csproj" />
+        <ProjectReference Include="..\MawMedia.Jobs.LocationCorrection\MawMedia.Jobs.LocationCorrection.csproj" />
+        <ProjectReference Include="..\MawMedia.Jobs.ReverseGeocode\MawMedia.Jobs.ReverseGeocode.csproj" />
     </ItemGroup>
 
     <ItemGroup>

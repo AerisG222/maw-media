@@ -229,7 +229,7 @@ A cell with no hits is recorded like any other - an empty answer is still an
 answer, and must not be asked again. On the dev restore (2026-12-20) the batch
 finds 3,648 cells and takes about 60 ms.
 
-## 5. The worker - `src/MawMedia.LandmarkWorker/`
+## 5. The worker - `src/MawMedia.Jobs.Landmarks/`
 
 A job, not part of the api: `MawMedia.Jobs landmarks` (`src/MawMedia.Jobs/`) runs
 one pass and exits. In deploys it runs from the `maw-media-jobs` image, in the

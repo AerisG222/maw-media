@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using MawMedia.LandmarkWorker;
-using MawMedia.LocationCorrectionWorker;
-using MawMedia.ReverseGeocodeWorker;
+using MawMedia.Jobs.Landmarks;
+using MawMedia.Jobs.LocationCorrection;
+using MawMedia.Jobs.ReverseGeocode;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

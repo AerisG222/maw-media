@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 
-namespace MawMedia.LocationCorrectionWorker;
+namespace MawMedia.Jobs.LocationCorrection;
 
 // one location correction pass, for MawMedia.Jobs to run - see LocationFixer
 public static class IServiceCollectionExtensions

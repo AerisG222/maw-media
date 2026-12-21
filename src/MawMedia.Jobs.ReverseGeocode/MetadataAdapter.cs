@@ -2,7 +2,7 @@ using Humanizer;
 using MawMedia.Models;
 using NodaTime;
 
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 // a google reverse geocode result, as media.set_location_metadata records it
 internal static class MetadataAdapter

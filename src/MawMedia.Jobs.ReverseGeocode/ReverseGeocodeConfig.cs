@@ -1,4 +1,4 @@
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 // the "ReverseGeocode" config section.  how often it runs is the systemd timer's
 // to say - see deploy/templates/maw-media-reverse-geocode.timer.j2

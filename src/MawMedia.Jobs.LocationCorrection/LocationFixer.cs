@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MawMedia.Services.Abstractions;
 
-namespace MawMedia.LocationCorrectionWorker;
+namespace MawMedia.Jobs.LocationCorrection;
 
 internal sealed class LocationFixer
     : ILocationFixer

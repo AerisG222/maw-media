@@ -1,4 +1,4 @@
-namespace MawMedia.LocationCorrectionWorker;
+namespace MawMedia.Jobs.LocationCorrection;
 
 // the "LocationCorrection" config section.  how often it runs is the systemd
 // timer's to say - see deploy/templates/maw-media-location-correction.timer.j2

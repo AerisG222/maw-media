@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 // one landmark pass, for MawMedia.Jobs to run - see LandmarkUpdater
 public static class IServiceCollectionExtensions

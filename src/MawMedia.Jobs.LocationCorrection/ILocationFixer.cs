@@ -1,4 +1,4 @@
-namespace MawMedia.LocationCorrectionWorker;
+namespace MawMedia.Jobs.LocationCorrection;
 
 public interface ILocationFixer
 {

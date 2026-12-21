@@ -1,4 +1,4 @@
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 // these mirror the raw google payload, so every member is nullable - google omits fields freely,
 // and we would rather normalize at the boundary (see GoogleGeocodeClient.BuildResult) than trust it.

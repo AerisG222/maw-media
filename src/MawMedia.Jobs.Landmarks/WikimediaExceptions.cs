@@ -1,4 +1,4 @@
-namespace MawMedia.LandmarkWorker;
+namespace MawMedia.Jobs.Landmarks;
 
 // wikimedia said to slow down.  ends the pass: the budget is the backoff, so
 // there is no waiting and retrying within one

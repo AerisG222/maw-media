@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MawMedia.ReverseGeocodeWorker;
+namespace MawMedia.Jobs.ReverseGeocode;
 
 // one reverse geocode pass, for MawMedia.Jobs to run - see ReverseGeocodeUpdater
 public static class IServiceCollectionExtensions
