@@ -118,6 +118,19 @@
         username: "{{ dockerhub_username }}"
         password: "{{ dockerhub_password }}"
 
+    # the pod refers to its images by tag with imagePullPolicy IfNotPresent, and
+    # restarting it never pulls - without this a deploy keeps running whatever
+    # copy of the tag the server first pulled. force re-pulls an image that is
+    # already present, which is how a moved tag (latest) is picked up
+    - name: Pull Latest Images
+      containers.podman.podman_image:
+        name: "{{ item }}"
+        force: true
+        auth_file: "{{ podman_authfile }}"
+      loop:
+        - "{{ img_postgres }}"
+        - "{{ img_maw_media }}"
+
     - name: Create maw-media Quadlet
       containers.podman.podman_play:
         kube_file: "{{ file_kube }}"
