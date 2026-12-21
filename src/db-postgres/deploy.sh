@@ -238,6 +238,7 @@ function main() {
     queue "tables/media.landmark_class.sql"
     queue "tables/media.landmark_landmark_class.sql"
     queue "tables/media.landmark_hidden_class.sql"
+    queue "tables/media.landmark_gone_class.sql"
     queue "tables/media.landmark_cell.sql"
     queue "tables/media.landmark_cell_landmark.sql"
 
@@ -254,6 +255,7 @@ function main() {
     queue "views/media.user_face.sql"
     queue "views/media.user_location.sql"
     queue "views/media.landmark_class_hidden.sql"
+    queue "views/media.landmark_class_gone.sql"
     queue "views/media.landmark_shown.sql"
 
     header "seed"
@@ -261,6 +263,7 @@ function main() {
     queue "seed/media.scale.sql"
     queue "seed/media.place_kind.sql"
     queue "seed/media.landmark_hidden_class.sql"
+    queue "seed/media.landmark_gone_class.sql"
 
     header "functions"
     queue "funcs/media.add_comment.sql"
@@ -295,6 +298,7 @@ function main() {
     queue "funcs/media.get_inaccurate_locations.sql"
     queue "funcs/media.get_is_admin.sql"
     queue "funcs/media.get_landmark_cells_to_lookup.sql"
+    queue "funcs/media.get_landmark_classes.sql"
     queue "funcs/media.get_landmark_classes_to_fetch.sql"
     queue "funcs/media.landmark_existed.sql"
     queue "funcs/media.landmark_payload.sql"

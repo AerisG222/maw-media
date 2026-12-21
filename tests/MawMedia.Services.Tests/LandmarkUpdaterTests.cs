@@ -221,5 +221,11 @@ public class LandmarkUpdaterTests
 
         public Task<string?> GetLandmarkTitle(Guid userId, string landmarkId, CancellationToken token = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<LandmarkType>> GetLandmarkTypes(Guid userId, CancellationToken token = default) =>
+            throw new NotSupportedException();
+
+        public Task<int> SetLandmarkTypeHidden(Guid userId, string typeId, bool? hidden, CancellationToken token = default) =>
+            throw new NotSupportedException();
     }
 }

@@ -1,6 +1,6 @@
 # Landmarks
 
-Status: **phases 1-4 of 6 done** (schema, worker, api, client). Decisions in section 9
+Status: **phases 1-4 of 6 done** (schema, worker, api, client); phase 5's api is done, its screen in progress. Decisions in section 9
 Last updated: 2026-12-21
 
 Name the statues, monuments and buildings near where a photograph was taken, and
@@ -111,6 +111,29 @@ to the review in phase 5.
 
 An admin can flip any class either way (`media.set_landmark_class_hidden`), and
 refetching the class never undoes it.
+
+### Gone, whatever else it is (added 2026-12-21)
+
+The dev library showed things long gone listed as standing: Wyld's Great Globe
+(1851-62), the Alhambra Theatre, the Royal Panopticon. Wikidata records no end
+date for most of them, so `landmark_existed` cannot rule them out - but it does
+class them: *destroyed building or structure*, *former theater*, *former
+hospital*, all within Wikidata's "former" tree (*former entity* > *former
+geographical object* > *former building or structure*).
+
+`media.landmark_gone_class` (seeded) lists those roots, matched two levels up
+like the deny list (`media.landmark_class_gone`). Two differences from it, both
+deliberate:
+
+- **any one class is enough.** The Alhambra is a theatre building *and* a
+  destroyed building, and the first must not outvote the second;
+- **only for a landmark with no end date.** The World Trade Center towers are
+  destroyed buildings with an end date of 2001, and a photograph from 1995 must
+  still name them - the date check decides those. Of the 104 dev landmarks the
+  gone classes catch, 47 have an end date.
+
+There is no admin override: whether something still stands is not a matter of
+taste. On the Soho photograph it removed four (72 to 68); across dev, 57.
 
 ### As of when the photograph was taken
 
@@ -269,7 +292,8 @@ live calls in tests.
 |---|---|---|
 | `GET /media/{id}/landmarks` | `MediaReader` | `[{ id, title, distanceMeters, bearingDegrees }]`, nearest first. Empty, not 404, for a media the caller cannot see, one with no location, and one whose cell is not looked up yet - the media route tells those apart. |
 | `GET /landmarks/{id}/summary` | `MediaReader` | the Wikipedia overview: `{ title, description, extract, thumbnailUrl, articleUrl }`. 404 unless the landmark is listed on a media the caller can see, or when Wikipedia has no such article; 502 when Wikipedia fails. |
-| `PUT /landmarks/types/{id}`, `GET /landmarks/types` | `LocationWrite` | an admin's show/hide for one type, and every type with its landmark count - **phase 5**, not built yet |
+| `GET /landmarks/types` | `LocationWrite`, admin | every type a landmark carries, most common first: `{ id, label, landmarkCount, hidden, hiddenByRule, hiddenOverride, gone }`. 403 for a non-admin. |
+| `PUT /landmarks/types/{id}` | `LocationWrite`, admin | `{ hidden: true \| false \| null }` - hide, show whatever the deny list says, or hand back to it. 204; 404 for an unknown type; 403 for a non-admin. |
 
 **One rule for what a media shows**: `views/media.media_landmark.sql` - the
 landmarks of the media's cell within 250 m of its own coordinate, not hidden by
@@ -333,7 +357,7 @@ later phases:
 | 2 | the worker and its config | replayed responses in tests, and a pass against the live api on dev (189 cells, 1,352 landmarks, no failures) - **done 2026-12-21** |
 | 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule - **done 2026-12-21** |
 | 4 | the Where card | component tests; seen in the browser on a Soho photo - **done 2026-12-21** (maw-photos-solid `landmark-data`) |
-| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden |
+| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden - routes and the gone rule **done 2026-12-21**; screen next |
 | 6 | compass direction: rank what was in front of the camera first | see below |
 
 **Compass direction (phase 6).** 9,583 of 92,972 located media record

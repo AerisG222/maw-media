@@ -189,6 +189,46 @@ public sealed class LandmarkRepository
             token
         );
 
+    public async Task<IReadOnlyList<LandmarkType>> GetLandmarkTypes(
+        Guid userId,
+        CancellationToken token = default
+    ) =>
+        (await Query<LandmarkType>(
+            """
+            SELECT
+                wikidata_id AS id,
+                label,
+                landmark_count,
+                hidden,
+                hidden_by_rule,
+                hidden_override,
+                gone
+            FROM media.get_landmark_classes(@userId);
+            """,
+            new
+            {
+                userId
+            },
+            token
+        )).ToList();
+
+    public async Task<int> SetLandmarkTypeHidden(
+        Guid userId,
+        string typeId,
+        bool? hidden,
+        CancellationToken token = default
+    ) =>
+        await ExecuteScalarInTransaction<int>(
+            "SELECT media.set_landmark_class_hidden(@userId, @typeId, @hidden);",
+            new
+            {
+                userId,
+                typeId,
+                hidden
+            },
+            token
+        );
+
     static string? FormatDate(LandmarkDate? date) =>
         date == null ? null : LocalDatePattern.Iso.Format(date.Date);
 }

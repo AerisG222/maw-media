@@ -47,6 +47,13 @@ erDiagram
         TEXT example
     }
 
+    %% any one of these (or a parent / grandparent) means an undated landmark is gone; no fk - matched by id
+    landmark_gone_class {
+        TEXT wikidata_id PK
+        TEXT label
+        TEXT example
+    }
+
     %% a coordinate rounded to 3 places; no fk - the cells are worked out from the media
     landmark_cell {
         NUMERIC(5_3) cell_latitude PK
@@ -72,5 +79,5 @@ erDiagram
 
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
     classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
-    class landmark,landmark_class,landmark_landmark_class,landmark_hidden_class,landmark_cell,landmark_cell_landmark landmark
+    class landmark,landmark_class,landmark_landmark_class,landmark_hidden_class,landmark_gone_class,landmark_cell,landmark_cell_landmark landmark
     class user access_ref

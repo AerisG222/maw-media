@@ -455,6 +455,91 @@ public class LandmarkTests
         Assert.Equal(2, await SetHidden("Q999999999", true));
     }
 
+    [Fact]
+    public async Task AGoneClassOutvotesEveryOtherClass()
+    {
+        await Reset();
+
+        // a theatre that is also a destroyed building, and a former theatre two
+        // levels below 'former building or structure'
+        await Record(MA, """
+            [{ "id": "Q900000500", "title": "Alhambra", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000031", "Q19860854"] },
+             { "id": "Q900000501", "title": "Old theatre", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000070"] },
+             { "id": "Q900000502", "title": "Standing theatre", "latitude": 42.05, "longitude": -70.18, "classes": ["Q900000031"] }]
+            """);
+        await SetClasses("""
+            [{ "id": "Q900000031", "label": "theatre building", "parents": [] },
+             { "id": "Q900000070", "label": "former theater", "parents": ["Q900000071"] },
+             { "id": "Q900000071", "label": "former building", "parents": ["Q96084375"] }]
+            """);
+
+        Assert.Equal(["Q900000502"], await Shown());
+    }
+
+    [Fact]
+    public async Task AGoneClassDefersToARealEndDate()
+    {
+        await Reset();
+
+        // the twin towers: destroyed, but dated - a photograph from before 2001
+        // must still name them, which media.landmark_existed decides
+        await Record(MA, """
+            [{ "id": "Q900000510", "title": "Tower", "latitude": 42.05, "longitude": -70.18,
+               "ended": "2001-09-11", "ended_precision": 11, "classes": ["Q19860854"] }]
+            """);
+
+        Assert.Equal(["Q900000510"], await Shown());
+    }
+
+    [Fact]
+    public async Task TheTypeReviewListsWhatLandmarksCarryWithWhatIsDecided()
+    {
+        await Reset();
+
+        await Record(MA, """
+            [{ "id": "Q900000600", "title": "Hotel A", "latitude": 42.05, "longitude": -70.18, "classes": ["Q27686"] },
+             { "id": "Q900000601", "title": "Hotel B", "latitude": 42.05, "longitude": -70.18, "classes": ["Q27686", "Q900000080"] },
+             { "id": "Q900000602", "title": "Ruin", "latitude": 42.05, "longitude": -70.18, "classes": ["Q19860854"] }]
+            """);
+        await SetClasses("""[{ "id": "Q900000080", "label": "pub", "parents": ["Q900000081"] }]""");
+
+        var repo = Repo();
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal(0, await repo.SetLandmarkTypeHidden(Constants.USER_ADMIN, "Q900000080", true, token));
+
+        var list = await repo.GetLandmarkTypes(Constants.USER_ADMIN, token);
+        var types = list.ToDictionary(t => t.Id);
+
+        // only the classes landmarks carry - not the pub's parent - most common
+        // first, then by label with the unlabelled (not fetched yet) last
+        Assert.Equal(["Q27686", "Q900000080", "Q19860854"], list.Select(t => t.Id));
+
+        Assert.Equal(new LandmarkType("Q27686", null, 2, true, true, null, false), types["Q27686"]);
+        Assert.Equal(new LandmarkType("Q900000080", "pub", 1, true, false, true, false), types["Q900000080"]);
+        Assert.True(types["Q19860854"].Gone);
+
+        // an override of the rule shows as such
+        Assert.Equal(0, await repo.SetLandmarkTypeHidden(Constants.USER_ADMIN, "Q27686", false, token));
+        var hotel = (await repo.GetLandmarkTypes(Constants.USER_ADMIN, token)).Single(t => t.Id == "Q27686");
+        Assert.Equal((false, true, (bool?)false), (hotel.Hidden, hotel.HiddenByRule, hotel.HiddenOverride));
+    }
+
+    [Fact]
+    public async Task TheTypeReviewIsAdminOnly()
+    {
+        await Reset();
+
+        await Record(MA, """[{ "id": "Q900000700", "title": "Hotel", "latitude": 42.05, "longitude": -70.18, "classes": ["Q27686"] }]""");
+
+        var repo = Repo();
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Empty(await repo.GetLandmarkTypes(Constants.USER_JOHNDOE, token));
+        Assert.Equal(1, await repo.SetLandmarkTypeHidden(Constants.USER_JOHNDOE, "Q27686", false, token));
+        Assert.Equal(2, await repo.SetLandmarkTypeHidden(Constants.USER_ADMIN, "Q999999999", false, token));
+    }
+
     // -------------------------------------------------------------- the worker's repository
 
     [Fact]

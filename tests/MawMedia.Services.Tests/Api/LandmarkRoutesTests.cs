@@ -111,6 +111,86 @@ public class LandmarkRoutesTests
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
     }
 
+    [Fact]
+    public async Task AnAdminListsTheTypes()
+    {
+        await Seed();
+
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationWrite);
+
+        var types = await client.GetFromJsonAsync<List<LandmarkType>>(
+            "/api/v1/landmarks/types", JsonOptions, TestContext.Current.CancellationToken);
+
+        // the restaurant class is the only one the seeded landmarks carry
+        var restaurant = Assert.Single(types!);
+        Assert.Equal(("Q11707", true), (restaurant.Id, restaurant.Hidden));
+    }
+
+    [Fact]
+    public async Task AnAdminShowsAHiddenTypeAndHandsItBack()
+    {
+        await Seed();
+
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationWrite);
+        var token = TestContext.Current.CancellationToken;
+
+        var shown = await client.PutAsJsonAsync("/api/v1/landmarks/types/Q11707", new { hidden = false }, token);
+        Assert.Equal(HttpStatusCode.NoContent, shown.StatusCode);
+
+        // the restaurant is now listed on the photograph it is near
+        using var reader = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.MediaRead);
+        var landmarks = await reader.GetFromJsonAsync<List<MediaLandmark>>(
+            $"/api/v1/media/{Constants.MEDIA_PLACE_MA.Id}/landmarks", JsonOptions, token);
+        Assert.Contains(landmarks!, l => l.Id == "Q910000004");
+
+        var back = await client.PutAsJsonAsync("/api/v1/landmarks/types/Q11707", new { hidden = (bool?)null }, token);
+        Assert.Equal(HttpStatusCode.NoContent, back.StatusCode);
+
+        landmarks = await reader.GetFromJsonAsync<List<MediaLandmark>>(
+            $"/api/v1/media/{Constants.MEDIA_PLACE_MA.Id}/landmarks", JsonOptions, token);
+        Assert.DoesNotContain(landmarks!, l => l.Id == "Q910000004");
+    }
+
+    [Theory]
+    [InlineData("Q999999999")]
+    [InlineData("restaurant")]
+    public async Task SettingAnUnknownTypeIsNotFound(string id)
+    {
+        await Seed();
+
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationWrite);
+
+        var response = await client.PutAsJsonAsync($"/api/v1/landmarks/types/{id}", new { hidden = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheTypeReviewIsForbiddenToANonAdmin()
+    {
+        await Seed();
+
+        using var client = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.LocationWrite);
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/landmarks/types", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PutAsJsonAsync("/api/v1/landmarks/types/Q11707", new { hidden = false }, token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheTypeReviewNeedsTheLocationWriteScope()
+    {
+        await Seed();
+
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaRead);
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/landmarks/types", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PutAsJsonAsync("/api/v1/landmarks/types/Q11707", new { hidden = false }, token)).StatusCode);
+    }
+
     // the landmarks LandmarkTests reads with, plus two whose titles make the fake
     // wikipedia act out a missing article and an outage
     async Task Seed()
