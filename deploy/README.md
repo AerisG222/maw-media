@@ -78,6 +78,7 @@ by the same workflow as the api. Each is a one shot container in the api's pod
 | timer | runs | where |
 | ----- | ---- | ----- |
 | `maw-media-location-correction.timer` | every 15 minutes | everywhere |
+| `maw-media-reverse-geocode.timer` | daily, 02:12 | everywhere |
 | `maw-media-landmarks.timer` | hourly | where `landmarks_enabled` (vars/maw-media.yml) is true - prod |
 
 A deploy leaves each timer as the table says. Between deploys:
@@ -90,6 +91,13 @@ systemctl --user start maw-media-landmarks.service     # run a pass now
 
 They read the database password from their own copy of the passfile in
 `jobs-secrets/` - see `dir_jobssecrets` for why it is not shared with the api.
+The reverse-geocode job's google key (`revgeo_google_api_key`) is written to
+`jobs-env/reverse-geocode.env` and passed with `--env-file`.
+
+Reverse geocoding used to be the separate ReverseGeocode tool, which worked
+through the api with its own Auth0 client. A deploy removes its old
+`reverse-geocode` unit, timer and secrets, and of the `revgeo_*` vars only
+`revgeo_google_api_key` is still read.
 
 ## Upgrading Postgres
 

@@ -1,7 +1,11 @@
 --
 -- we use machine to machine auth via Auth0 for backend processing jobs to interface with our API.  An example
--- of this is the reverse geocode update tool, which will query for locations that need to be reverse geocoded
--- and then to set metadata for locations after it receives a response from google.
+-- of this was the reverse geocode update tool, which queried for locations that needed to be reverse geocoded
+-- and then set metadata for locations after it received a response from google.
+--
+-- (2026-12-21) that tool is now the reverse-geocode job in src/MawMedia.Jobs, which calls the database
+-- directly as an admin, like the other jobs, rather than the api - so it no longer needs the client below.
+-- kept as the template for the next backend process that does have to go through the api.
 --
 -- the onboarding auth logic in MawMedia.Authorization.MediaIdentityClaimsTransformation is not able to query
 -- user info for the machine to machine application - because, well, it is an app, not a person.  given this,

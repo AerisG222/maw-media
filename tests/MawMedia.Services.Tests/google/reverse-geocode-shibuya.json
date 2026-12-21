@@ -1,0 +1,58 @@
+{
+    "results": [
+        {
+            "address_components": [
+                {
+                    "long_name": "Shibuya Crossing",
+                    "short_name": "Shibuya Crossing",
+                    "types": [
+                        "tourist_attraction",
+                        "point_of_interest",
+                        "establishment"
+                    ]
+                },
+                {
+                    "long_name": "Hachiko Statue",
+                    "short_name": "Hachiko Statue",
+                    "types": [
+                        "establishment",
+                        "point_of_interest",
+                        "tourist_attraction"
+                    ]
+                },
+                {
+                    "long_name": "Shibuya",
+                    "short_name": "Shibuya",
+                    "types": [
+                        "sublocality_level_1",
+                        "sublocality",
+                        "political"
+                    ]
+                },
+                {
+                    "long_name": "Tokyo",
+                    "short_name": "Tokyo",
+                    "types": [
+                        "political",
+                        "administrative_area_level_1"
+                    ]
+                },
+                {
+                    "long_name": "Japan",
+                    "short_name": "JP",
+                    "types": [
+                        "political",
+                        "country"
+                    ]
+                }
+            ],
+            "formatted_address": "Shibuya Crossing, Shibuya, Tokyo, Japan",
+            "place_id": "test",
+            "types": [
+                "establishment",
+                "point_of_interest"
+            ]
+        }
+    ],
+    "status": "OK"
+}

@@ -42,8 +42,8 @@ public static class IServiceCollectionExtensions
         return services;
     }
 
-    // what the jobs (MawMedia.Jobs) read and write through: the two repositories
-    // they use, rather than everything above - which brings the api's auth client,
+    // what the jobs (MawMedia.Jobs) read and write through: the repositories they
+    // use, rather than everything above - which brings the api's auth client,
     // file stores and download cleaner with it
     public static IServiceCollection AddJobRepositories(this IServiceCollection services)
     {
@@ -51,6 +51,7 @@ public static class IServiceCollectionExtensions
 
         services
             .AddScoped<ILandmarkRepository, LandmarkRepository>()
+            .AddScoped<ILocationRepository, LocationRepository>()
             .AddScoped<IMediaRepository, MediaRepository>()
             .AddSingleton<IAssetPathBuilder, AssetPathBuilder>();
 

@@ -5,6 +5,7 @@
         <Project Path="src/MawMedia.LandmarkWorker/MawMedia.LandmarkWorker.csproj" />
         <Project Path="src/MawMedia.LocationCorrectionWorker/MawMedia.LocationCorrectionWorker.csproj" />
         <Project Path="src/MawMedia.Models/MawMedia.Models.csproj" />
+        <Project Path="src/MawMedia.ReverseGeocodeWorker/MawMedia.ReverseGeocodeWorker.csproj" />
         <Project Path="src/MawMedia.Services.Abstractions/MawMedia.Services.Abstractions.csproj" />
         <Project Path="src/MawMedia.Services/MawMedia.Services.csproj" />
         <Project Path="src/MawMedia/MawMedia.csproj" />

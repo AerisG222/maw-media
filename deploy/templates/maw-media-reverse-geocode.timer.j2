@@ -1,0 +1,10 @@
+[Unit]
+Description=Reverse geocode locations without metadata
+
+# once a day, so ReverseGeocode:MaxLookupsPerRun (300) keeps a month under google's
+# free tier of 10,000 lookups
+[Timer]
+OnCalendar=02:12:00
+
+[Install]
+WantedBy=timers.target

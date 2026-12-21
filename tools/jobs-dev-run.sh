@@ -4,8 +4,10 @@
 #
 #     ./jobs-dev-run.sh location-correction
 #     ./jobs-dev-run.sh landmarks            calls wikipedia / wikidata
+#     ./jobs-dev-run.sh reverse-geocode      calls google - needs MAW_MEDIA_ReverseGeocode__GoogleApiKey
+#                                            in the env file, and counts against the key's quota
 ENV_FILE="/home/mmorano/maw-media/dev/media-env/maw-media.env"
-JOB="${1:?usage: jobs-dev-run.sh [landmarks | location-correction]}"
+JOB="${1:?usage: jobs-dev-run.sh [landmarks | location-correction | reverse-geocode]}"
 
 function load_dotenv(){
     # https://stackoverflow.com/a/66118031/134904

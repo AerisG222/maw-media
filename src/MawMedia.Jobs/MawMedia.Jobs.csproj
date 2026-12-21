@@ -13,6 +13,7 @@
         <ProjectReference Include="..\MawMedia.Services\MawMedia.Services.csproj" />
         <ProjectReference Include="..\MawMedia.LandmarkWorker\MawMedia.LandmarkWorker.csproj" />
         <ProjectReference Include="..\MawMedia.LocationCorrectionWorker\MawMedia.LocationCorrectionWorker.csproj" />
+        <ProjectReference Include="..\MawMedia.ReverseGeocodeWorker\MawMedia.ReverseGeocodeWorker.csproj" />
     </ItemGroup>
 
     <ItemGroup>

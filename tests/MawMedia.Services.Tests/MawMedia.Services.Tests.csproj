@@ -9,6 +9,7 @@
         <Content Include="test-up.sh" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="wikimedia/*.json" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="google/*.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
@@ -29,6 +30,7 @@
         <ProjectReference Include="..\..\src\MawMedia\MawMedia.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.Services\MawMedia.Services.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.LandmarkWorker\MawMedia.LandmarkWorker.csproj" />
+        <ProjectReference Include="..\..\src\MawMedia.ReverseGeocodeWorker\MawMedia.ReverseGeocodeWorker.csproj" />
     </ItemGroup>
 
 </Project>

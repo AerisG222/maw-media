@@ -209,8 +209,9 @@ sealed class Replay(Func<HttpRequestMessage, HttpResponseMessage> respond)
 {
     public List<Uri> Requests { get; } = [];
 
-    public static HttpResponseMessage File(string name) =>
-        Json(System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "wikimedia", name)));
+    // a recorded response, from wikimedia/ unless said otherwise
+    public static HttpResponseMessage File(string name, string folder = "wikimedia") =>
+        Json(System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, folder, name)));
 
     public static HttpResponseMessage Json(string body) =>
         new(HttpStatusCode.OK)

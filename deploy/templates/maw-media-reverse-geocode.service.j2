@@ -1,0 +1,15 @@
+[Unit]
+Description=maw-media job to reverse geocode locations without metadata, with google
+# postgres is reached through the pod - with the pod down there is nothing to do, and
+# this should not be what starts it
+After={{ pod }}.service
+Requisite={{ pod }}.service
+
+[Service]
+Type=oneshot
+# at most ReverseGeocode:MaxLookupsPerRun lookups, so this is only a backstop
+TimeoutStartSec=30min
+# --restart no / --replace: see rclone-archive.service.j2.  the google key comes in
+# through --env-file (see maw-media-reverse-geocode.env.j2); the admin it runs as is
+# the location corrector's (ReverseGeocodeConfig.UserId falls back to it)
+ExecStart=podman run --rm --restart no --replace --authfile {{ podman_authfile }} --pull newer --pod {{ pod }} --name {{ container_reverse_geocode }} --user 1654 --tmpfs /tmp --read-only --env MAW_MEDIA_LocationCorrection__UserId={{ location_correction_userid }} --env-file {{ file_reverse_geocode_env }} --volume {{ dir_jobssecrets }}:/jobs-secrets:ro,Z {{ img_maw_media_jobs }} reverse-geocode

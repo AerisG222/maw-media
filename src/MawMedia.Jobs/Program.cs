@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using MawMedia.Jobs;
 using MawMedia.LandmarkWorker;
 using MawMedia.LocationCorrectionWorker;
+using MawMedia.ReverseGeocodeWorker;
 using MawMedia.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,9 +17,11 @@ using Microsoft.Extensions.Logging;
 //
 //     MawMedia.Jobs landmarks              see docs/landmarks.md
 //     MawMedia.Jobs location-correction
+//     MawMedia.Jobs reverse-geocode        google's address and points of interest
 //
 // exits 0 when the pass ran (a pass that stopped early, say on a 429, still ran -
-// the next one carries on), 1 when it could not, 2 for a command it does not know
+// the next one carries on), 1 when it could not or some of its work failed, 2 for
+// a command it does not know
 if (args.Length == 0 || !Job.TryGet(args[0], out var job))
 {
     Console.Error.WriteLine($"usage: MawMedia.Jobs [{string.Join(" | ", Job.Names)}]");
@@ -46,7 +49,8 @@ builder.Services
         .Services
     .AddJobRepositories()
     .AddLandmarkUpdater(builder.Configuration)
-    .AddLocationFixer(builder.Configuration);
+    .AddLocationFixer(builder.Configuration)
+    .AddReverseGeocodeUpdater(builder.Configuration);
 
 // built but never started: a job is one pass, run below, not a hosted service
 using var host = builder.Build();

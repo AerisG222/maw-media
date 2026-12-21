@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using MawMedia.LandmarkWorker;
 using MawMedia.LocationCorrectionWorker;
+using MawMedia.ReverseGeocodeWorker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,8 @@ internal sealed record Job(
     static readonly Job[] All =
     [
         new("landmarks", RunLandmarks),
-        new("location-correction", RunLocationCorrection)
+        new("location-correction", RunLocationCorrection),
+        new("reverse-geocode", RunReverseGeocode)
     ];
 
     public static IEnumerable<string> Names => All.Select(j => j.Name);
@@ -63,5 +65,37 @@ internal sealed record Job(
         log.LogInformation("Location correction pass finished.");
 
         return 0;
+    }
+
+    static async Task<int> RunReverseGeocode(IServiceProvider services, ILogger log, CancellationToken token)
+    {
+        var config = services.GetRequiredService<IOptions<ReverseGeocodeConfig>>().Value;
+
+        if (config.UserId == Guid.Empty)
+        {
+            log.LogError("reverse-geocode needs an admin: set ReverseGeocode:UserId or LocationCorrection:UserId.");
+            return 1;
+        }
+
+        if (string.IsNullOrWhiteSpace(config.GoogleApiKey))
+        {
+            log.LogError("reverse-geocode needs a google api key: set ReverseGeocode:GoogleApiKey.");
+            return 1;
+        }
+
+        var pass = await services.GetRequiredService<IReverseGeocodeUpdater>().RunAsync(token);
+
+        log.LogInformation(
+            "Reverse geocode pass: {Waiting} locations waiting, {Lookups} looked up, {Saved} saved, {Skipped} skipped, {Failed} failed{Stopped}.",
+            pass.Waiting,
+            pass.Lookups,
+            pass.Saved,
+            pass.Skipped,
+            pass.Failed,
+            pass.StoppedBecause == null ? "" : $", stopped early: {pass.StoppedBecause}"
+        );
+
+        // as the ReverseGeocode tool did: a failure shows as a failed unit, so it is seen
+        return pass.Failed > 0 ? 1 : 0;
     }
 }

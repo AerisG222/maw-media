@@ -11,7 +11,6 @@ pg_major: 19
 img_maw_media: "docker.io/aerisg222/maw-media:latest"
 img_postgres: "docker.io/library/postgres:{{ pg_major }}-trixie"
 img_rclone: "docker.io/rclone/rclone:1.76"
-img_revgeo: "docker.io/aerisg222/maw-reverse-geocode:latest"
 # the background jobs (src/MawMedia.Jobs), built from the same commit as img_maw_media
 img_maw_media_jobs: "docker.io/aerisg222/maw-media-jobs:latest"
 container_pg: maw-media-postgres
@@ -19,9 +18,9 @@ container_pg: maw-media-postgres
 db_name: maw_media
 container_media: maw-media
 container_rclone: rclone-archive
-container_revgeo: maw-reverse-geocode
 container_landmarks: maw-media-landmarks
 container_location_correction: maw-media-location-correction
+container_reverse_geocode: maw-media-reverse-geocode
 # whether the landmarks timer runs.  prod only for now: each pass calls wikipedia and
 # wikidata, and staging has no need to fill its own copy.  the timer is installed
 # everywhere, so it can be started by hand (systemctl --user start
@@ -91,9 +90,13 @@ dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"
 dir_scripts: "{{ dir_approot }}/scripts"
 dir_podman_secrets: "{{ dir_approot }}/podman-secrets"
 podman_authfile: "{{dir_podman_secrets}}/auth.json"
-# the reverse-geocode job's client secret and google api key, passed with
-# --env-file rather than as arguments, which every user on the host can read
-dir_revgeo_secrets: "{{ dir_approot }}/reverse-geocode-secrets"
-file_revgeo_env: "{{ dir_revgeo_secrets }}/reverse-geocode.env"
+# the jobs' env files - the reverse-geocode job's google api key - passed with
+# --env-file rather than as arguments, which every user on the host can read.  apart
+# from jobs-secrets, which is mounted into the containers: these are read by podman
+dir_jobs_env: "{{ dir_approot }}/jobs-env"
+file_reverse_geocode_env: "{{ dir_jobs_env }}/reverse-geocode.env"
+# where the ReverseGeocode tool's unit and secrets were, before it became a job -
+# removed by the playbook (Remove the Retired Reverse Geocode Tool)
+dir_revgeo_secrets_retired: "{{ dir_approot }}/reverse-geocode-secrets"
 dir_kube: "{{ dir_approot }}/kube"
 file_kube: "{{ dir_kube }}/kube.yml"

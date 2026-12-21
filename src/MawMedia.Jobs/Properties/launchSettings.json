@@ -13,6 +13,13 @@
             "environmentVariables": {
                 "DOTNET_ENVIRONMENT": "Development"
             }
+        },
+        "reverse-geocode": {
+            "commandName": "Project",
+            "commandLineArgs": "reverse-geocode",
+            "environmentVariables": {
+                "DOTNET_ENVIRONMENT": "Development"
+            }
         }
     }
 }
