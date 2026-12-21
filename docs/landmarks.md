@@ -1,6 +1,6 @@
 # Landmarks
 
-Status: **phases 1-3 of 6 done** (schema, worker, api). Decisions in section 9
+Status: **phases 1-4 of 6 done** (schema, worker, api, client). Decisions in section 9
 Last updated: 2026-12-21
 
 Name the statues, monuments and buildings near where a photograph was taken, and
@@ -311,6 +311,20 @@ the prod and staging nginx confs.
 - A media's landmarks are refetched with its places after a gps override (the
   same `refetchMovedMedia` path).
 
+**Seen on dev (2026-12-21)**, on a 2023 photo in Soho: 72 landmarks within
+250 m. The list, "more", and an opened overview (the Charlie Chaplin statue,
+thumbnail from `thumb.wikimedia.org`) all work. Two things it showed for the
+later phases:
+
+- **Nearest first is not interesting first** in a dense area: the top three
+  were a club, a pub and a street, with the statue fifth. Phase 5's type review
+  (pubs, clubs, streets) and phase 6's camera direction are the levers.
+- **Things long gone are listed** - Wyld's Great Globe (1851-62), the Alhambra
+  Theatre, SegaWorld London - because Wikidata records no end date for them, and
+  `landmark_existed` can only rule out what it is told. Candidates for phase 5:
+  hiding *destroyed building or structure* (44 landmarks on dev) and *former*
+  classes, or reading `P5817` (state of use) in the worker.
+
 ## 8. Phases
 
 | # | what | done when |
@@ -318,7 +332,7 @@ the prod and staging nginx confs.
 | 1 | schema, `distance_meters`, batch and result functions, tests | **done 2026-12-20** |
 | 2 | the worker and its config | replayed responses in tests, and a pass against the live api on dev (189 cells, 1,352 landmarks, no failures) - **done 2026-12-21** |
 | 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule - **done 2026-12-21** |
-| 4 | the Where card | component tests; seen in the browser on London and Provincetown photos |
+| 4 | the Where card | component tests; seen in the browser on a Soho photo - **done 2026-12-21** (maw-photos-solid `landmark-data`) |
 | 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden |
 | 6 | compass direction: rank what was in front of the camera first | see below |
 
