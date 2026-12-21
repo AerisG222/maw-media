@@ -8,6 +8,7 @@
         <Content Include="test-down.sh" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="test-up.sh" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="wikimedia/*.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

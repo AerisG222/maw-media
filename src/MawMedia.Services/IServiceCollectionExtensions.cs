@@ -29,6 +29,7 @@ public static class IServiceCollectionExtensions
             .AddScoped<ICategoryRepository, CategoryRepository>()
             .AddScoped<IConfigRepository, ConfigRepository>()
             .AddScoped<IFaceRepository, FaceRepository>()
+            .AddScoped<ILandmarkRepository, LandmarkRepository>()
             .AddScoped<ILocationRepository, LocationRepository>()
             .AddScoped<IMediaRepository, MediaRepository>()
             .AddScoped<IPlaceRepository, PlaceRepository>()

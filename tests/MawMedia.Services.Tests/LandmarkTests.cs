@@ -1,4 +1,6 @@
 using Dapper;
+using MawMedia.Models;
+using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
 
 namespace MawMedia.Services.Tests;
@@ -449,6 +451,68 @@ public class LandmarkTests
 
         Assert.Equal(2, await SetHidden("Q999999999", true));
     }
+
+    // -------------------------------------------------------------- the worker's repository
+
+    [Fact]
+    public async Task TheRepositoryReadsTheBatchAsCells()
+    {
+        await Reset();
+
+        var cells = await Repo().GetCellsToLookup(Constants.USER_ADMIN, 10_000, 365, TestContext.Current.CancellationToken);
+        var (lat, lon) = CellOf(MA);
+
+        Assert.Contains(new LandmarkCell(lat, lon), cells);
+    }
+
+    [Fact]
+    public async Task TheRepositoryRecordsWhatTheWorkerFound()
+    {
+        await Reset();
+
+        var repo = Repo();
+        var token = TestContext.Current.CancellationToken;
+        var (lat, lon) = CellOf(MA);
+        var cell = new LandmarkCell(lat, lon);
+
+        Assert.Equal(0, await repo.SetCellResult(Constants.USER_ADMIN, cell,
+        [
+            new("Q100", "Old State House", 42.358654m, -71.057444m,
+                new(new LocalDate(1713, 1, 1), 9), null, ["Q200"]),
+            new("Q101", "Gone", 42.3556m, -71.0566m,
+                new(new LocalDate(1951, 5, 1), 10), new(new LocalDate(1952, 3, 15), 11), [])
+        ], token));
+
+        Assert.Equal(["Q100", "Q101"], await CellLandmarks(MA));
+        Assert.DoesNotContain(await repo.GetCellsToLookup(Constants.USER_ADMIN, 10_000, 365, token), c => c == cell);
+
+        var gone = await Single<StoredLandmark>(
+            "SELECT title, began, began_precision, ended, ended_precision FROM media.landmark WHERE wikidata_id = 'Q101';");
+        Assert.Equal(new StoredLandmark("Gone", new LocalDate(1951, 5, 1), 10, new LocalDate(1952, 3, 15), 11), gone);
+
+        // the class it named is now wanted, then fetched, then its parent is wanted
+        Assert.Equal(["Q200"], await repo.GetClassesToFetch(Constants.USER_ADMIN, 50, token));
+        Assert.Equal(0, await repo.SetClasses(Constants.USER_ADMIN, [new("Q200", "building", ["Q300"])], token));
+        Assert.Equal(["Q300"], await repo.GetClassesToFetch(Constants.USER_ADMIN, 50, token));
+        Assert.Equal("building", await Scalar<string>("SELECT label FROM media.landmark_class WHERE wikidata_id = 'Q200';"));
+    }
+
+    [Fact]
+    public async Task TheRepositoryRecordsAFailure()
+    {
+        await Reset();
+
+        var (lat, lon) = CellOf(NY);
+
+        Assert.Equal(0, await Repo().SetCellFailure(Constants.USER_ADMIN, new(lat, lon), "boom", TestContext.Current.CancellationToken));
+        Assert.Equal("boom", await Scalar<string>(
+            "SELECT error FROM media.landmark_cell WHERE cell_latitude = @Lat AND cell_longitude = @Lon;", CellArgs(NY)));
+    }
+
+    sealed record StoredLandmark(string Title, LocalDate? Began, short? BeganPrecision, LocalDate? Ended, short? EndedPrecision);
+
+    LandmarkRepository Repo() =>
+        new(new FakeLogger<LandmarkRepository>(), _fixture.DataSource.CreateConnection());
 
     // -------------------------------------------------------------- helpers
 

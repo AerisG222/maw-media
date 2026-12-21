@@ -1,0 +1,78 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 9470702,
+    "ns": 0,
+    "title": "Pilgrim Monument",
+    "index": -1,
+    "coordinates": [
+     {
+      "lat": 42.052226,
+      "lon": -70.1892015,
+      "primary": true,
+      "globe": "earth"
+     }
+    ],
+    "pageprops": {
+     "wikibase_item": "Q886957"
+    }
+   },
+   {
+    "pageid": 9549618,
+    "ns": 0,
+    "title": "Provincetown Public Library (old)",
+    "index": 0,
+    "coordinates": [
+     {
+      "lat": 42.052566,
+      "lon": -70.185181,
+      "primary": true,
+      "globe": "earth"
+     }
+    ],
+    "pageprops": {
+     "wikibase_item": "Q7252604"
+    }
+   },
+   {
+    "pageid": 16204519,
+    "ns": 0,
+    "title": "Provincetown Public Schools",
+    "index": 1,
+    "coordinates": [
+     {
+      "lat": 42.05222222,
+      "lon": -70.19166667,
+      "primary": true,
+      "globe": "earth"
+     }
+    ],
+    "pageprops": {
+     "wikibase_item": "Q7252600"
+    }
+   },
+   {
+    "pageid": 17718977,
+    "ns": 0,
+    "title": "First Universalist Church (Provincetown, Massachusetts)",
+    "index": 2,
+    "coordinates": [
+     {
+      "lat": 42.05083333,
+      "lon": -70.18805556,
+      "primary": true,
+      "globe": "earth"
+     }
+    ],
+    "pageprops": {
+     "wikibase_item": "Q5454034"
+    }
+   }
+  ]
+ },
+ "limits": {
+  "coordinates": 500
+ }
+}

@@ -14,6 +14,7 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Services.Abstractions/`, `src/MawMedia.Models/` | interfaces and models shared across projects |
 | `src/MawMedia.Authorization/` | scope and static asset authorization handlers |
 | `src/MawMedia.LocationCorrectionWorker/` | background worker that fixes inaccurate gps locations |
+| `src/MawMedia.LandmarkWorker/` | background worker that finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
 | `src/db-postgres/` | the whole schema - see below |
 | `tests/MawMedia.Services.Tests/` | integration tests against a real postgres |
 | `deploy/` | ansible playbooks (app, schema, pg-upgrade) - see `deploy/README.md` |

@@ -1,6 +1,7 @@
 # Landmarks
 
-Status: **phase 1 of 6 done** (schema). Decisions in section 9
+Status: **phases 1-2 of 6 done** (schema, worker); phase 2 still to be run against
+the live api on dev. Decisions in section 9
 Last updated: 2026-12-20
 
 Name the statues, monuments and buildings near where a photograph was taken, and
@@ -221,11 +222,22 @@ same way (`AddLandmarkWorker(builder.Configuration)` in `Program.cs`):
 - `PerRequestDelayInMillis` between every request to either Wikimedia host;
 - **HTTP 429 ends the pass** - log the `retry-after` and leave the rest to the
   next poll. No in-pass waiting and no Polly retry on 429: backing off is the
-  whole point of the budget. Other failures mark that cell failed and move on;
-- per cell: one geosearch, then one `wbgetentities` for its landmarks' classes
-  and dates. Separately, `media.get_landmark_classes_to_fetch` names classes not
-  fetched yet (50 per request) - so the cost per cell falls as the class table
-  fills.
+  whole point of the budget;
+- **a failed request also ends the pass** (network, timeout, a 5xx). It says
+  nothing about the cell, so marking the cell failed would only push a good cell
+  into backoff - and the next cell would most likely fail the same way. The
+  interrupted cell is not marked, so it leads the next batch;
+- **a response that arrived but cannot be used** (an api error inside a 200,
+  json of the wrong shape) marks *that cell* failed, with backoff, and the pass
+  moves on;
+- each pass fetches classes first: `media.get_landmark_classes_to_fetch` names
+  the ones not fetched yet, 50 to a request. They are cheap and they decide
+  whether landmarks already recorded are shown, so they never wait behind new
+  cells. A class wikidata no longer has is recorded with no label or parents, so
+  it is not asked for every pass;
+- then cells: one geosearch, then one `wbgetentities` per 50 of its landmarks
+  for their classes and dates. A cell in progress is finished even if that takes
+  the pass a request or two past its budget.
 
 `LandmarkConfig`, section `"Landmarks"`:
 
@@ -238,11 +250,19 @@ same way (`AddLandmarkWorker(builder.Configuration)` in `Program.cs`):
 | `SearchRadiusInMeters` | 320 | see "Cells" |
 | `RefreshAfterDays` | 365 | |
 | `UserAgent` | `maw-media/{version} (+https://github.com/AerisG222/maw-media)` | |
-| `UserId` | secret | the same admin user as `LocationCorrection`, via the kube template |
+| `UserId` | - | falls back to `LocationCorrection:UserId`, so turning this on needs no new secret |
 
-The Wikimedia client is a typed `HttpClient` (as `UserInfoClient` is in
-`Extensions/Auth.cs`) with the `User-Agent` set once. Tests drive it with a fake
-handler replaying responses recorded from the trial - no live calls in tests.
+The Wikimedia client (`WikimediaClient`) is a typed `HttpClient` with the
+`User-Agent` set once and a 30 second timeout, and deliberately no resilience
+handler. Its date rules: year- and month-precise dates are stored as the first of
+the year or month; dates before year 1 or past 9999 are dropped; of several
+inception / opening (or demolition / closure) statements the earliest wins, and
+deprecated statements are ignored.
+
+Tests (`WikimediaClientTests`, `LandmarkUpdaterTests`) replay responses recorded
+from the live apis around the Pilgrim Monument in Provincetown
+(`tests/MawMedia.Services.Tests/wikimedia/`, trimmed to the claims read) - no
+live calls in tests.
 
 ## 6. Api
 
@@ -285,7 +305,7 @@ staging nginx confs).
 | # | what | done when |
 |---|---|---|
 | 1 | schema, `distance_meters`, batch and result functions, tests | **done 2026-12-20** |
-| 2 | the worker, its config and kube wiring | it drains the dev database within budget against the live api; replayed responses in tests |
+| 2 | the worker and its config | replayed responses in tests - **done 2026-12-20**; still to do: a run against the live api on dev |
 | 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule |
 | 4 | the Where card | component tests; seen in the browser on London and Provincetown photos |
 | 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden |

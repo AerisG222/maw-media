@@ -7,6 +7,7 @@ COPY Directory.Packages.props .
 COPY nuget.config .
 COPY src/MawMedia/MawMedia.csproj src/MawMedia/
 COPY src/MawMedia.Authorization/MawMedia.Authorization.csproj src/MawMedia.Authorization/
+COPY src/MawMedia.LandmarkWorker/MawMedia.LandmarkWorker.csproj src/MawMedia.LandmarkWorker/
 COPY src/MawMedia.LocationCorrectionWorker/MawMedia.LocationCorrectionWorker.csproj src/MawMedia.LocationCorrectionWorker/
 COPY src/MawMedia.Models/MawMedia.Models.csproj src/MawMedia.Models/
 COPY src/MawMedia.Services/MawMedia.Services.csproj src/MawMedia.Services/

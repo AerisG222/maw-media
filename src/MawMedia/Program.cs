@@ -1,5 +1,6 @@
 using MawMedia.Authorization;
 using MawMedia.Extensions;
+using MawMedia.LandmarkWorker;
 using MawMedia.LocationCorrectionWorker;
 using MawMedia.Routes;
 using MawMedia.Services;
@@ -35,6 +36,7 @@ builder.Services
     .AddCustomAuth(builder.Configuration)
     .AddSingleton<IClock>(SystemClock.Instance)
     .AddMediaAuthorizationHandler()
+    .AddLandmarkWorker(builder.Configuration)
     .AddLocationCorrectionWorker(builder.Configuration)
     .AddMediaServices(builder.Configuration);
 
