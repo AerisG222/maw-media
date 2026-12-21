@@ -1,4 +1,70 @@
 #!/bin/bash
-# the api's log, or a job's: logs.sh [maw-media-landmarks | maw-media-location-correction]
+# the logs of the api, the database or one of the jobs, newest first.
+#
+#   logs.sh [what] [journalctl options]
+#
+#   logs.sh                         the api
+#   logs.sh db --since today        postgres
+#   logs.sh landmarks -f            follow the landmarks job (oldest first, as -f needs)
+#   logs.sh jobs -p warning         warnings and worse from every job
+#
+# the api and postgres run in one quadlet unit ({{ pod }}.service), so they are told
+# apart by container name: podman's journald log driver tags every line it writes
+# with CONTAINER_NAME.  a job or maintenance task is matched on its unit as well,
+# which is where systemd records it starting, finishing, failing or timing out.
 
-journalctl --user -r -u "${1:-maw-media}.service"
+set -euo pipefail
+
+# the journal matches for each name, OR'ed together
+declare -A matches=(
+    [api]="CONTAINER_NAME={{ www_container_name }}"
+    [db]="CONTAINER_NAME={{ pg_container_name }}"
+    [pod]="UNIT={{ pod }}.service CONTAINER_NAME={{ www_container_name }} CONTAINER_NAME={{ pg_container_name }}"
+    [landmarks]="UNIT=maw-media-landmarks.service CONTAINER_NAME={{ container_landmarks }}"
+    [location-correction]="UNIT=maw-media-location-correction.service CONTAINER_NAME={{ container_location_correction }}"
+    [reverse-geocode]="UNIT=maw-media-reverse-geocode.service CONTAINER_NAME={{ container_reverse_geocode }}"
+    [pg-maintenance]="UNIT=pg-maintenance.service"
+    [rclone]="UNIT=rclone-archive.service CONTAINER_NAME={{ container_rclone }}"
+)
+groups_jobs="landmarks location-correction reverse-geocode"
+groups_all="pod $groups_jobs pg-maintenance rclone"
+
+usage() {
+    echo "usage: logs.sh [api | db | pod | ${groups_jobs// / | } | pg-maintenance | rclone | jobs | all] [journalctl options]" >&2
+    exit 2
+}
+
+what="api"
+if [[ $# -gt 0 && $1 != -* ]]; then
+    what=$1
+    shift
+fi
+
+case "$what" in
+    -h|--help|help) usage ;;
+    jobs) names=$groups_jobs ;;
+    all) names=$groups_all ;;
+    *) [[ -v matches[$what] ]] || usage; names=$what ;;
+esac
+
+# UNIT=x stands for both of the fields a user unit's lines can carry: the unit that
+# wrote them (_SYSTEMD_USER_UNIT) and the unit systemd wrote them about (USER_UNIT)
+args=()
+for name in $names; do
+    for m in ${matches[$name]}; do
+        if [[ $m == UNIT=* ]]; then
+            args+=("_SYSTEMD_USER_$m" + "USER_$m" +)
+        else
+            args+=("$m" +)
+        fi
+    done
+done
+unset 'args[${#args[@]}-1]'
+
+# newest first, unless following - journalctl will not do both
+order=(-r)
+for a in "$@"; do
+    [[ $a == -f || $a == --follow ]] && order=()
+done
+
+exec journalctl --user "${order[@]}" "$@" "${args[@]}"

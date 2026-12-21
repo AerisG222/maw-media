@@ -63,7 +63,7 @@ buttons for a deploy that went wrong; `pg-backups/` is the archive.
 To roll back, restore the dump taken just before the deploy:
 
 ```
-~/maw-media/scripts/logs.sh                    # confirm what went wrong first
+~/maw-media/scripts/logs.sh pod               # confirm what went wrong first
 podman exec -i pod-maw-media-maw-media-postgres \
     pg_restore -h localhost -U postgres -d maw_media --clean --if-exists \
     < ~/maw-media/pg-predeploy/maw_media.predeploy.<timestamp>.dump
@@ -86,8 +86,14 @@ A deploy leaves each timer as the table says. Between deploys:
 ```
 systemctl --user stop maw-media-landmarks.timer        # pause
 systemctl --user start maw-media-landmarks.service     # run a pass now
-~/maw-media/scripts/logs.sh maw-media-landmarks        # its log
+~/maw-media/scripts/logs.sh landmarks                  # its log
 ```
+
+`~/maw-media/scripts/logs.sh` shows one part's log, newest first: `api` (the
+default), `db`, `pod` (both, with the pod's start and stop), `landmarks`,
+`location-correction`, `reverse-geocode`, `pg-maintenance`, `rclone`, or the
+groups `jobs` and `all`. Anything after the name goes to journalctl - `-f` to
+follow, `--since today`, `-p warning`.
 
 They read the database password from their own copy of the passfile in
 `jobs-secrets/` - see `dir_jobssecrets` for why it is not shared with the api.
