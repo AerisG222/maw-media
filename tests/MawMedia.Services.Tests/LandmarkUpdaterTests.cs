@@ -24,7 +24,14 @@ public class LandmarkUpdaterTests
 
         var pass = await Run(repo, handler);
 
-        Assert.Equal(new LandmarkPass(2, 0, 1, 0, null), pass);
+        // the cell, its landmarks' items, then the classes they brought in and
+        // those classes' parents - fetched before the pass moves on
+        Assert.Equal(new LandmarkPass(4, 20, 1, 0, null), pass);
+        Assert.Contains("generator=geosearch", handler.Requests[0].AbsoluteUri);
+        Assert.DoesNotContain("labels", handler.Requests[1].AbsoluteUri);
+        Assert.Contains("labels", handler.Requests[2].AbsoluteUri);
+        Assert.Contains("labels", handler.Requests[3].AbsoluteUri);
+        Assert.Equal("tower", repo.Classes["Q12518"].Label);
 
         var (cell, landmarks) = Assert.Single(repo.Results);
         Assert.Equal(CellA, cell);
@@ -60,15 +67,30 @@ public class LandmarkUpdaterTests
 
         var pass = await Run(repo, handler);
 
-        Assert.Equal(new LandmarkPass(3, 7, 1, 0, null), pass);
+        // the classes waiting, then the cell - whose landmarks' classes are all
+        // known by then, so only their parents are left to fetch after it
+        Assert.Equal(new LandmarkPass(4, 21, 1, 0, null), pass);
         Assert.Contains("labels", handler.Requests[0].AbsoluteUri);
         Assert.Contains("generator=geosearch", handler.Requests[1].AbsoluteUri);
+        Assert.Contains("labels", handler.Requests[3].AbsoluteUri);
 
         Assert.Equal("tower", repo.Classes["Q12518"].Label);
 
         // a class wikidata does not have is still recorded, so it is not asked
         // for again every pass
         Assert.Equal(new LandmarkClassFound("Q999999999", null, []), repo.Classes["Q999999999"]);
+    }
+
+    [Fact]
+    public async Task OnlyClassesNewToTheDatabaseAreFetchedAfterACell()
+    {
+        var repo = new FakeRepository { Cells = [CellA, CellB] };
+        var handler = Wikimedia();
+
+        var pass = await Run(repo, handler);
+
+        // the second cell has the same landmarks, so it brings in nothing new
+        Assert.Equal(new LandmarkPass(6, 20, 2, 0, null), pass);
     }
 
     [Fact]
@@ -79,10 +101,11 @@ public class LandmarkUpdaterTests
 
         var pass = await Run(repo, handler, maxRequests: 3);
 
-        // two requests a cell: the second cell is finished even though it takes
-        // the pass one past its budget, and the third is left for next time
-        Assert.Equal(new LandmarkPass(4, 0, 2, 0, null), pass);
+        // the first cell, with its new classes, is finished even though that
+        // takes the pass past its budget, and the rest are left for next time
+        Assert.Equal(new LandmarkPass(4, 20, 1, 0, null), pass);
         Assert.Equal(3, repo.CellLimitAskedFor);
+        Assert.Equal(CellA, Assert.Single(repo.Results).Cell);
     }
 
     [Fact]
@@ -123,7 +146,7 @@ public class LandmarkUpdaterTests
 
         var pass = await Run(repo, handler);
 
-        Assert.Equal(new LandmarkPass(3, 0, 1, 1, null), pass);
+        Assert.Equal(new LandmarkPass(5, 20, 1, 1, null), pass);
 
         var (cell, error) = Assert.Single(repo.Failures);
         Assert.Equal(CellA, cell);
@@ -180,6 +203,16 @@ public class LandmarkUpdaterTests
         public List<(LandmarkCell Cell, string Error)> Failures { get; } = [];
         public Dictionary<string, LandmarkClassFound> Classes { get; } = [];
 
+        readonly HashSet<string> _used = [];
+
+        void Want(string id)
+        {
+            if (!ClassesToFetch.Contains(id))
+            {
+                ClassesToFetch.Add(id);
+            }
+        }
+
         public Task<IReadOnlyList<LandmarkCell>> GetCellsToLookup(Guid userId, int limit, int refreshAfterDays, CancellationToken token = default)
         {
             CellLimitAskedFor = limit;
@@ -187,9 +220,24 @@ public class LandmarkUpdaterTests
             return Task.FromResult<IReadOnlyList<LandmarkCell>>(Cells.Take(limit).ToList());
         }
 
+        // like the real function: a landmark's classes are recorded unfetched
         public Task<int> SetCellResult(Guid userId, LandmarkCell cell, IReadOnlyList<LandmarkFound> landmarks, CancellationToken token = default)
         {
             Results.Add((cell, landmarks));
+
+            foreach (var c in landmarks.SelectMany(l => l.Classes))
+            {
+                _used.Add(c);
+                Want(c);
+
+                if (Classes.TryGetValue(c, out var known))
+                {
+                    foreach (var parent in known.Parents)
+                    {
+                        Want(parent);
+                    }
+                }
+            }
 
             return Task.FromResult(0);
         }
@@ -210,6 +258,16 @@ public class LandmarkUpdaterTests
             foreach (var c in classes)
             {
                 Classes[c.WikidataId] = c;
+
+                // two levels, as the real function: a used class's parents are
+                // wanted, a parent's parents are not
+                if (_used.Contains(c.WikidataId))
+                {
+                    foreach (var parent in c.Parents)
+                    {
+                        Want(parent);
+                    }
+                }
             }
 
             return Task.FromResult(0);

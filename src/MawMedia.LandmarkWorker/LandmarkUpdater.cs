@@ -27,6 +27,13 @@ internal sealed record LandmarkPass(
 // decides whether landmarks already recorded are shown, so a pass never leaves
 // those waiting behind new cells.
 //
+// and a cell is not finished until the classes it brought in are fetched too.
+// a landmark of a class nobody has fetched yet is shown however noisy the class,
+// and the type review can only name it by its id - left for the next pass, that
+// was an hour of both.  it costs little: only classes new to the database are
+// asked for, and only two levels of them (see media.get_landmark_classes_to_fetch),
+// so once an area's common classes are known most cells add none.
+//
 // how a failure ends:
 //   - 429: the pass stops.  the budget is the backoff;
 //   - the request itself failed (network, timeout, a 5xx): the pass stops too.
@@ -92,9 +99,12 @@ internal sealed class LandmarkUpdater
         return pass.ToResult();
     }
 
-    async Task FetchClasses(Pass pass, CancellationToken token)
+    // finishingCell: fetching the classes a cell just brought in, which, like the
+    // rest of the cell, is done even past the budget - and is bounded, as only
+    // that cell's new classes and their parents can be waiting by then
+    async Task FetchClasses(Pass pass, CancellationToken token, bool finishingCell = false)
     {
-        while (pass.Remaining > 0)
+        while (finishingCell || pass.Remaining > 0)
         {
             var ids = await _repository.GetClassesToFetch(_config.UserId, IWikimediaClient.MAX_IDS_PER_REQUEST, token);
 
@@ -214,6 +224,8 @@ internal sealed class LandmarkUpdater
         }
 
         pass.CellsLookedUp++;
+
+        await FetchClasses(pass, token, finishingCell: true);
     }
 
     sealed class Pass(int budget)

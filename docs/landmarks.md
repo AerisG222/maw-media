@@ -258,8 +258,13 @@ same way (`AddLandmarkWorker(builder.Configuration)` in `Program.cs`):
   cells. A class wikidata no longer has is recorded with no label or parents, so
   it is not asked for every pass;
 - then cells: one geosearch, then one `wbgetentities` per 50 of its landmarks
-  for their classes and dates. A cell in progress is finished even if that takes
-  the pass a request or two past its budget.
+  for their classes and dates, then the classes it brought in that are new to
+  the database (and their parents). Until a class is fetched its landmarks are
+  shown whatever the class, and the type review can only name it by its id, so
+  a cell is not finished until they are - usually two requests for a cell in a
+  new area, none once the area's classes are known. A cell in progress is
+  finished, classes included, even if that takes the pass a few requests past
+  its budget.
 
 `LandmarkConfig`, section `"Landmarks"`:
 
