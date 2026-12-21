@@ -49,17 +49,21 @@ esac
 
 # UNIT=x stands for both of the fields a user unit's lines can carry: the unit that
 # wrote them (_SYSTEMD_USER_UNIT) and the unit systemd wrote them about (USER_UNIT)
+#
+# (no bash length expansion here: its brace-hash opens a comment in jinja, which
+# renders this file)
 args=()
+or=()
 for name in $names; do
     for m in ${matches[$name]}; do
         if [[ $m == UNIT=* ]]; then
-            args+=("_SYSTEMD_USER_$m" + "USER_$m" +)
+            args+=("${or[@]}" "_SYSTEMD_USER_$m" + "USER_$m")
         else
-            args+=("$m" +)
+            args+=("${or[@]}" "$m")
         fi
+        or=(+)
     done
 done
-unset 'args[${#args[@]}-1]'
 
 # newest first, unless following - journalctl will not do both
 order=(-r)
