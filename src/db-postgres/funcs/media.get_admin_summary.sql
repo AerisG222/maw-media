@@ -186,7 +186,8 @@ BEGIN
         'activity', jsonb_build_object(
             'users', (SELECT COUNT(*) FROM media.user),
             'comments', (SELECT COUNT(*) FROM media.comment),
-            'favorite_media', (SELECT COUNT(*) FROM media.favorite)
+            'favorite_media', (SELECT COUNT(*) FROM media.favorite),
+            'favorite_categories', (SELECT COUNT(*) FROM media.category_favorite)
         ),
 
         'database', jsonb_build_object(

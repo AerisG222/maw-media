@@ -125,6 +125,13 @@ public class StatRepositoryTests
                 (@m2, @type, @failed,   NOW(), @admin, NOW(), @admin, NULL),
                 (@m3, @type, NULL,      NOW(), @admin, NOW(), @admin,
                     '{"EXIF": {"GPSLatitude": {"num": 14.5}, "GPSLongitude": {"num": 15.5}}}');
+
+            INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
+            VALUES (@category, 'Admin Summary', 'admin-summary', '1901-01-01', NOW(), @admin, NOW(), @admin);
+
+            INSERT INTO media.category_favorite (category_id, created_by, created) VALUES
+                (@category, @admin,   NOW()),
+                (@category, @johndoe, NOW());
             """,
             new
             {
@@ -134,8 +141,10 @@ public class StatRepositoryTests
                 m1 = Guid.CreateVersion7(),
                 m2 = Guid.CreateVersion7(),
                 m3 = Guid.CreateVersion7(),
+                category = Guid.CreateVersion7(),
                 type = Constants.TYPE_PHOTO,
-                admin = Constants.USER_ADMIN
+                admin = Constants.USER_ADMIN,
+                johndoe = Constants.USER_JOHNDOE
             },
             tran
         );
@@ -148,6 +157,7 @@ public class StatRepositoryTests
             $"{section}.{key}: {before.GetProperty(section).GetProperty(key)} -> {after.GetProperty(section).GetProperty(key)}, expected +{expected}"
         );
 
+        Added(1, "library", "categories");
         Added(3, "library", "media");
         Added(3, "library", "media_without_category");
         Added(1, "library", "media_without_location");
@@ -164,6 +174,9 @@ public class StatRepositoryTests
         Added(1, "landmark_areas", "never_tried");
         Added(1, "landmark_areas", "due_now");
         Added(1, "landmark_areas", "media_waiting");
+
+        // one for each person who made it a favorite
+        Added(2, "activity", "favorite_categories");
     }
 
     StatRepository GetRepo()

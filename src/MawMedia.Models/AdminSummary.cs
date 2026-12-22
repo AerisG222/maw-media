@@ -67,7 +67,13 @@ public sealed record PeopleSummary(
     long FacesUnassigned
 );
 
-public sealed record ActivitySummary(long Users, long Comments, long FavoriteMedia);
+// favorites are counted per user: one category two people like is two
+public sealed record ActivitySummary(
+    long Users,
+    long Comments,
+    long FavoriteMedia,
+    long FavoriteCategories
+);
 
 public sealed record DatabaseSummary(long Bytes, IReadOnlyList<TableSummary> Tables);
 
