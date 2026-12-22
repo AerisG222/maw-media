@@ -1,0 +1,11 @@
+# stand-ins for what each environment's own ~/maw-media/<env>/ansible/vars.yml supplies,
+# so check.sh can render the templates without reading a secret.  a template that starts
+# using a new per environment variable needs one here too - check.sh fails until it has.
+# add it to the real vars.yml of each environment as well: check.sh does not read those
+---
+mawenv: staging
+svcacct_name: svc_maw_media
+aspnet_env: Staging
+kestrel_cert_password: check-only
+location_correction_userid: 00000000-0000-0000-0000-000000000000
+revgeo_google_api_key: check-only

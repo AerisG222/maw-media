@@ -1,0 +1,13 @@
+# used by check.sh, and by ansible-lint run from this directory
+---
+# style only: the loops in the playbooks line their columns up on purpose, and the
+# upgrade's task names read better with the version in the middle
+skip_list:
+  - yaml[commas]
+  - name[template]
+
+# reported, but not failures: the playbooks had these before check.sh did.  drop a rule
+# from here once its tasks are dealt with, so new ones fail
+warn_list:
+  - no-changed-when
+  - risky-file-permissions

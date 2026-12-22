@@ -10,6 +10,18 @@ one or more nodes. It makes a couple of key assumptions:
     1. run the apply-migration step to load data from legacy database (/tools/legacy_db_migration)
     2. set the password for the svc_maw_media db role
 
+## Checking Before a Deploy
+
+`./check.sh` checks everything here without deploying: it needs the `.venv` (see Control Node Setup) but no
+target, password or secret, and takes a few seconds. Run it after changing anything in `deploy/`.
+
+It renders every template with ansible, using the stand-in values in `vars/check.yml`, then checks what came
+out: `bash -n` for the scripts, `systemd-analyze verify` for the units, and that `kube.yml` is valid yaml. The
+playbooks get a syntax check and `ansible-lint` (rules in `.ansible-lint`).
+
+It does not read the real `~/maw-media/<env>/ansible/vars.yml`, so it can not tell that an environment is
+missing a variable.
+
 ## Deploying the Database Schema
 
 The schema lives in `src/db-postgres/` and is deployed by the same playbook,
@@ -170,12 +182,7 @@ than leaving whatever was installed the day it was first created. Run it after
 pulling a change that moves those pins.
 
 To bump ansible, raise the versions in `prepare-control-env.sh`, re-run it, and
-confirm the playbook still passes:
-
-```
-ansible-playbook --syntax-check -i inventories/staging.yml -e mawenv=staging maw-media-playbook.yml
-ansible-lint maw-media-playbook.yml
-```
+confirm `./check.sh` still passes.
 
 The pins matter because the playbook depends on two collections -
 `containers.podman` for `podman_login` and `podman_play`, and `ansible.posix` for

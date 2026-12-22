@@ -15,8 +15,8 @@
 # nodes deploy the same way, and makes a version bump a visible commit rather
 # than a function of when somebody last ran this.
 #
-# to bump: raise the numbers below, re-run this, then confirm the playbook still
-# passes `ansible-playbook --syntax-check` and `ansible-lint`.
+# to bump: raise the numbers below, re-run this, then confirm ./check.sh still
+# passes.
 #
 # ansible-core is pinned on its own rather than through the ansible package,
 # with the two collections the playbook uses installed beside it.  the package

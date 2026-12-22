@@ -31,6 +31,8 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
   the schema with `src/db-postgres/deploy.sh`; needs podman and gpg.
 - run locally: `tools/db-dev-start.py` starts the dev postgres pod;
   `tools/media-dev-start.sh` (run from `tools/`) loads the dev env file and runs the api
+- check the deploy files: `deploy/check.sh` after changing anything in `deploy/` - renders the
+  templates and lints the playbooks, without deploying
 - schema diagrams: `python3 src/db-postgres/gen-area-diagrams.py` - splits `design.mmd` into
   per area diagrams and renders all of them to `src/db-postgres/diagrams/` (rendering
   uses `npx @mermaid-js/mermaid-cli`, so it needs node)
