@@ -28,6 +28,9 @@
 -- so they are two places, but they slugify identically), and the per-parent
 -- unique index on media.place would reject the second.  media.resolve_place owns
 -- that collision, since only it knows what is already taken.
+--
+-- 2026-12-22 - parallel safe, which is not the default - see
+-- media.normalize_place_name for what leaving it off costs a caller.
 CREATE OR REPLACE FUNCTION media.build_place_slug
 (
     _name TEXT,
@@ -55,7 +58,7 @@ AS $$
         ),
         LEFT(_id::TEXT, 8)
     );
-$$ LANGUAGE sql IMMUTABLE STRICT;
+$$ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE;
 
 GRANT EXECUTE
     ON FUNCTION media.build_place_slug

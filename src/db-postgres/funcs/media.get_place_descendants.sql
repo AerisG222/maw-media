@@ -16,6 +16,9 @@
 -- and a country (a root) the same query to the caller.
 
 --
+-- 2026-12-22 - parallel safe, which is not the default - see
+-- media.normalize_place_name for what leaving it off costs a caller.
+--
 -- see docs/browse-by-location.md
 CREATE OR REPLACE FUNCTION media.get_place_descendants
 (
@@ -44,7 +47,7 @@ AS $$
     )
     SELECT id
     FROM descendants;
-$$ LANGUAGE sql STABLE;
+$$ LANGUAGE sql STABLE PARALLEL SAFE;
 
 GRANT EXECUTE
     ON FUNCTION media.get_place_descendants

@@ -6,6 +6,12 @@
 -- every person and face read path goes through it rather than repeating the
 -- join and hoping each copy got it right.
 --
+-- 2026-12-22 - except media.get_persons and media.get_person_categories, which
+-- join media.face to media.user_media themselves.  the rule is still
+-- media.user_media's; what they leave out is the DISTINCT below, which they do not
+-- need.  removing it here instead was measured and rejected: it made
+-- media.get_clans slower, and a caller that does not deduplicate would double count.
+--
 -- category_id is deliberately absent.  media.user_media has a row per
 -- (category, media), so a media item in two categories a user can see appears
 -- twice; carrying that through would double count every face in an aggregate.

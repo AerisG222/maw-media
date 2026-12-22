@@ -44,11 +44,21 @@ CONTEXT_PREFIX=""
 # slows down in proportion to how many have piled up.  two containers per deploy
 # cannot meaningfully accumulate.
 #
-# semantics are unchanged: ON_ERROR_STOP still aborts on the first error, and
-# psql reports the *included* file and line, so a failure still names the script
-# that caused it.  no script sets session state - there is no top level BEGIN,
-# no session level SET and no \c anywhere in the tree - so sharing one session
-# between them changes nothing.
+# ON_ERROR_STOP aborts on the first error, and psql reports the *included* file and
+# line, so a failure still names the script that caused it.  no script sets session
+# state - there is no session level SET and no \c anywhere in the tree - so sharing
+# one session between them changes nothing.
+#
+# 2026-12-22 - and it is one transaction, so a deploy happens entirely or not at all.
+# the scripts drop things before recreating them, and committing each on its own let
+# the site see the gaps: searches failed for about two seconds of every deploy, and
+# one that failed between dropping media.user_media and rebuilding
+# media.user_location left every place page broken until the next good deploy.
+#
+# the cost is that the locks are held to the end, so a request that needs something
+# being replaced waits for the deploy (about 4s) rather than failing.  it also means
+# no script may BEGIN or COMMIT, or use what cannot run in a transaction - CREATE
+# INDEX CONCURRENTLY, VACUUM.  CREATE DATABASE cannot either, hence run_single_script.
 DRIVER=""
 
 function showUsage() {
@@ -65,14 +75,13 @@ function queue() {
     DRIVER+="\\i ${CONTEXT_PREFIX}${1}"$'\n'
 }
 
-# runs whatever has been queued so far, in one psql session, and aborts the
-# deploy if any of it fails.  the scripts are ordered by dependency, so
-# continuing past a failure only produces more failures against a schema that is
-# already wrong.
+# runs whatever has been queued so far, in one psql session and one transaction, and
+# aborts the deploy if any of it fails.  psql exits at the first error without
+# reaching the COMMIT, so postgres rolls the whole of it back.
 function run_driver() {
     local status=0
 
-    printf '%s' "${DRIVER}" | psql_run "${DBNAME}"
+    printf 'BEGIN;\n%s\nCOMMIT;\n' "${DRIVER}" | psql_run "${DBNAME}"
     status=$?
 
     DRIVER=""
@@ -80,7 +89,7 @@ function run_driver() {
     if [ ${status} -ne 0 ]
     then
         echo "" >&2
-        echo "** DEPLOY FAILED (exit ${status}) - see the psql error above for the script and line **" >&2
+        echo "** DEPLOY FAILED (exit ${status}) - nothing was changed, see the psql error above for the script and line **" >&2
         exit 1
     fi
 }

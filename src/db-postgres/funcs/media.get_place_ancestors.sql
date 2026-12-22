@@ -16,6 +16,9 @@
 -- said "a place you may not see" would be worse than useless.  the media behind
 -- each level is still filtered by media.get_place_media.
 --
+-- 2026-12-22 - parallel safe, which is not the default - see
+-- media.normalize_place_name for what leaving it off costs a caller.
+--
 -- see docs/browse-by-location.md
 CREATE OR REPLACE FUNCTION media.get_place_ancestors
 (
@@ -57,7 +60,7 @@ AS $$
         (rung - MIN(rung) OVER () + 1)::INTEGER
     FROM chain
     ORDER BY rung;
-$$ LANGUAGE sql STABLE;
+$$ LANGUAGE sql STABLE PARALLEL SAFE;
 
 GRANT EXECUTE
     ON FUNCTION media.get_place_ancestors

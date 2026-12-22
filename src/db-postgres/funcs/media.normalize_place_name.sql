@@ -16,6 +16,12 @@
 -- returns NULL for a value that is absent, empty or whitespace only, so callers
 -- get one answer for "this level is missing" rather than three.  the audit found
 -- no empty strings today; this keeps it that way if the geocoder ever changes.
+--
+-- 2026-12-22 - parallel safe, which is not the default.  one function postgres
+-- believes unsafe denies parallel workers to the whole query calling it, and
+-- media.get_places calls this: with the label its listing of countries went from
+-- 227ms to 161ms, a search from 135ms to 72ms, and media.get_media_places, which
+-- calls it per rung, from 359ms to 176ms.
 CREATE OR REPLACE FUNCTION media.normalize_place_name
 (
     _value TEXT
@@ -23,7 +29,7 @@ CREATE OR REPLACE FUNCTION media.normalize_place_name
 RETURNS TEXT
 AS $$
     SELECT NULLIF(LOWER(BTRIM(REGEXP_REPLACE(_value, '\s+', ' ', 'g'))), '');
-$$ LANGUAGE sql IMMUTABLE STRICT;
+$$ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE;
 
 GRANT EXECUTE
     ON FUNCTION media.normalize_place_name

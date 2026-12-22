@@ -3,6 +3,7 @@ using Dapper;
 using MawMedia.Services.Tests.Models;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
+using Npgsql;
 
 namespace MawMedia.Services.Tests;
 
@@ -192,6 +193,24 @@ public class CategoryRepositoryTests
         Assert.NotNull(updates);
         Assert.NotEmpty(updates);
         Assert.Contains(updates, x => x.Teaser.Id == Constants.MEDIA_NATURE_2.Id);
+    }
+
+    // listings join on the teaser, so a second one would return the category twice.  added
+    // as the publisher would, and rolled back whatever the outcome
+    [Fact]
+    public async Task ACategoryCannotHaveTwoTeasers()
+    {
+        await using var conn = _fixture.SetupDataSource.CreateConnection();
+        await conn.OpenAsync(TestContext.Current.CancellationToken);
+        await using var tx = await conn.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => conn.ExecuteAsync(
+            "UPDATE media.category_media SET is_teaser = TRUE WHERE category_id = @id",
+            new { id = Constants.CATEGORY_NATURE.Id },
+            tx));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, ex.SqlState);
+        Assert.Equal("uq_media_category_media$category_id$teaser", ex.ConstraintName);
     }
 
     public static TheoryData<Guid, Guid, bool, bool> FavoriteCategoryData => new()

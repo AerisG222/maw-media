@@ -52,7 +52,7 @@ The schema scripts are all re-runnable, but running them is neither free nor
 silent, and none of it belongs in a routine container image bump:
 
 * `views/media.category_search.sql` drops and rebuilds a materialized view over
-  the whole library, and the view is missing while that happens
+  the whole library
 * `views/media.user_media.sql` does a `DROP VIEW ... CASCADE` that takes
   `user_face` and `user_location` with it
 * `post-deploy/media.assign_all_location_places.sql` walks every geocoded
@@ -60,6 +60,10 @@ silent, and none of it belongs in a routine container image bump:
 * every `ALTER TABLE` takes an `ACCESS EXCLUSIVE` lock, which ordinary reads
   block on - `deploy.sh` sets `lock_timeout=30s`, so a blocked deploy fails
   rather than hangs
+
+It all runs in one transaction. While it does (a few seconds), requests that need
+something being replaced wait for it, and if any script fails the whole deploy is
+rolled back, leaving the schema as it was.
 
 ### Pre-deploy dumps
 

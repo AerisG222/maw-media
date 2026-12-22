@@ -151,6 +151,57 @@ END
 $$;
 -- 2026-09-20 - end - index the media side of the pair
 
+-- 2026-12-22 - begin - at most one teaser per category
+--
+-- every category listing joins on is_teaser and takes one tile per category, so a
+-- second teaser returns the category's rows twice and leaves which photo is shown to
+-- chance.  one category had two: media published into it later brought a teaser of
+-- its own.  the first teaser is kept, being the one the category was published with.
+--
+-- at most one, not exactly one - a partial index cannot require a row - and
+-- media.set_category_teaser clears the old teaser before setting the new for this
+-- reason: the index is checked per row, not at the end of the transaction.
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'category_media'
+            AND indexname = 'uq_media_category_media$category_id$teaser'
+    )
+    THEN
+
+        WITH teasers AS
+        (
+            SELECT
+                cm.category_id,
+                cm.media_id,
+                ROW_NUMBER() OVER (
+                    PARTITION BY cm.category_id
+                    ORDER BY cm.created, cm.slug
+                ) AS position
+            FROM media.category_media cm
+            WHERE cm.is_teaser
+        )
+        UPDATE media.category_media cm
+        SET is_teaser = FALSE
+        FROM teasers t
+        WHERE t.position > 1
+            AND cm.category_id = t.category_id
+            AND cm.media_id = t.media_id;
+
+        CREATE UNIQUE INDEX uq_media_category_media$category_id$teaser
+        ON media.category_media(category_id)
+        WHERE is_teaser;
+
+    END IF;
+END
+$$;
+-- 2026-12-22 - end - at most one teaser per category
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.category_media
 TO maw_media;
