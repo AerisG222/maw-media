@@ -1,5 +1,7 @@
 #! /bin/bash
-PROJ_ROOT=~/git/maw-media
+# wherever this was checked out, so another clone, a worktree or ci all work.  this
+# runs from the test output directory, which is inside the repo
+PROJ_ROOT="$(git rev-parse --show-toplevel)" || exit 1
 POD=integration-test-media-pod
 CON=integration-test-media-pgsql
 # the same postgres as dev, staging and prod (pg_major in deploy/vars/maw-media.yml).

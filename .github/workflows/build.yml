@@ -16,6 +16,10 @@ env:
   IID_FILE: image.iid
 
 jobs:
+  # nothing is published unless these pass
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   # one tag for the run, so the api and jobs images built from a commit carry
   # the same one
   tag:
@@ -29,7 +33,7 @@ jobs:
         run: echo "value=$(date +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: tag
+    needs: [checks, tag]
     runs-on: ubuntu-latest
 
     # the api, and the background jobs that run beside it (src/MawMedia.Jobs)
@@ -52,7 +56,7 @@ jobs:
             --iidfile "$IID_FILE"
 
       - name: populate image id variable
-        run: echo "IID=$(cat $IID_FILE)" >> "$GITHUB_ENV"
+        run: echo "IID=$(cat "$IID_FILE")" >> "$GITHUB_ENV"
 
       - name: log in to docker hub
         env:

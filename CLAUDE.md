@@ -33,6 +33,8 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
   `tools/media-dev-start.sh` (run from `tools/`) loads the dev env file and runs the api
 - check the deploy files: `deploy/check.sh` after changing anything in `deploy/` - renders the
   templates and lints the playbooks, without deploying
+- ci: `.github/workflows/checks.yml` runs the tests, `dotnet format --verify-no-changes` and
+  `deploy/check.sh` on every push; on `main`, `build.yml` publishes the images only if they pass
 - schema diagrams: `python3 src/db-postgres/gen-area-diagrams.py` - splits `design.mmd` into
   per area diagrams and renders all of them to `src/db-postgres/diagrams/` (rendering
   uses `npx @mermaid-js/mermaid-cli`, so it needs node)
@@ -80,7 +82,8 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
   directly - .NET 11 ships them with the framework, and a direct reference brings
   back a second logging source generator (CS0757). Fix NU1510 by removing the
   reference, never by suppressing it.
-- Seal types not designed for inheritance.
+- Seal types not designed for inheritance. The build enforces it for non public types (CA1852),
+  and that results are used (CA1806) - see the analyzers in `.editorconfig`.
 
 ## Knowledge upkeep
 

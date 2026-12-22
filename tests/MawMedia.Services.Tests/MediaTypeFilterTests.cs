@@ -298,7 +298,7 @@ public class MediaTypeFilterTests
     static string TestDir(string name) =>
         Path.Combine(Path.GetTempPath(), "maw-media-type-filter", name);
 
-    record FilterUniverse(
+    sealed record FilterUniverse(
         string Tag,
         Guid User,
         Guid Person,

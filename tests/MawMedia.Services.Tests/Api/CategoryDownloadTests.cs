@@ -191,5 +191,5 @@ public class CategoryDownloadTests
 
     static string Download(Subject s) => $"/api/v1/categories/{s.Category}/download";
 
-    record Subject(Guid User, string ExternalId, Guid Category, Guid[] Media);
+    sealed record Subject(Guid User, string ExternalId, Guid Category, Guid[] Media);
 }

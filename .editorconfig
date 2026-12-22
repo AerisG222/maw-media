@@ -61,5 +61,16 @@ dotnet_naming_symbols.private_internal_fields.applicable_accessibilities = priva
 dotnet_naming_style.camel_case_underscore_style.required_prefix = _
 dotnet_naming_style.camel_case_underscore_style.capitalization = camel_case
 
+# analyzers that are off or silent by default.  a warning fails the build (see
+# TreatWarningsAsErrors), so only ones worth that are here
+
+# a result nobody looks at - Assert.All(ids, id => list.Contains(id)) asserts nothing
+dotnet_diagnostic.CA1806.severity = warning
+
+# a type nothing derives from should be sealed.  only sees non public types.  an
+# assembly with InternalsVisibleTo is skipped unless told otherwise
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_code_quality.CA1852.ignore_internalsvisibleto = true
+
 [*.{yaml,yml,yml.j2}]
 indent_size = 2

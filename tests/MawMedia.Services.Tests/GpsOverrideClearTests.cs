@@ -231,9 +231,9 @@ public class GpsOverrideClearTests
             new AssetPathBuilder()
         );
 
-    internal record ScratchMedia(Guid Id, Guid RecordedLocationId, Guid OverrideLocationId);
+    internal sealed record ScratchMedia(Guid Id, Guid RecordedLocationId, Guid OverrideLocationId);
 
-    internal record Scratch(Guid CategoryId, IReadOnlyList<ScratchMedia> Media);
+    internal sealed record Scratch(Guid CategoryId, IReadOnlyList<ScratchMedia> Media);
 
-    record MediaLocationRow(Guid? LocationId, Guid? LocationOverrideId);
+    sealed record MediaLocationRow(Guid? LocationId, Guid? LocationOverrideId);
 }

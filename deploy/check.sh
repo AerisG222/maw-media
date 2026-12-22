@@ -63,9 +63,11 @@ if [ -e "${units[0]}" ]; then
     printf '[Service]\nType=oneshot\nExecStart=/bin/true\n' > "${out}/rendered/${pod}.service"
 
     # the trailing colon keeps systemd's own directories, for timers.target and the like.
-    # recursive-errors=no: report on these units, not on whatever else they pull in
+    # recursive-errors=no: report on these units, not on whatever else they pull in.
+    # a runtime dir of its own, as --user needs one and only a login session has it
+    mkdir -m 700 "${out}/runtime"
     check "systemd units" \
-        env SYSTEMD_UNIT_PATH="${out}/rendered:" systemd-analyze --user --man=no --recursive-errors=no verify "${units[@]}"
+        env XDG_RUNTIME_DIR="${out}/runtime" SYSTEMD_UNIT_PATH="${out}/rendered:" systemd-analyze --user --man=no --recursive-errors=no verify "${units[@]}"
 fi
 
 for p in maw-media-playbook.yml pg-upgrade-playbook.yml; do

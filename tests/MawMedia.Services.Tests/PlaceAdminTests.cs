@@ -249,5 +249,5 @@ public class PlaceAdminTests
         return path;
     }
 
-    record Branch(Guid Country, Guid KeepState, Guid FoldState, Guid FoldCity, Guid FoldLocation, string FoldKey);
+    sealed record Branch(Guid Country, Guid KeepState, Guid FoldState, Guid FoldCity, Guid FoldLocation, string FoldKey);
 }

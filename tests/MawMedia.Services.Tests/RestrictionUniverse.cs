@@ -179,9 +179,9 @@ internal static class RestrictionUniverse
     }
 }
 
-internal record Subject(Guid Id, string Path, Guid FaceId);
+internal sealed record Subject(Guid Id, string Path, Guid FaceId);
 
-internal record Universe(
+internal sealed record Universe(
     string Tag,
     Guid Category,
     Guid Person,

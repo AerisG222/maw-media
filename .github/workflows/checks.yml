@@ -1,0 +1,64 @@
+name: Checks
+
+# every push, except to main: there build.yml calls this first, and only builds the
+# images once it passes
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      # starts its own postgres in podman - see tests/MawMedia.Services.Tests/test-up.sh
+      - name: run tests
+        run: dotnet test
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: check formatting
+        run: dotnet format maw-media.slnx --verify-no-changes
+
+  deploy-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: install ansible
+        working-directory: deploy
+        run: ./prepare-control-env.sh
+
+      - name: check deploy files
+        run: deploy/check.sh
