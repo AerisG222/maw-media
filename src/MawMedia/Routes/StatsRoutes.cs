@@ -25,6 +25,13 @@ public static class StatRoutes
             .WithDescription("Get category stats for year")
             .RequireAuthorization(AuthorizationPolicies.StatsReader);
 
+        group
+            .MapGet("/admin", GetAdminSummary)
+            .WithName("stats-admin")
+            .WithSummary("Admin Summary")
+            .WithDescription("The state of the data: library, file and database sizes, and how much is still waiting to be reverse geocoded, corrected or looked up for landmarks. Counted live. Admin only.")
+            .RequireAuthorization(AuthorizationPolicies.StatsReader);
+
         return group;
     }
 
@@ -39,6 +46,24 @@ public static class StatRoutes
         return userId != null
             ? TypedResults.Ok(await repo.GetStats(userId.Value, token))
             : TypedResults.Ok(Array.Empty<YearStat>().AsEnumerable());
+    }
+
+    static async Task<Results<Ok<AdminSummary>, ForbidHttpResult>> GetAdminSummary(
+        IStatRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        // the function decides who is an admin; null is its refusal
+        var summary = userId != null
+            ? await repo.GetAdminSummary(userId.Value, token)
+            : null;
+
+        return summary != null
+            ? TypedResults.Ok(summary)
+            : TypedResults.Forbid();
     }
 
     static async Task<Results<Ok<IEnumerable<CategoryStat>>, ForbidHttpResult>> GetStatsForYear(

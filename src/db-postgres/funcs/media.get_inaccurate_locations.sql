@@ -19,36 +19,15 @@ BEGIN
     END IF;
 
     RETURN QUERY
+    -- what counts as inaccurate is media.media_inaccurate_location's to say
     SELECT
         m.media_id,
         m.exif_latitude,
         m.exif_longitude,
-        l.id AS mapped_location_id,
-        l.latitude AS mapped_latitude,
-        l.longitude AS mapped_longitude
-    FROM media.media_exif_gps m
-    LEFT OUTER JOIN media.location l ON m.location_id = l.id
-    -- exclude media where gps data is missing or invalid
-    -- or when it perfectly matches the location, as there is nothing to correct
-    WHERE
-        (
-            m.exif_latitude IS NOT NULL
-            AND
-            m.exif_latitude != 0
-        )
-        AND
-        (
-            m.exif_longitude IS NOT NULL
-            AND
-            m.exif_longitude != 0
-        )
-        AND (
-            l.id IS NULL
-            OR
-            m.exif_latitude != l.latitude
-            OR
-            m.exif_longitude != l.longitude
-        )
+        m.mapped_location_id,
+        m.mapped_latitude,
+        m.mapped_longitude
+    FROM media.media_inaccurate_location m
     LIMIT 200;
 END;
 $$ LANGUAGE plpgsql;
