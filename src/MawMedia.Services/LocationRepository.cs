@@ -30,7 +30,8 @@ public sealed class LocationRepository
     public async Task<bool> SetLocationMetadata(Guid userId, LocationMetadata metadata, CancellationToken token = default)
     {
         return await RunTransaction(
-            async conn => {
+            async conn =>
+            {
                 var result = await conn.ExecuteScalarAsync<int>(
                     new CommandDefinition(
                         """
@@ -80,7 +81,7 @@ public sealed class LocationRepository
                     )
                 );
 
-                switch(result)
+                switch (result)
                 {
                     case 1:
                         _log.LogWarning("Unable to set location metadata: user {USER} is not an admin!", userId);
@@ -90,7 +91,7 @@ public sealed class LocationRepository
                         throw new ApplicationException();
                 }
 
-                foreach(var poi in metadata.PointsOfInterest)
+                foreach (var poi in metadata.PointsOfInterest)
                 {
                     result = await conn.ExecuteScalarAsync<int>(
                         new CommandDefinition(
@@ -113,7 +114,7 @@ public sealed class LocationRepository
                         )
                     );
 
-                    if(result != 0)
+                    if (result != 0)
                     {
                         throw new ApplicationException("Unable to set location metadata: unable to set POI!");
                     }

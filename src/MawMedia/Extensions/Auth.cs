@@ -1,9 +1,9 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using MawMedia.Authorization;
 using MawMedia.Authorization.Claims;
 using MawMedia.Services;
 using MawMedia.Services.Abstractions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 namespace MawMedia.Extensions;
 

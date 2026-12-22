@@ -1,6 +1,6 @@
+using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using MawMedia.Services.Abstractions;
 
 namespace MawMedia.Jobs.LocationCorrection;
 
@@ -29,11 +29,11 @@ internal sealed class LocationFixer
     public async Task FixAsync(CancellationToken stoppingToken = default)
     {
         // loop until we fix all missing locations as the func only returns a subset
-        while(true)
+        while (true)
         {
             var inaccurateLocations = await _repository.GetInaccurateLocations(_config.UserId, stoppingToken);
 
-            if(!inaccurateLocations.Any())
+            if (!inaccurateLocations.Any())
             {
                 _log.LogInformation("No inaccurate locations discovered.");
                 return;

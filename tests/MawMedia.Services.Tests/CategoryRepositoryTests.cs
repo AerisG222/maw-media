@@ -1,5 +1,5 @@
-using MawMedia.Services.Abstractions;
 using Dapper;
+using MawMedia.Services.Abstractions;
 using MawMedia.Services.Tests.Models;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;

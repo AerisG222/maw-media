@@ -1,6 +1,6 @@
 namespace MawMedia.Models;
 
-public sealed record PointOfInterest (
+public sealed record PointOfInterest(
     string Type,
     string Name
 );

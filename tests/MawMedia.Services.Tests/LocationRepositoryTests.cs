@@ -1,6 +1,6 @@
 using Dapper;
-using NodaTime;
 using Microsoft.Extensions.Logging.Testing;
+using NodaTime;
 
 namespace MawMedia.Services.Tests;
 

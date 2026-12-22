@@ -1,8 +1,8 @@
 using MawMedia.Models;
 using MawMedia.Models.FaceRecognition;
-using NodaTime;
 using MawMedia.Services;
 using Microsoft.Extensions.Logging.Testing;
+using NodaTime;
 
 namespace MawMedia.Services.Tests;
 
