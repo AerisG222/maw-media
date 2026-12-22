@@ -251,6 +251,7 @@
       loop:
         - { "src": "sql-media.sh.j2", "dest": "sql-media.sh" }
         - { "src": "logs.sh.j2", "dest": "logs.sh" }
+        - { "src": "clean-face-images.sh.j2", "dest": "clean-face-images.sh" }
 
     # ---------------------------------------------------------------------------
     # schema deploy - opt in, via `--tags db`

@@ -190,14 +190,9 @@ public static class PlaceRoutes
         [FromQuery] string? t = null
     )
     {
-        if (!MediaTypeFilter.IsValid(t))
+        if (ListingParameters.Validate(o, t) is { } problem)
         {
-            return TypedResults.BadRequest(MediaTypeFilter.INVALID_MESSAGE);
-        }
-
-        if (o < 0)
-        {
-            return TypedResults.BadRequest("Offset must be greater than or equal to 0.");
+            return TypedResults.BadRequest(problem);
         }
 
         var userId = user.GetMediaUserId();
@@ -235,14 +230,9 @@ public static class PlaceRoutes
         [FromQuery] string? t = null
     )
     {
-        if (!MediaTypeFilter.IsValid(t))
+        if (ListingParameters.Validate(o, t) is { } problem)
         {
-            return TypedResults.BadRequest(MediaTypeFilter.INVALID_MESSAGE);
-        }
-
-        if (o < 0)
-        {
-            return TypedResults.BadRequest("Offset must be greater than or equal to 0.");
+            return TypedResults.BadRequest(problem);
         }
 
         var userId = user.GetMediaUserId();

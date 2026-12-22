@@ -23,7 +23,6 @@ public static partial class UnversionedApiCompatibilityExtensions
         "/auth",
         "/categories",
         "/config",
-        "/locations",
         "/media",
         "/stats",
         "/upload"
@@ -36,7 +35,6 @@ public static partial class UnversionedApiCompatibilityExtensions
     [
         ("categories", "favorite"),
         ("categories", "teaser"),
-        ("locations", "metadata"),
         ("media", "favorite"),
         ("media", "gps")
     ];

@@ -85,10 +85,10 @@ public sealed class LocationRepository
                 {
                     case 1:
                         _log.LogWarning("Unable to set location metadata: user {USER} is not an admin!", userId);
-                        throw new ApplicationException();
+                        throw new ApplicationException("Unable to set location metadata: user is not an admin!");
                     case 2:
                         _log.LogWarning("Unable to set location metadata: location {LOCATION} does not exist!", metadata.LocationId);
-                        throw new ApplicationException();
+                        throw new ApplicationException("Unable to set location metadata: location does not exist!");
                 }
 
                 foreach (var poi in metadata.PointsOfInterest)

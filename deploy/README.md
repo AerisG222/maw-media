@@ -111,6 +111,10 @@ default), `db`, `pod` (both, with the pod's start and stop), `landmarks`,
 groups `jobs` and `all`. Anything after the name goes to journalctl - `-f` to
 follow, `--since today`, `-p warning`.
 
+`~/maw-media/scripts/clean-face-images.sh` lists the face crops whose face is no
+longer in the database; `--delete` removes them. Worth one run after the first
+deploy that has it, for those left from before the api removed them itself.
+
 They read the database password from their own copy of the passfile in
 `jobs-secrets/` - see `dir_jobssecrets` for why it is not shared with the api.
 The reverse-geocode job's google key (`revgeo_google_api_key`) is written to

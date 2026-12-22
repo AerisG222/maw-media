@@ -22,14 +22,14 @@ public static class UploadRoutes
             .MapGet("/{filename}", DownloadFile)
             .WithName("download-uploaded-file")
             .WithSummary("Download File")
-            .WithDescription("Downlad file that was previously uploaded")
+            .WithDescription("Download file that was previously uploaded")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
             .MapPost("/", UploadFile)
             .WithName("upload-file")
             .WithSummary("Upload File")
-            .WithDescription("Downlad file that was previously uploaded")
+            .WithDescription("Stores a file in the caller's upload area; a name already taken is refused")
             .DisableAntiforgery()
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 

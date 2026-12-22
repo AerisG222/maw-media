@@ -56,7 +56,7 @@ public class CategoryRepositoryTests
 
         Assert.NotNull(cats);
         Assert.Equal(expectedCount, cats.Count());
-        Assert.All(expectedIds, id => cats.Select(c => c.Id).Contains(id));
+        Assert.All(expectedIds, id => Assert.Contains(id, cats.Select(c => c.Id)));
     }
 
     public static TheoryData<Guid, short, int, IEnumerable<Guid>> GetCategoriesByYearData => new()
@@ -76,7 +76,7 @@ public class CategoryRepositoryTests
 
         Assert.NotNull(cats);
         Assert.Equal(expectedCount, cats.Count());
-        Assert.All(expectedIds, id => cats.Select(c => c.Id).Contains(id));
+        Assert.All(expectedIds, id => Assert.Contains(id, cats.Select(c => c.Id)));
     }
 
     public static TheoryData<Guid, Guid, DbCategory?> GetCategoryData => new()
@@ -363,7 +363,7 @@ public class CategoryRepositoryTests
 
         Assert.NotNull(result);
         Assert.Equal(expectedIds.Count(), result.Results.Count());
-        Assert.All(expectedIds, id => result.Results.Select(c => c.Id).Contains(id));
+        Assert.All(expectedIds, id => Assert.Contains(id, result.Results.Select(c => c.Id)));
     }
 
     [Fact]

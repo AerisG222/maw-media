@@ -4,6 +4,8 @@ using MawMedia;
 using MawMedia.Models.FaceRecognition;
 using MawMedia.Routes;
 using MawMedia.Services;
+using MawMedia.Services.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MawMedia.Services.Tests.Api;
 
@@ -106,6 +108,58 @@ public class FaceRoutesTests
         var result = Assert.Single((await Results(response, token))!);
 
         Assert.Equal("deleted", result.Outcome);
+    }
+
+    [Fact]
+    public async Task DeletionsRemoveTheImageToo()
+    {
+        using var client = Publisher();
+        var token = TestContext.Current.CancellationToken;
+        var faceId = await PublishFace(client, token);
+        var kept = await PublishFace(client, token);
+        var store = Factory.Services.GetRequiredService<IFaceImageStore>();
+
+        (await client.PutAsync(ImageRoute(faceId), Avif(), token)).EnsureSuccessStatusCode();
+        (await client.PutAsync(ImageRoute(kept), Avif(), token)).EnsureSuccessStatusCode();
+        Assert.True(HasImage(store, faceId));
+
+        (await client.PostAsJsonAsync(ROUTE_DELETIONS, new[] { faceId }, JsonOptions, token)).EnsureSuccessStatusCode();
+
+        Assert.False(HasImage(store, faceId));
+        Assert.True(HasImage(store, kept));
+    }
+
+    // the row went but the crop did not: sending the deletion again finishes it
+    [Fact]
+    public async Task DeletingAFaceAlreadyGoneRemovesAnImageLeftBehind()
+    {
+        using var client = Publisher();
+        var token = TestContext.Current.CancellationToken;
+        var faceId = Guid.CreateVersion7();
+        var store = Factory.Services.GetRequiredService<IFaceImageStore>();
+
+        await store.Save(faceId, new MemoryStream(AVIF_HEADER), token);
+
+        (await client.PostAsJsonAsync(ROUTE_DELETIONS, new[] { faceId }, JsonOptions, token)).EnsureSuccessStatusCode();
+
+        Assert.False(HasImage(store, faceId));
+    }
+
+    [Fact]
+    public async Task ARefusedDeletionKeepsTheImage()
+    {
+        using var client = Publisher();
+        using var notAdmin = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.FaceRecognitionPublish);
+        var token = TestContext.Current.CancellationToken;
+        var faceId = await PublishFace(client, token);
+        var store = Factory.Services.GetRequiredService<IFaceImageStore>();
+
+        (await client.PutAsync(ImageRoute(faceId), Avif(), token)).EnsureSuccessStatusCode();
+
+        var response = await notAdmin.PostAsJsonAsync(ROUTE_DELETIONS, new[] { faceId }, JsonOptions, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.True(HasImage(store, faceId));
     }
 
     [Fact]
@@ -316,6 +370,13 @@ public class FaceRoutesTests
 
     // publishing stays an api call; reading is a static asset, so the two no
     // longer share a url
+    static bool HasImage(IFaceImageStore store, Guid faceId)
+    {
+        using var image = store.Open(faceId);
+
+        return image != null;
+    }
+
     static string ImageRoute(Guid faceId) => $"/api/v1/faces/{faceId}/image";
 
     static string ImageAssetRoute(Guid faceId) =>

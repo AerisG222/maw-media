@@ -1,0 +1,53 @@
+#!/bin/bash
+# lists the face crops whose face is no longer in the database, and with --delete
+# removes them:
+#
+#     clean-face-images.sh             # only lists them
+#     clean-face-images.sh --delete
+#
+# deleting a face removes its crop too, so there should be none to find.  this is for
+# the ones left behind before the api did that (2026-12-22), or by a delete that failed.
+set -euo pipefail
+
+FACES=~/maw-media/media-faces
+
+# the database first, and never with an empty answer: every crop would look unwanted
+ids=$(podman run --rm \
+    --restart no \
+    --pod pod-maw-media \
+    {{ img_postgres }} \
+        psql \
+            -h 127.0.0.1 \
+            -U postgres \
+            -d maw_media \
+            -v ON_ERROR_STOP=1 \
+            -At \
+            -c "SELECT id FROM media.face;")
+
+if [ -z "${ids}" ]; then
+    echo "the database lists no faces - refusing to go on" >&2
+    exit 1
+fi
+
+# more than a day old, so a crop published since the query is never taken for one
+orphans=$(comm -13 \
+    <(sort <<< "${ids}") \
+    <(find "${FACES}" -maxdepth 1 -type f -name '*.avif' -mtime +0 -printf '%f\n' | sed 's/\.avif$//' | sort))
+
+if [ -z "${orphans}" ]; then
+    echo "no face crops to remove"
+    exit 0
+fi
+
+echo "${orphans}"
+echo "$(wc -l <<< "${orphans}") crops have no face"
+
+if [ "${1:-}" = "--delete" ]; then
+    while read -r id; do
+        rm -- "${FACES}/${id}.avif"
+    done <<< "${orphans}"
+
+    echo "removed"
+else
+    echo "nothing removed - run again with --delete to remove them"
+fi

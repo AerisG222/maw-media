@@ -126,6 +126,8 @@ public static class FaceRoutes
     static async Task<Results<Ok<IEnumerable<FaceSyncResult>>, BadRequest<string>, ForbidHttpResult>> DeleteFaces(
         ClaimsPrincipal user,
         IFaceRepository repo,
+        IFaceImageStore store,
+        ILoggerFactory loggerFactory,
         [FromBody] Guid[] faceIds,
         CancellationToken token
     )
@@ -142,6 +144,31 @@ public static class FaceRoutes
             return TypedResults.BadRequest($"A batch may contain at most {MAX_DELETIONS} ids; received {faceIds.Length}.");
         }
 
-        return (await repo.DeleteFaces(userId.Value, faceIds, token)).ToHttpResult();
+        var results = (await repo.DeleteFaces(userId.Value, faceIds, token)).ToList();
+
+        // the crops go with the rows, and after them: a face still listed must never
+        // be missing its image.  a face that was not here is included, so sending a
+        // deletion again removes a crop the first attempt left behind.
+        //
+        // a crop that cannot be removed does not fail the request - the rows are
+        // already gone, and nobody is served a crop whose face is
+        foreach (var result in results)
+        {
+            if (result is not { Outcome: "deleted" or "not_found", EntityId: { } faceId })
+            {
+                continue;
+            }
+
+            try
+            {
+                store.Delete(faceId);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                loggerFactory.CreateLogger(nameof(FaceRoutes)).LogError(ex, "Unable to delete the image of deleted face {Face}.", faceId);
+            }
+        }
+
+        return results.ToHttpResult();
     }
 }

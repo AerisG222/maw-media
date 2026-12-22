@@ -79,6 +79,57 @@ public class InputLimitTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    // valid json, so only the route can refuse it.  an empty body used to be read
+    // as 0, 0 and saved
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"latitude":10}""")]
+    [InlineData("""{"longitude":10}""")]
+    [InlineData("""{"latitude":90.1,"longitude":10}""")]
+    [InlineData("""{"latitude":-500,"longitude":10}""")]
+    [InlineData("""{"latitude":10,"longitude":180.1}""")]
+    public async Task AnUnusableCoordinateIsRefused(string coordinate)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaWrite);
+        var id = Constants.MEDIA_NATURE_1.Id;
+
+        var one = await client.PutAsync($"/api/v1/media/{id}/gps", Json(coordinate), token);
+        var many = await client.PostAsync(BULK_GPS, Json($$"""{"mediaIds":["{{id}}"],"gpsCoordinate":{{coordinate}}}"""), token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, one.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, many.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(BULK_GPS, """{"gpsCoordinate":{"latitude":1,"longitude":1}}""")]
+    [InlineData(BULK_GPS, """{"mediaIds":[],"gpsCoordinate":{"latitude":1,"longitude":1}}""")]
+    [InlineData(BULK_GPS, """{"mediaIds":["0199b3a0-0000-7000-8000-000000000000"]}""")]
+    [InlineData(BULK_GPS + "/clear", "{}")]
+    [InlineData(BULK_GPS + "/clear", """{"mediaIds":[]}""")]
+    public async Task AnIncompleteBulkGpsRequestIsRefused(string route, string body)
+    {
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaWrite);
+
+        var response = await client.PostAsync(route, Json(body), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ANegativeSearchOffsetIsRefused()
+    {
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaRead);
+
+        var response = await client.GetAsync("/api/v1/categories/search?s=nature&o=-1", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    const string BULK_GPS = "/api/v1/media/bulk-gps-override";
+
+    static StringContent Json(string body) => new(body, System.Text.Encoding.UTF8, "application/json");
+
     static string Comments() => $"/api/v1/media/{Constants.MEDIA_NATURE_1.Id}/comments";
 
     static string Upload() => "/api/v1/upload";

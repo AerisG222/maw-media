@@ -16,7 +16,7 @@ public class DatabaseSeeder
         _dataSource = dataSource;
     }
 
-    public async Task PopuplateDatabase()
+    public async Task PopulateDatabase()
     {
         NpgsqlConnection? conn = null;
         NpgsqlTransaction? tran = null;

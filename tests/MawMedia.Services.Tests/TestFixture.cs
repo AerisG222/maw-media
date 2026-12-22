@@ -61,7 +61,7 @@ public class TestFixture
     {
         var seeder = new DatabaseSeeder(dataSource);
 
-        await seeder.PopuplateDatabase();
+        await seeder.PopulateDatabase();
     }
 
     void ConfigureDapper()

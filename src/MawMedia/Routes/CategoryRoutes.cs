@@ -214,9 +214,9 @@ public static class CategoryRoutes
             return TypedResults.BadRequest("Search term cannot be empty.");
         }
 
-        if (!MediaTypeFilter.IsValid(t))
+        if (ListingParameters.Validate(o, t) is { } problem)
         {
-            return TypedResults.BadRequest(MediaTypeFilter.INVALID_MESSAGE);
+            return TypedResults.BadRequest(problem);
         }
 
         var userId = user.GetMediaUserId();

@@ -16,6 +16,8 @@ public static class MediaRoutes
     // generous margin while keeping a single request from storing megabytes
     const int MAX_COMMENT_LENGTH = 4_000;
 
+    const string MEDIA_IDS_REQUIRED = "At least one media id is required.";
+
     public static RouteGroupBuilder MapMediaRoutes(this RouteGroupBuilder group)
     {
         group
@@ -424,7 +426,7 @@ public static class MediaRoutes
         return TypedResults.Created($"{httpRequest.Path}/{commentId.Value}", comment);
     }
 
-    static async Task<Results<Ok, NotFound, ForbidHttpResult>> SetGpsOverride(
+    static async Task<Results<Ok, NotFound, BadRequest<string>, ForbidHttpResult>> SetGpsOverride(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
@@ -439,15 +441,20 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        // only used if truly new, otherwise media will be assigned location mathching these coords
+        if (request.Validate() is { } problem)
+        {
+            return TypedResults.BadRequest(problem);
+        }
+
+        // only used if truly new, otherwise media will be assigned location matching these coords
         var newLocationId = Guid.CreateVersion7();
 
         var success = await repo.SetGpsOverride(
             userId.Value,
             id,
             newLocationId,
-            request.Latitude,
-            request.Longitude,
+            request.Latitude!.Value,
+            request.Longitude!.Value,
             token
         );
 
@@ -456,7 +463,7 @@ public static class MediaRoutes
             : TypedResults.NotFound();
     }
 
-    static async Task<Results<Ok, NotFound, ForbidHttpResult>> BulkGpsOverride(
+    static async Task<Results<Ok, NotFound, BadRequest<string>, ForbidHttpResult>> BulkGpsOverride(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromBody] BulkUpdateGpsRequest request,
@@ -470,15 +477,32 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        // only used if truly new, otherwise media will be assigned location mathching these coords
+        // an empty list as well as a missing one: the function would still add a
+        // location for the coordinate, which nothing would ever point at
+        if (request.MediaIds is not { Length: > 0 })
+        {
+            return TypedResults.BadRequest(MEDIA_IDS_REQUIRED);
+        }
+
+        if (request.GpsCoordinate == null)
+        {
+            return TypedResults.BadRequest("A gps coordinate is required.");
+        }
+
+        if (request.GpsCoordinate.Validate() is { } problem)
+        {
+            return TypedResults.BadRequest(problem);
+        }
+
+        // only used if truly new, otherwise media will be assigned location matching these coords
         var newLocationId = Guid.CreateVersion7();
 
         var success = await repo.BulkSetGpsOverride(
             userId.Value,
             request.MediaIds,
             newLocationId,
-            request.GpsCoordinate.Latitude,
-            request.GpsCoordinate.Longitude,
+            request.GpsCoordinate.Latitude!.Value,
+            request.GpsCoordinate.Longitude!.Value,
             token
         );
 
@@ -511,7 +535,7 @@ public static class MediaRoutes
             : TypedResults.NotFound();
     }
 
-    static async Task<Results<Ok, NotFound, ForbidHttpResult>> BulkClearGpsOverride(
+    static async Task<Results<Ok, NotFound, BadRequest<string>, ForbidHttpResult>> BulkClearGpsOverride(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromBody] BulkClearGpsRequest request,
@@ -523,6 +547,11 @@ public static class MediaRoutes
         if (userId == null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (request.MediaIds is not { Length: > 0 })
+        {
+            return TypedResults.BadRequest(MEDIA_IDS_REQUIRED);
         }
 
         var success = await repo.BulkClearGpsOverride(userId.Value, request.MediaIds, token);
