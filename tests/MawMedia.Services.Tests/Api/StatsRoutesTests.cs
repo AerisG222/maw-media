@@ -4,11 +4,12 @@ using MawMedia.Models;
 
 namespace MawMedia.Services.Tests.Api;
 
-// who may read the admin summary.  what it counts is proven in StatRepositoryTests
+// who may read the admin routes.  what they count is proven in StatRepositoryTests
 public class StatsRoutesTests
     : ApiTestBase
 {
     const string ROUTE = "/api/v1/stats/admin";
+    const string ROUTE_GPS = "/api/v1/stats/gps-overrides";
 
     public StatsRoutesTests(TestFixture fixture)
         : base(fixture)
@@ -27,6 +28,17 @@ public class StatsRoutesTests
         Assert.NotNull(summary.Locations.LastGeocoded);
     }
 
+    [Fact]
+    public async Task AnAdminReadsTheGpsOverrideReview()
+    {
+        using var client = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.StatsRead);
+
+        var review = await client.GetFromJsonAsync<GpsOverrideReview[]>(ROUTE_GPS, JsonOptions, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(review);
+        Assert.All(review, r => Assert.True(r.Overridden > 0));
+    }
+
     public static TheoryData<string, string> Refused => new()
     {
         // not an admin
@@ -41,8 +53,11 @@ public class StatsRoutesTests
     {
         using var client = Client(externalId, scope);
 
-        var response = await client.GetAsync(ROUTE, TestContext.Current.CancellationToken);
+        foreach (var route in new[] { ROUTE, ROUTE_GPS })
+        {
+            var response = await client.GetAsync(route, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
     }
 }

@@ -306,6 +306,7 @@ function main() {
     queue "funcs/media.get_clans.sql"
     queue "funcs/media.get_comments.sql"
     queue "funcs/media.get_face_exists.sql"
+    queue "funcs/media.get_gps_override_review.sql"
     queue "funcs/media.get_inaccurate_locations.sql"
     queue "funcs/media.get_is_admin.sql"
     queue "funcs/media.get_landmark_cells_to_lookup.sql"

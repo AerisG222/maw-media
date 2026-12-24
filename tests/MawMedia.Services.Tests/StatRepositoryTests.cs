@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Dapper;
+using MawMedia.Models;
 using Microsoft.Extensions.Logging.Testing;
 
 namespace MawMedia.Services.Tests;
@@ -177,6 +178,100 @@ public class StatRepositoryTests
 
         // one for each person who made it a favorite
         Added(2, "activity", "favorite_categories");
+    }
+
+    [Fact]
+    public async Task GetGpsOverrideReviewIsForAdmins()
+    {
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.NotNull(await GetRepo().GetGpsOverrideReview(Constants.USER_ADMIN, token));
+        Assert.Null(await GetRepo().GetGpsOverrideReview(Constants.USER_JOHNDOE, token));
+        Assert.Null(await GetRepo().GetGpsOverrideReview(Guid.CreateVersion7(), token));
+    }
+
+    // one category holding every kind of media there is to tell apart, and one the
+    // admin has no role in.  rolled back, so no other class sees either
+    [Fact]
+    public async Task GpsOverrideReviewCountsOnlyWhatAnOverrideMoved()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var category = Guid.CreateVersion7();
+        var hidden = Guid.CreateVersion7();
+
+        await using var conn = await _fixture.SetupDataSource.OpenConnectionAsync(token);
+        await using var tran = await conn.BeginTransactionAsync(token);
+
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by) VALUES
+                (@category, 'Gps Review', 'gps-review', '1902-01-01', NOW(), @admin, NOW(), @admin),
+                (@hidden, 'Gps Review Hidden', 'gps-review-hidden', '1902-01-01', NOW(), @admin, NOW(), @admin);
+
+            INSERT INTO media.category_role (category_id, role_id, created, created_by)
+            SELECT @category, ur.role_id, NOW(), @admin FROM media.user_role ur WHERE ur.user_id = @admin;
+
+            -- a degree of latitude is about 111,195m
+            INSERT INTO media.location (id, latitude, longitude) VALUES
+                (@spot,  -50.000000, 20.000000),
+                (@near,  -50.001000, 20.000000),
+                (@far,   -50.010000, 20.000000);
+
+            INSERT INTO media.location (id, latitude, longitude)
+            SELECT uuidv7(), 0, 0
+            WHERE NOT EXISTS (SELECT 1 FROM media.location WHERE latitude = 0 AND longitude = 0);
+
+            CREATE TEMP TABLE review_media ON COMMIT DROP AS
+            SELECT uuidv7() AS id, x.*
+            FROM (VALUES
+                ('near',        @near::UUID, @spot::UUID, @category::UUID),
+                ('far',         @far,        @spot,       @category),
+                ('far-again',   @far,        @spot,       @category),
+                ('not-moved',   @near,       NULL,        @category),
+                ('no-gps',      NULL,        @spot,       @category),
+                ('no-fix',      (SELECT id FROM media.location WHERE latitude = 0 AND longitude = 0), @spot, @category),
+                ('hidden',      @far,        @spot,       @hidden)
+            ) AS x (slug, recorded, override, category);
+
+            INSERT INTO media.media (id, type_id, location_id, location_override_id, created, created_by, modified, modified_by)
+            SELECT id, @type, recorded, override, NOW(), @admin, NOW(), @admin FROM review_media;
+
+            INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by)
+            SELECT category, id, slug, false, NOW(), @admin, NOW(), @admin FROM review_media;
+            """,
+            new
+            {
+                category,
+                hidden,
+                spot = Guid.CreateVersion7(),
+                near = Guid.CreateVersion7(),
+                far = Guid.CreateVersion7(),
+                type = Constants.TYPE_PHOTO,
+                admin = Constants.USER_ADMIN
+            },
+            tran
+        );
+
+        var review = (await conn.QueryAsync<GpsOverrideReview>(
+            "SELECT * FROM media.get_gps_override_review(@admin);",
+            new { admin = Constants.USER_ADMIN },
+            tran
+        )).ToList();
+
+        Assert.DoesNotContain(review, r => r.CategoryId == hidden);
+
+        var row = Assert.Single(review, r => r.CategoryId == category);
+
+        Assert.Equal("gps-review", row.CategorySlug);
+        Assert.Equal(1902, row.CategoryYear);
+        Assert.Equal(6, row.MediaCount);
+        Assert.Equal(4, row.WithRecorded);
+        Assert.Equal(3, row.Overridden);
+        Assert.Equal(2, row.MovedFar);
+        Assert.Equal(2, row.SpotsBefore);
+        Assert.Equal(1, row.SpotsAfter);
+        Assert.Equal(1112, row.MedianMeters, 1.0);
+        Assert.Equal(1112, row.MaxMeters, 1.0);
     }
 
     StatRepository GetRepo()

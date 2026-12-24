@@ -70,6 +70,25 @@ public sealed class StatRepository
             : JsonSerializer.Deserialize<AdminSummary>(json, _summaryJsonOpts);
     }
 
+    public async Task<IReadOnlyList<GpsOverrideReview>?> GetGpsOverrideReview(Guid userId, CancellationToken token = default)
+    {
+        // asked separately, as MediaRepository.GetRestrictedMedia does: no rows is
+        // both "not an admin" and "nothing to review"
+        if (!await ExecuteScalar<bool>("SELECT media.get_is_admin(@userId);", new { userId }, token))
+        {
+            return null;
+        }
+
+        return [.. await Query<GpsOverrideReview>(
+            "SELECT * FROM media.get_gps_override_review(@userId);",
+            new
+            {
+                userId
+            },
+            token
+        )];
+    }
+
     public async Task<IEnumerable<CategoryStat>> GetStatsForYear(Guid userId, short year, CancellationToken token = default)
     {
         var stats = await Query<CategoryStatRecord>(

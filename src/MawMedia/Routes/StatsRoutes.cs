@@ -32,6 +32,13 @@ public static class StatRoutes
             .WithDescription("The state of the data: library, file and database sizes, and how much is still waiting to be reverse geocoded, corrected or looked up for landmarks. Counted live. Admin only.")
             .RequireAuthorization(AuthorizationPolicies.StatsReader);
 
+        group
+            .MapGet("/gps-overrides", GetGpsOverrideReview)
+            .WithName("stats-gps-overrides")
+            .WithSummary("GPS Override Review")
+            .WithDescription("Categories where an override replaced a location the files recorded, and how far it moved them - the furthest first. Admin only.")
+            .RequireAuthorization(AuthorizationPolicies.StatsReader);
+
         return group;
     }
 
@@ -63,6 +70,23 @@ public static class StatRoutes
 
         return summary != null
             ? TypedResults.Ok(summary)
+            : TypedResults.Forbid();
+    }
+
+    static async Task<Results<Ok<IReadOnlyList<GpsOverrideReview>>, ForbidHttpResult>> GetGpsOverrideReview(
+        IStatRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        var review = userId != null
+            ? await repo.GetGpsOverrideReview(userId.Value, token)
+            : null;
+
+        return review != null
+            ? TypedResults.Ok(review)
             : TypedResults.Forbid();
     }
 
