@@ -45,4 +45,37 @@ public class SqlWriterTests
             dir.Delete(recursive: true);
         }
     }
+
+    // somebody can have a group of their own with the same name as one of the site's
+    [Fact]
+    public async Task GenerateSql_SharesTheCategoryWithTheSitesGroupsOnly()
+    {
+        var dir = Directory.CreateTempSubdirectory("mmp-sql-");
+
+        try
+        {
+            var category = new Category("Test", dir.FullName, new DateTime(2026, 7, 4), "admin friend", "/local", "/remote", "server", "user", "key");
+
+            await new SqlWriter().GenerateSql(category);
+
+            var groups = (await File.ReadAllTextAsync(category.SqlFile, TestContext.Current.CancellationToken))
+                .Split("INSERT INTO media.category_group")
+                .Skip(1)
+                // the values: category id, group id
+                .Select(x => x.Split("VALUES (")[1].Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[1])
+                .ToArray();
+
+            Assert.Equal(
+                [
+                    "(SELECT id FROM media.group WHERE name = 'admin' AND owner_id IS NULL),",
+                    "(SELECT id FROM media.group WHERE name = 'friend' AND owner_id IS NULL),"
+                ],
+                groups
+            );
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
 }

@@ -52,10 +52,12 @@ internal sealed class FullProcessCommand
         [Description("Effective date, in (yyyy-mm-dd) format, to use for this category.  Defaults to now.")]
         public DateTime EffectiveDate { get; init; } = DateTime.Now;
 
-        [CommandOption("-r|--roles")]
-        [Description("Space delimited list of roles that should have access to the category")]
+        // -r and --roles are what groups were called.  they still work because an option this does not know is
+        // ignored, so an old command naming only admin would have quietly shared the category with friend as well
+        [CommandOption("-g|--groups|-r|--roles")]
+        [Description("Space delimited list of groups that should have access to the category")]
         [DefaultValue("admin friend")]
-        public string Roles { get; init; } = "";
+        public string Groups { get; init; } = "";
 
         [CommandOption("-i|--interactive")]
         [Description("Interactive mode - illustrate steps and prompt to continue before executing anything.")]
@@ -97,7 +99,7 @@ internal sealed class FullProcessCommand
             settings.CategoryName,
             settings.MediaPath,
             settings.EffectiveDate,
-            settings.Roles,
+            settings.Groups,
             settings.LocalAssetRoot,
             settings.RemoteAssetRoot,
             settings.RemoteServer,
@@ -354,7 +356,7 @@ internal sealed class FullProcessCommand
         OutputVariable("    Category Slug", category.Slug);
         OutputVariable("     Media Source", category.SourceDirectory);
         OutputVariable("     Base Web URL", category.BaseWebUrl);
-        OutputVariable("            Roles", string.Join(" ", category.Roles));
+        OutputVariable("           Groups", string.Join(" ", category.Groups));
         OutputVariable("  Local Year Path", category.LocalYearPath);
         OutputVariable(" Local Media Path", category.LocalMediaPath);
         OutputVariable(" Remote Year Path", category.RemoteYearPath);

@@ -8,7 +8,7 @@ public class Category
     public string Name { get; private set; }
     public string SourceDirectory { get; private set; }
     public DateTime EffectiveDate { get; private set; }
-    public string[] Roles { get; private set; }
+    public string[] Groups { get; private set; }
     public IEnumerable<MediaFile> Media { get; set; } = [];
     public string LocalAssetRoot { get; private set; }
     public string RemoteAssetRoot { get; private set; }
@@ -29,7 +29,7 @@ public class Category
         string name,
         string sourceDirectory,
         DateTime effectiveDate,
-        string roles,
+        string groups,
         string localAssetRoot,
         string remoteAssetRoot,
         string remoteServer,
@@ -40,7 +40,7 @@ public class Category
         Name = name;
         SourceDirectory = sourceDirectory;
         EffectiveDate = effectiveDate;
-        Roles = roles.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Groups = groups.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         LocalAssetRoot = localAssetRoot;
         RemoteAssetRoot = remoteAssetRoot;
         RemoteServer = remoteServer;

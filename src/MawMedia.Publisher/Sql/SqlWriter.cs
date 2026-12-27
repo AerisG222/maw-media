@@ -23,7 +23,7 @@ class SqlWriter
 
         await WritePreamble(sw);
         await WriteCategory(sw, category);
-        await WriteCategoryRoles(sw, category);
+        await WriteCategoryGroups(sw, category);
         await WriteMedia(sw, category);
         await WriteCategoryMedia(sw, category);
         await WriteRefreshMaterializedViews(sw);
@@ -58,20 +58,22 @@ class SqlWriter
         );
     }
 
-    static async Task WriteCategoryRoles(StreamWriter writer, Category category)
+    // groups are named on the command line, and only the site's own - those without an
+    // owner - can be found by name: people can have groups called the same thing
+    static async Task WriteCategoryGroups(StreamWriter writer, Category category)
     {
-        foreach (var role in category.Roles)
+        foreach (var group in category.Groups)
         {
             await writer.WriteLineAsync(
                 $"""
-                INSERT INTO media.category_role (
+                INSERT INTO media.category_group (
                     category_id,
-                    role_id,
+                    group_id,
                     created,
                     created_by
                 ) VALUES (
                     {SqlAsString(category.Id)},
-                    (SELECT id FROM media.role WHERE name = {SqlString(role)}),
+                    (SELECT id FROM media.group WHERE name = {SqlString(group)} AND owner_id IS NULL),
                     {SqlDate(NOW)},
                     {SqlAsString(ADMIN_ID)}
                 );
