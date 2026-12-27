@@ -4,13 +4,16 @@
 -- photos.  docs/content-management.md, section 3.1:
 --
 --   an admin                 any category, including one hidden from them
---   whoever created it       theirs, while they can see it
---   whoever has _permission  those they can see
+--   whoever owns it          theirs, while they can see it
+--   whoever has _permission  those in the library that they can see
 --
 -- false for a category that does not exist, and for anybody disabled.
 --
--- until media.category has an owner (phase 4) everything belongs to the library, so the
--- permission reaches all of it.  then it must not reach what somebody else owns.
+-- a permission never reaches what somebody else owns, however it is shared: it comes from an
+-- admin, and what Anna has is not an admin's to hand out.
+--
+-- before 2026-12-27 whoever had created a category could change it.  that is history now, and
+-- owner_id decides: media.category.
 CREATE OR REPLACE FUNCTION media.can_change_category
 (
     _user_id UUID,
@@ -35,7 +38,11 @@ BEGIN
         WHERE c.id = _category_id
             AND uc.user_id = _user_id
             AND u.disabled_at IS NULL
-            AND (c.created_by = _user_id OR media.has_permission(_user_id, _permission))
+            AND
+            (
+                c.owner_id = _user_id
+                OR (c.owner_id IS NULL AND media.has_permission(_user_id, _permission))
+            )
     );
 END;
 $$ LANGUAGE plpgsql STABLE;

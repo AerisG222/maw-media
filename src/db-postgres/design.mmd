@@ -63,6 +63,7 @@ erDiagram
         TIMESTAMPTZ created
         UUID created_by FK
         UUID owner_id UK, FK "null = a site group"
+        TEXT kind "normal or personal"
     }
 
     user_group {
@@ -127,6 +128,7 @@ erDiagram
         UUID created_by FK
         TIMESTAMPTZ modified
         UUID modified_by FK
+        UUID owner_id FK "null = in the library"
     }
 
     category_group {
@@ -191,6 +193,7 @@ erDiagram
         JSONB metadata
         NUMERIC(8_6) exif_latitude "generated from metadata"
         NUMERIC(9_6) exif_longitude "generated from metadata"
+        UUID owner_id FK "null = in the library"
     }
 
     file {
@@ -410,6 +413,8 @@ erDiagram
     user |o--o{ external_identity : "rejected_by"
     user ||--o{ group : "created_by"
     user |o--o{ group : "owner_id"
+    user |o--o{ category : "owner_id"
+    user |o--o{ media : "owner_id"
     user ||--o{ user_group : "user_id"
     group ||--o{ user_group : "group_id"
     user ||--o{ user_group : "created_by"

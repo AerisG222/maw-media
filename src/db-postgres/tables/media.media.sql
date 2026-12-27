@@ -138,6 +138,49 @@ END
 $$;
 -- 2026-09-20 - end - index the location a media is actually filed under
 
+-- 2026-12-27 - begin - media can belong to somebody
+--
+-- null for the library's, as for media.category.  separate from the category's owner, as a
+-- category can hold photos that belong to somebody else: whoever owns it may take them out
+-- again, but not edit them (docs/content-management.md, sections 4.1 and 4.10).
+ALTER TABLE media.media
+ADD COLUMN IF NOT EXISTS owner_id UUID;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.media'::regclass
+            AND conname = 'fk_media_media$media_user$owner_id'
+    )
+    THEN
+        ALTER TABLE media.media
+        ADD CONSTRAINT fk_media_media$media_user$owner_id
+        FOREIGN KEY (owner_id)
+        REFERENCES media.user(id);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'media'
+            AND indexname = 'ix_media_media$owner_id'
+    )
+    THEN
+        -- partial, as nearly everything is the library's
+        CREATE INDEX ix_media_media$owner_id
+        ON media.media(owner_id)
+        WHERE owner_id IS NOT NULL;
+    END IF;
+END
+$$;
+-- 2026-12-27 - end - media can belong to somebody
+
 GRANT INSERT, UPDATE, SELECT
 ON media.media
 TO maw_media;

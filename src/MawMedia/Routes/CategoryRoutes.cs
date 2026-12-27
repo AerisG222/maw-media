@@ -18,6 +18,8 @@ public static class CategoryRoutes
     const int SEARCH_LIMIT = 50;
     const string SCALE_FULL = "full";
 
+    public const int MAX_NAME_LENGTH = 200;
+
     public static RouteGroupBuilder MapCategoryRoutes(this RouteGroupBuilder group)
     {
         // TODO: consider removing to force calling by year to effectively implement paging, or add some logic for paging/limiting results
@@ -62,6 +64,27 @@ public static class CategoryRoutes
             .WithSummary("Category Search")
             .WithDescription("Search for categories")
             .RequireAuthorization(AuthorizationPolicies.MediaReader);
+
+        group
+            .MapPost("/", CreateCategory)
+            .WithName("category-create")
+            .WithSummary("Create Category")
+            .WithDescription("Makes an empty category, seen by you and the admins until it is shared. Needs category:create")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapGet("/managed", GetManagedCategories)
+            .WithName("categories-managed")
+            .WithSummary("Managed Categories")
+            .WithDescription("Your own categories, including those with no photos, and for an admin every draft")
+            .RequireAuthorization(AuthorizationPolicies.MediaReader);
+
+        group
+            .MapPut("/{id:guid}", UpdateCategory)
+            .WithName("category-update")
+            .WithSummary("Update Category")
+            .WithDescription("Changes the name and date of a category you own, or of one in the library with category:edit")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
             .MapGet("/{id}", GetCategory)
@@ -285,6 +308,78 @@ public static class CategoryRoutes
             ? TypedResults.Ok(await repo.GetCategory(userId.Value, id, request.GetBaseUrl(), token))
             : TypedResults.NotFound();
     }
+
+    static async Task<Results<Ok<Guid>, BadRequest<string>, ForbidHttpResult>> CreateCategory(
+        ICategoryRepository repo,
+        ClaimsPrincipal user,
+        [FromBody] CreateCategoryRequest request,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        if (userId == null)
+        {
+            return TypedResults.Forbid();
+        }
+
+        if (ValidateName(request.Name) is { } problem)
+        {
+            return TypedResults.BadRequest(problem);
+        }
+
+        var id = await repo.CreateCategory(userId.Value, request.Name, request.EffectiveDate, request.InLibrary, token);
+
+        return id != null
+            ? TypedResults.Ok(id.Value)
+            : TypedResults.Forbid();
+    }
+
+    static async Task<Results<Ok<IReadOnlyList<ManagedCategory>>, ForbidHttpResult>> GetManagedCategories(
+        ICategoryRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        return userId != null
+            ? TypedResults.Ok(await repo.GetManagedCategories(userId.Value, token))
+            : TypedResults.Forbid();
+    }
+
+    static async Task<Results<NoContent, NotFound, BadRequest<string>, ForbidHttpResult>> UpdateCategory(
+        ICategoryRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromBody] UpdateCategoryRequest request,
+        CancellationToken token
+    )
+    {
+        var userId = user.GetMediaUserId();
+
+        if (userId == null)
+        {
+            return TypedResults.Forbid();
+        }
+
+        if (ValidateName(request.Name) is { } problem)
+        {
+            return TypedResults.BadRequest(problem);
+        }
+
+        return await repo.UpdateCategory(userId.Value, id, request.Name, request.EffectiveDate, token)
+            ? TypedResults.NoContent()
+            : TypedResults.NotFound();
+    }
+
+    static string? ValidateName(string? name) =>
+        name switch
+        {
+            _ when string.IsNullOrWhiteSpace(name) => "A category needs a name.",
+            { Length: > MAX_NAME_LENGTH } => $"A category name may be at most {MAX_NAME_LENGTH} characters; received {name.Length}.",
+            _ => null
+        };
 
     static async Task<Results<Ok<Category>, NotFound, BadRequest<string>, ForbidHttpResult>> SetCategoryTeaser(
         ICategoryRepository repo,

@@ -129,6 +129,58 @@ ALTER TABLE media.group
 DROP CONSTRAINT IF EXISTS uq_media_group$name;
 -- 2026-12-27 - end - groups can belong to somebody
 
+-- 2026-12-27 - begin - personal groups
+--
+-- a personal group has one person in it, its owner, and is how they see what they own:
+-- media.user_media and media.user_category know only about groups, and teaching them about
+-- owners as well would slow the busiest reads there are.  see media.ensure_personal_group,
+-- which makes one when it is first needed.
+--
+-- nobody chooses these or is shown them: whatever lists groups to pick from, or replaces
+-- the ones a category or photo has, leaves them out and leaves them alone.
+ALTER TABLE media.group
+ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'normal';
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.group'::regclass
+            AND conname = 'ck_media_group$kind'
+    )
+    THEN
+        ALTER TABLE media.group
+        ADD CONSTRAINT ck_media_group$kind
+        CHECK (kind = 'normal' OR (kind = 'personal' AND owner_id IS NOT NULL));
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'group'
+            AND indexname = 'uq_media_group$owner_id$personal'
+    )
+    THEN
+        CREATE UNIQUE INDEX uq_media_group$owner_id$personal
+        ON media.group(owner_id)
+        WHERE kind = 'personal';
+
+        -- so that nobody is refused a name by a group they are never shown
+        DROP INDEX media.uq_media_group$owner_id$name;
+
+        CREATE UNIQUE INDEX uq_media_group$owner_id$name
+        ON media.group(owner_id, LOWER(TRIM(name))) NULLS NOT DISTINCT
+        WHERE kind = 'normal';
+    END IF;
+END
+$$;
+-- 2026-12-27 - end - personal groups
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.group
 TO maw_media;

@@ -67,6 +67,60 @@ public sealed class CategoryRepository
         return recs.Select(r => r.ToGps());
     }
 
+    public async Task<IReadOnlyList<ManagedCategory>> GetManagedCategories(Guid userId, CancellationToken token = default) =>
+        (await Query<ManagedCategoryRecord>("SELECT * FROM media.get_managed_categories(@userId);", new { userId }, token))
+            .Select(c => new ManagedCategory(
+                c.Id,
+                c.Year,
+                c.Slug,
+                c.Name,
+                c.EffectiveDate,
+                c.Modified,
+                c.OwnerId,
+                c.OwnerName,
+                c.IsDraft,
+                c.MediaCount
+            ))
+            .ToList();
+
+    public async Task<Guid?> CreateCategory(Guid userId, string name, LocalDate effectiveDate, bool inLibrary, CancellationToken token = default)
+    {
+        var id = Guid.CreateVersion7();
+
+        var result = await ExecuteScalarInTransaction<int>(
+            "SELECT media.create_category(@userId, @id, @name, @effectiveDate, @inLibrary);",
+            new { userId, id, name, effectiveDate, inLibrary },
+            token
+        );
+
+        if (result == 0)
+        {
+            return id;
+        }
+
+        _log.LogWarning("Unable to create category - user {USER} may not", userId);
+
+        return null;
+    }
+
+    public async Task<bool> UpdateCategory(Guid userId, Guid categoryId, string name, LocalDate effectiveDate, CancellationToken token = default)
+    {
+        var result = await ExecuteScalarInTransaction<int>(
+            "SELECT media.update_category(@userId, @categoryId, @name, @effectiveDate);",
+            new { userId, categoryId, name, effectiveDate },
+            token
+        );
+
+        if (result == 0)
+        {
+            return true;
+        }
+
+        _log.LogWarning("Unable to update category - user {USER} may not change category {CATEGORY}, or it does not exist", userId, categoryId);
+
+        return false;
+    }
+
     public async Task<bool> SetIsFavorite(Guid userId, Guid categoryId, bool isFavorite, CancellationToken token = default)
     {
         var result = await ExecuteScalarInTransaction<int>(

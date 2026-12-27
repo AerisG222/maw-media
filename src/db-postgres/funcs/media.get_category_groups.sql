@@ -1,7 +1,8 @@
 -- the groups a category is granted to, for a screen to show the current
 -- choice.
 --
---   result 0  ok - group_ids holds the groups, in name order
+--   result 0  ok - group_ids holds the groups, in name order.  a personal group is not among
+--             them: nobody chooses it, and media.set_category_groups leaves it alone
 --   result 1  the caller does not have category:share
 --   result 2  no such category, or none the caller can see
 --
@@ -31,7 +32,8 @@ BEGIN
     FROM media.category_group cg
     INNER JOIN media.group g
         ON g.id = cg.group_id
-    WHERE cg.category_id = _category_id;
+    WHERE cg.category_id = _category_id
+        AND g.kind = 'normal';
 
     result := 0;
 END;

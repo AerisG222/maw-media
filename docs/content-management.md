@@ -2,7 +2,8 @@
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
-second sign-ins (3.10); and phase 3: a permission does what it says (3.4). The rest is proposed; what is settled and what still needs deciding is in section 9
+second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
+(4.1, 4.2). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -147,7 +148,7 @@ media.role_permission  (role_id, permission_code, created, created_by) -- PK is 
 media.user_role        (user_id, role_id, created, created_by)         -- PK is the pair
 
 -- renamed with their rows (done, with owner_id)               column
-media.role          -> media.group            + description, owner_id, kind
+media.role          -> media.group            + owner_id, kind
 media.user_role     -> media.user_group       role_id -> group_id
 media.category_role -> media.category_group   role_id -> group_id
 media.media_role    -> media.media_group      role_id -> group_id
@@ -173,7 +174,7 @@ media.external_identity + unconfirmed               -- done. section 3.10
 media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
 ```
 
-- `group.kind` is `normal`, `personal` (section 4.2) or `link` (section 4.9). Only normal
+- `group.kind` is `normal`, `personal` (section 4.2, done) or `link` (section 4.9). Only normal
   groups can be renamed, or picked when restricting a photo.
 - `group.owner_id` is null for a site group. Names are unique per owner, as clans are, but
   with `NULLS NOT DISTINCT` so site group names are unique too: Anna's "friend" and the
@@ -247,11 +248,10 @@ users. The 33 functions that called it split like this, **done** in phase 3:
 | `get_` / `set_category_groups`, `get_` / `set_` / `clear_media_groups`, `get_restricted_media`, `get_groups` | `category:share` for the library. The owner too in phase 4, with the rules in 4.4 |
 | face and person sync (6), jobs' location and landmark functions (10), `get_admin_summary` | stay admin |
 
-The gps functions and `set_category_teaser` (`category:edit`) also accept whoever created
-the category. Which categories and photos somebody may change is decided in one place each,
+The gps functions accept whoever owns the photo, and `set_category_teaser` (`category:edit`)
+whoever owns the category. Which categories and photos somebody may change is decided in one place each,
 as visibility is: `media.can_change_category` and `media.get_changeable_media`, which take
-the permission that kind of change needs. **Phase 4 has to teach both about owners**: until
-there are any, everything is the library's.
+the permission that kind of change needs, and never let one reach what somebody else owns.
 
 - Editing gps in bulk skips a photo you cannot see, and refuses the whole request for one
   you can see but not change.
@@ -259,7 +259,7 @@ there are any, everything is the library's.
   This part of 4.4 and 4.5 is needed as soon as anybody else can share.
 - The place tree has no such limit: `place:edit` reaches every place, whether or not you have
   photos there you can see, as the tree is everybody's and holds nobody's content.
-- Nothing asks for `category:create`, `category:contribute`, `category:publish`,
+- Nothing asks for `category:contribute`, `category:publish`,
   `category:delete` or `comment:moderate` yet: what they allow is not built.
 
 `has_permission` raises an error for a permission that does not exist, as a misspelt one
@@ -566,8 +566,15 @@ the availability and patching of everybody's sign-in.
 
 ### 4.1 Ownership
 
-`owner_id` is added to `media.category` and `media.media`, filled from `created_by`.
-Separate columns, because `created_by` is history and an owner can change.
+**Done.** `owner_id` on `media.category` and `media.media` says whose each is, and **null means the
+library**, as it means the site for a group. It is separate from `created_by`, which is
+history: an owner can change. It was not filled in from `created_by` either. The publisher
+has one account make everything, so that account would have come to own the whole library, and
+no permission would have reached any of it. The publisher needs no change: it does not name
+the column, so what it adds is in the library.
+
+An admin chooses, when making a category here, whether it is theirs or the library's.
+Everybody else's is their own.
 
 **A media may only be added to a category by someone who can edit that media.** Without
 this, adding a friend's photo to your own category would let you share it with your own
@@ -580,10 +587,25 @@ comes only from groups. Adding "or you own it" to `media.user_category` would ch
 busiest view in the system, whose shape was hard won (see the notes in
 `views/media.user_media.sql`).
 
-Instead, **each user gets a personal group** with only them in it (`kind` `personal`, one
-per owner). Everything they own is always granted to it, and a draft is granted only to it and
-to `admin` (section 4.5). The views do not change, every read path is already correct,
-and sharing with one person comes free. A personal group shows as the person's name and cannot be edited.
+Instead, whoever owns something has a **personal group** with only them in it (`kind`
+`personal`, one per owner). What they own is always granted to it, and a draft is granted
+only to it and to `admin` (section 4.5). The views do not change, every read path is already
+correct, and sharing with one person comes free.
+
+**Done**, and it settled a few things:
+
+- The group is made when somebody first needs one (`media.ensure_personal_group`), not with
+  every user. Most people will never own anything, and each group adds to what the visibility
+  views join.
+- Nobody is shown it. Lists of groups leave it out, and replacing the groups of a category
+  or photo keeps it, as the caller cannot have meant to remove what they were not shown.
+  So nobody, admins included, can hide something from its owner.
+- Draft is not a state that is kept. A category is one while it is shared with nobody else
+  (`media.get_is_draft`), so sharing it is what publishes it.
+- A category with no photos has no tile, and is in none of the ordinary listings.
+  `GET /categories/managed` has your own whatever is in them, and for an admin every draft.
+- The slug follows the name while it is a draft, then stays, because people have links to it.
+  If another category that year has it already, it gets a number.
 
 ### 4.3 Groups people own
 
@@ -1056,6 +1078,18 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 2. **done** - the Users, Site groups and Roles screens. They need the `users:manage` scope to
    be added in Auth0 before they can load anything
 3. **done** - never matching by email, sign-in links, and adding a second sign-in (3.10)
+
+### Order within phase 4
+
+1. **done** - owners, personal groups and drafts (4.1, 4.2); making a category, and changing
+   its name and date. Nobody's access changed: everything there was is in the library
+2. groups people own, and who an owner may share with, review included (4.3, 4.4)
+3. what changes once strangers are let in (4.6), which has to come before the next
+4. invitations (4.3)
+5. adding photos to a category, one's own or somebody else's, with approval (4.10). Search has
+   to be refreshed from here on (section 1, problem 6): until then a renamed category is found
+   by its old name
+6. the screens, and the story in 4.7 as a test
 
 ### Phase 3
 

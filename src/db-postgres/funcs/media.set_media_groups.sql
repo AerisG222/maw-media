@@ -37,6 +37,9 @@
 -- unless an admin is asking, the admin group is added to the list wherever the photo's
 -- category has it, so that nobody hides a photo from the admins.
 --
+-- likewise a personal group the photo's category has, whoever is asking: nobody can hide a
+-- photo from the person it belongs to.
+--
 -- the output column is affected_media_id rather than media_id: a plpgsql output
 -- column is also a variable in the body, and one named like a table column would
 -- make every reference to that column ambiguous.
@@ -55,7 +58,9 @@ RETURNS TABLE
 AS $$
 DECLARE
     _changeable UUID[];
-    _keep_admin UUID[] = ARRAY[]::UUID[];
+    -- pairs: this group stays on that media
+    _kept_media UUID[];
+    _kept_groups UUID[];
 BEGIN
     IF NOT media.has_permission(_user_id, 'category:share') THEN
         RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
@@ -142,18 +147,27 @@ BEGIN
 
     -- an admin sees everything, and would have no way to notice that they no longer do.  so
     -- when anybody else restricts a photo that the admin group sees through its category,
-    -- the group goes on the list (docs/content-management.md, section 4.5)
-    IF NOT media.get_is_admin(_user_id) THEN
-        _keep_admin := ARRAY
-        (
-            SELECT DISTINCT cm.media_id
-            FROM media.category_media cm
-            INNER JOIN media.category_group cg
-                ON cg.category_id = cm.category_id
-            WHERE cm.media_id = ANY(_media_ids)
-                AND cg.group_id = media.get_admin_group_id()
-        );
-    END IF;
+    -- the group goes on the list (docs/content-management.md, section 4.5).  so does the
+    -- owner's own, whoever is asking
+    SELECT ARRAY_AGG(kept.media_id), ARRAY_AGG(kept.group_id)
+    INTO _kept_media, _kept_groups
+    FROM
+    (
+        SELECT DISTINCT cm.media_id, cg.group_id
+        FROM media.category_media cm
+        INNER JOIN media.media m
+            ON m.id = cm.media_id
+        INNER JOIN media.category_group cg
+            ON cg.category_id = cm.category_id
+        INNER JOIN media.group g
+            ON g.id = cg.group_id
+        WHERE cm.media_id = ANY(_media_ids)
+            AND
+            (
+                (g.kind = 'personal' AND g.owner_id = m.owner_id)
+                OR (g.id = media.get_admin_group_id() AND NOT media.get_is_admin(_user_id))
+            )
+    ) kept;
 
     -- before the change, while what it replaces can still be read
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
@@ -170,10 +184,12 @@ BEGIN
             media.describe_groups(ARRAY_AGG(mg.group_id)) AS before,
             media.describe_groups
             (
-                CASE
-                    WHEN m.id = ANY(_keep_admin) THEN _group_ids || media.get_admin_group_id()
-                    ELSE _group_ids
-                END
+                _group_ids || ARRAY
+                (
+                    SELECT k.group_id
+                    FROM UNNEST(_kept_media, _kept_groups) AS k(media_id, group_id)
+                    WHERE k.media_id = m.id
+                )
             ) AS after
         FROM (SELECT DISTINCT x.id FROM UNNEST(_media_ids) AS x(id)) m
         LEFT OUTER JOIN media.media_group mg
@@ -192,15 +208,22 @@ BEGIN
         created,
         created_by
     )
-    SELECT DISTINCT
-        m.id,
-        g.id,
+    SELECT
+        wanted.media_id,
+        wanted.group_id,
         NOW(),
         _user_id
-    FROM UNNEST(_media_ids) AS m(id)
-    INNER JOIN media.group g
-        ON g.id = ANY(_group_ids)
-        OR (g.id = media.get_admin_group_id() AND m.id = ANY(_keep_admin));
+    FROM
+    (
+        SELECT m.id AS media_id, g.id AS group_id
+        FROM UNNEST(_media_ids) AS m(id)
+        CROSS JOIN UNNEST(_group_ids) AS g(id)
+
+        UNION
+
+        SELECT k.media_id, k.group_id
+        FROM UNNEST(_kept_media, _kept_groups) AS k(media_id, group_id)
+    ) wanted;
 
     RETURN QUERY
     SELECT DISTINCT m.id, 'applied'::TEXT, NULL::TEXT

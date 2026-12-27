@@ -21,6 +21,7 @@ erDiagram
         UUID created_by FK
         TIMESTAMPTZ modified
         UUID modified_by FK
+        UUID owner_id FK "null = in the library"
     }
 
     category_group {
@@ -48,6 +49,7 @@ erDiagram
     }
 
     %% relationships
+    user |o--o{ category : "owner_id"
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
     category ||--o{ category_group : "category_id"

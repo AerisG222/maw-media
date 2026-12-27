@@ -47,6 +47,7 @@ erDiagram
         JSONB metadata
         NUMERIC(8_6) exif_latitude "generated from metadata"
         NUMERIC(9_6) exif_longitude "generated from metadata"
+        UUID owner_id FK "null = in the library"
     }
 
     file {
@@ -84,6 +85,7 @@ erDiagram
     }
 
     %% relationships
+    user |o--o{ media : "owner_id"
     media ||--o{ category_media : "media_id"
     type ||--o{ media : "type_id"
     location |o--o{ media : "location_id"

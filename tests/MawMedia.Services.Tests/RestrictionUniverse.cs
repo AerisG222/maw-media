@@ -91,8 +91,7 @@ internal static class RestrictionUniverse
             INSERT INTO media.user_role (user_id, role_id, created, created_by)
             SELECT @admin, r.id, NOW(), @createdBy FROM media.role r WHERE r.name = 'admin';
 
-            -- owned by the private admin, so the teaser rule - owner only - applies
-            -- to them
+            -- in the library, as it has no owner
             INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
             VALUES (@category, @tag || ' restricted', 'restrict-' || @tag, '2001-01-01', NOW(), @admin, NOW(), @admin);
 

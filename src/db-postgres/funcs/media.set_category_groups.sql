@@ -32,6 +32,9 @@
 -- unless an admin is asking, the admin group stays if the category has it, whatever was
 -- asked for, so that nobody hides a category from the admins.
 --
+-- a personal group on the category always stays, whoever asks.  they are not shown it, so
+-- leaving it out cannot mean it should go - and its owner would no longer see what is theirs.
+--
 -- groups that stay are left untouched, so their created / created_by keep
 -- recording when they were first granted.
 --
@@ -56,6 +59,7 @@ RETURNS TABLE
 AS $$
 DECLARE
     _before UUID[];
+    _personal UUID[];
 BEGIN
     IF NOT media.has_permission(_user_id, 'category:share') THEN
         RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
@@ -87,13 +91,35 @@ BEGIN
         _group_ids := _group_ids || media.get_admin_group_id();
     END IF;
 
+    _personal := ARRAY
+    (
+        SELECT g.id
+        FROM media.category_group cg
+        INNER JOIN media.group g
+            ON g.id = cg.group_id
+        WHERE cg.category_id = _category_id
+            AND g.kind = 'personal'
+    );
+
+    _group_ids := _group_ids || _personal;
+
     RETURN QUERY
     WITH requested_groups AS
     (
         -- name is null when there is no such group: a real one always has a name
         SELECT DISTINCT r.id, g.name
         FROM UNNEST(_group_ids) AS r(id)
-        LEFT OUTER JOIN media.get_groups(_user_id) g
+        LEFT OUTER JOIN
+        (
+            SELECT gg.id, gg.name
+            FROM media.get_groups(_user_id) gg
+
+            UNION ALL
+
+            SELECT pg.id, pg.name
+            FROM media.group pg
+            WHERE pg.id = ANY(_personal)
+        ) g
             ON g.id = r.id
     ),
     removed_groups AS

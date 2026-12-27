@@ -12,6 +12,16 @@ public interface ICategoryRepository
     Task<IEnumerable<Media>> GetCategoryMedia(Guid userId, string baseUrl, Guid categoryId, CancellationToken token = default);
     Task<IEnumerable<Gps>> GetCategoryMediaGps(Guid userId, Guid categoryId, CancellationToken token = default);
     Task<IEnumerable<Guid>> GetCategoriesWithoutGps(Guid userId, short? year, CancellationToken token = default);
+
+    // the caller's own, with or without photos, and for an admin every draft
+    Task<IReadOnlyList<ManagedCategory>> GetManagedCategories(Guid userId, CancellationToken token = default);
+
+    // null when the caller may not
+    Task<Guid?> CreateCategory(Guid userId, string name, LocalDate effectiveDate, bool inLibrary, CancellationToken token = default);
+
+    // false when there is none that the caller may change
+    Task<bool> UpdateCategory(Guid userId, Guid categoryId, string name, LocalDate effectiveDate, CancellationToken token = default);
+
     Task<bool> SetIsFavorite(Guid userId, Guid categoryId, bool isFavorite, CancellationToken token = default);
     Task<CategoryTeaserOutcome> SetTeaserMedia(Guid userId, Guid categoryId, Guid mediaId, CancellationToken token = default);
 

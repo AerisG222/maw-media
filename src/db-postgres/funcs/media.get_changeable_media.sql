@@ -3,18 +3,16 @@
 -- the one place this is decided.  docs/content-management.md, section 3.1:
 --
 --   an admin                 any media, including one hidden from them
---   whoever created a        those in it that they can see.  any one category holding the
---   category holding it      media is enough: before 2026-12-27 setting one gps override
---                            looked at one of them, picked by chance
---   whoever has _permission  those they can see
+--   whoever owns the media   theirs, while they can see it
+--   whoever has _permission  the library's, that they can see
+--
+-- owning a category does not reach the photos in it that belong to somebody else, or to the
+-- library.  a permission does not reach a photo somebody owns, in whichever category.
 --
 -- an id that names nothing is left out, and so cannot be told from one the caller may not
 -- change.  nothing at all for anybody disabled.
 --
 -- takes a list so that a bulk change asks once, rather than once for each photo.
---
--- until media.media has an owner (phase 4) everything belongs to the library, so the
--- permission reaches all of it.  then it must not reach what somebody else owns.
 CREATE OR REPLACE FUNCTION media.get_changeable_media
 (
     _user_id UUID,
@@ -40,11 +38,11 @@ BEGIN
     (
         SELECT DISTINCT um.media_id
         FROM media.user_media um
-        INNER JOIN media.category c
-            ON c.id = um.category_id
+        INNER JOIN media.media m
+            ON m.id = um.media_id
         WHERE um.user_id = _user_id
             AND um.media_id = ANY(_media_ids)
-            AND (_has_permission OR c.created_by = _user_id)
+            AND (m.owner_id = _user_id OR (m.owner_id IS NULL AND _has_permission))
     );
 END;
 $$ LANGUAGE plpgsql STABLE;

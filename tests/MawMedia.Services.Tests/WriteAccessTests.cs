@@ -30,7 +30,7 @@ public class WriteAccessTests
     // about places, that is any other answer: they fail for reasons of their own
     //
     // NeedsSight: it changes a category or a media, which the caller has to be able to see.
-    // OwnerMay: having created the category is enough
+    // OwnerMay: owning the category and the media is enough
     sealed record Rule(string Permission, string Allowed, bool NeedsSight = true, bool OwnerMay = false);
 
     static readonly Dictionary<string, Rule> _rules = new()
@@ -41,6 +41,9 @@ public class WriteAccessTests
         ["bulk_clear_media_gps_override"] = new(Permissions.GpsEdit, "media.bulk_clear_media_gps_override(@user, ARRAY[@media]) = 0", OwnerMay: true),
 
         ["set_category_teaser"] = new(Permissions.CategoryEdit, "media.set_category_teaser(@user, @category, @media) = 0", OwnerMay: true),
+
+        ["update_category"] = new(Permissions.CategoryEdit, "media.update_category(@user, @category, 'renamed', '2001-01-02') = 0", OwnerMay: true),
+        ["create_category"] = new(Permissions.CategoryCreate, "media.create_category(@user, uuidv7(), 'new', '2001-01-02') = 0", NeedsSight: false),
 
         ["set_category_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_category_groups(@user, @category, @groups)) = 'applied'"),
         ["get_category_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_category_groups(@user, @category)) = 0"),
@@ -74,7 +77,7 @@ public class WriteAccessTests
         "set_landmark_classes", "set_location_metadata", "set_point_of_interest", "sync_faces", "sync_person_statuses", "sync_persons",
 
         // called only by other functions
-        "assign_location_place", "resolve_place", "use_sign_in_token"
+        "assign_location_place", "ensure_personal_group", "resolve_place", "use_sign_in_token"
     ];
 
     public static TheoryData<string> Functions => [.. _rules.Keys];
@@ -98,11 +101,16 @@ public class WriteAccessTests
         // in the group that is shown everything, which is not the role that may do everything
         Assert.False(await Allowed(u.Both), "somebody in a group for admins");
 
-        const string own = "UPDATE media.category SET created_by = @user WHERE id = @category;";
+        const string own = "UPDATE media.category SET owner_id = @user WHERE id = @category; UPDATE media.media SET owner_id = @user WHERE id = @media;";
+        const string others = "UPDATE media.category SET owner_id = @outsider, created_by = @user WHERE id = @category; UPDATE media.media SET owner_id = @outsider, created_by = @user WHERE id = @media;";
 
         Assert.Equal(rule.OwnerMay, await Allowed(u.Friend, [], own));
         Assert.False(await Allowed(u.Outsider, [], own), "an owner who cannot see it");
         Assert.False(await Allowed(u.Friend, [], $"{own} UPDATE media.user SET disabled_at = NOW() WHERE id = @user;"), "a disabled owner");
+
+        // what somebody owns is out of reach of a permission, though not of an admin
+        Assert.Equal(!rule.NeedsSight, await Allowed(u.Friend, permission, others));
+        Assert.True(await Allowed(u.Admin, [], others), "an admin, with what somebody else owns");
 
         Task<bool> Allowed(Guid user, string[]? permissions = null, string? setup = null) => As(
             user,
@@ -132,27 +140,23 @@ public class WriteAccessTests
         Assert.Equal([], _others.Except(writing).Order());
     }
 
-    // in two categories, the answer used to depend on which one was looked at
-    [Fact]
-    public async Task OwningOneOfTheCategoriesHoldingAPhotoIsEnough()
+    // a photo in somebody's category is not thereby theirs to edit, only to take out again
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OwningACategoryDoesNotReachThePhotosOfOthers(bool ownsMedia)
     {
         var u = await RestrictionUniverse.Create(_fixture);
 
-        Assert.True(await As(
+        Assert.Equal(ownsMedia, await As(
             u.Friend,
             [],
             conn => conn.ExecuteScalarAsync<bool>(
                 "SELECT media.set_media_gps_override(@user, @media, uuidv7(), -61.5, -31.5) = 0;",
                 new { user = u.Friend, media = u.Spare.Id }),
-            """
-            INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
-            VALUES (@other, 'mine', 'mine-' || @other, '2001-01-01', NOW(), @user, NOW(), @user);
-
-            INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@other, @friendGroup, NOW(), @user);
-
-            INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by)
-            VALUES (@other, @media, 'spare', FALSE, NOW(), @user, NOW(), @user);
-            """,
+            ownsMedia
+                ? "UPDATE media.media SET owner_id = @user WHERE id = @media;"
+                : "UPDATE media.category SET owner_id = @user WHERE id = @category;",
             u));
     }
 
@@ -190,15 +194,8 @@ public class WriteAccessTests
 
                 return await WithOverride(conn, u);
             },
-            // Spare moves to a category of their own, and Open stays where it is
-            """
-            INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
-            VALUES (@other, 'mine', 'mine-' || @other, '2001-01-01', NOW(), @user, NOW(), @user);
-
-            INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@other, @friendGroup, NOW(), @user);
-
-            UPDATE media.category_media SET category_id = @other WHERE media_id = @media;
-            """,
+            // Spare is theirs, and Open is not
+            "UPDATE media.media SET owner_id = @user WHERE id = @media;",
             u);
 
         Assert.Empty(changed);
@@ -378,8 +375,7 @@ public class WriteAccessTests
                     friendGroup = u.FriendGroup,
                     outsider = u.Outsider,
                     outsiderGroup = u.OutsiderGroup,
-                    admins = Constants.GROUP_ADMIN,
-                    other = Guid.CreateVersion7()
+                    admins = Constants.GROUP_ADMIN
                 });
         }
 

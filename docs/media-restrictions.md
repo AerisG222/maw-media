@@ -60,7 +60,9 @@ Somebody who has the permission without being an admin is held to three more rul
 
 Groups are identified by **id**, in requests and answers alike, because a name is only
 unique per owner: `ownerId` is null for a group of the site's own, which today is all of
-them. `GET /groups` is where the names are. The list is the whole restriction, not a delta,
+them. `GET /groups` is where the names are. Whoever owns a photo keeps seeing it whatever the
+list says, through a personal group that no answer mentions
+([content-management.md](content-management.md), section 4.2). The list is the whole restriction, not a delta,
 so a repeated call is harmless. An empty list is refused rather than read as
 "visible to nobody"; use `DELETE` to remove a restriction.
 

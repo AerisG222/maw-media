@@ -59,12 +59,15 @@ BEGIN
         c.name,
         c.year,
         c.slug,
-        ARRAY_AGG(DISTINCT mg.group_id),
+        -- not a personal group, which nobody is shown
+        COALESCE(ARRAY_AGG(DISTINCT mg.group_id) FILTER (WHERE g.kind = 'normal'), ARRAY[]::UUID[]),
         -- through media.user_media, so whether the caller can see it is decided by
         -- the one definition of that rule rather than a second copy here.  one row
         -- per (category, media, user), so the join cannot multiply the groups
         BOOL_OR(um.media_id IS NOT NULL)
     FROM media.media_group mg
+    INNER JOIN media.group g
+        ON g.id = mg.group_id
     INNER JOIN media.category_media cm
         ON cm.media_id = mg.media_id
     INNER JOIN media.category c

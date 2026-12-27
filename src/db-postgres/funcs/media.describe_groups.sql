@@ -1,4 +1,6 @@
--- groups as media.audit_event records them: [{"id": ..., "name": ...}], in name order
+-- groups as media.audit_event records them: [{"id": ..., "name": ...}], in name order.
+--
+-- without personal groups: they are never chosen, so nobody would know what one was
 CREATE OR REPLACE FUNCTION media.describe_groups
 (
     _group_ids UUID[]
@@ -12,6 +14,7 @@ BEGIN
             SELECT JSONB_AGG(JSONB_BUILD_OBJECT('id', g.id, 'name', g.name) ORDER BY g.name, g.id)
             FROM media.group g
             WHERE g.id = ANY(_group_ids)
+                AND g.kind = 'normal'
         ),
         '[]'::JSONB
     );

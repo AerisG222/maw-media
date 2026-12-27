@@ -2,7 +2,8 @@
 -- choice.
 --
 --   result 0  ok - group_ids holds the restriction, in name order; empty when there
---             is none
+--             is none.  a personal group is not among them, as in
+--             media.get_category_groups
 --   result 1  the caller does not have category:share
 --   result 2  no such media, or none the caller can see
 --
@@ -32,7 +33,8 @@ BEGIN
     FROM media.media_group mg
     INNER JOIN media.group g
         ON g.id = mg.group_id
-    WHERE mg.media_id = _media_id;
+    WHERE mg.media_id = _media_id
+        AND g.kind = 'normal';
 
     result := 0;
 END;

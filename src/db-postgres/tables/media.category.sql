@@ -136,6 +136,53 @@ END
 $$;
 -- 2025-11-04 - end - add slug
 
-GRANT SELECT, UPDATE
+-- 2026-12-27 - begin - categories can belong to somebody
+--
+-- null for one in the library, which is every category so far, and every one the publisher
+-- makes: it does not name this column.  permissions such as category:edit reach the library
+-- and nothing else; what somebody owns is changed by them and by admins
+-- (media.can_change_category).
+--
+-- not filled in from created_by, which is history: the publisher has one account make
+-- everything, so that would have given that account the whole library.
+ALTER TABLE media.category
+ADD COLUMN IF NOT EXISTS owner_id UUID;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.category'::regclass
+            AND conname = 'fk_media_category$media_user$owner_id'
+    )
+    THEN
+        ALTER TABLE media.category
+        ADD CONSTRAINT fk_media_category$media_user$owner_id
+        FOREIGN KEY (owner_id)
+        REFERENCES media.user(id);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'category'
+            AND indexname = 'ix_media_category$owner_id'
+    )
+    THEN
+        -- partial, as nearly everything is the library's
+        CREATE INDEX ix_media_category$owner_id
+        ON media.category(owner_id)
+        WHERE owner_id IS NOT NULL;
+    END IF;
+END
+$$;
+-- 2026-12-27 - end - categories can belong to somebody
+
+GRANT SELECT, INSERT, UPDATE
 ON media.category
 TO maw_media;
