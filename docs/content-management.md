@@ -1,0 +1,921 @@
+# Content Management
+
+Status: **proposed** - nothing built. What is settled and what still needs deciding is in
+section 9
+Last updated: 2026-12-27
+
+Let people other than the primary admin create categories, upload photos and videos,
+and look after them inside the application, with each person able to do only what they
+have been given. Today all of that happens outside it, through maw-media-publisher and
+desktop review tools, and every privileged action is gated on one role named `admin`.
+
+The test of the design is one person's story. Anna, in the family, adds photos of a trip,
+makes a group called "hiking friends", and sends each friend a link. They sign in and see
+that trip and nothing else. The primary admin approved nothing, and did not need to know.
+Section 4.7 walks through it.
+
+The order is deliberate: users, roles and permissions first (phases 1-3), content
+second (phases 4-8). Phases 1-3 are useful even if the rest is never built.
+
+---
+
+## 1. Where things stand
+
+### What already helps
+
+- Users, roles and memberships exist (`media.user`, `media.role`, `media.user_role`).
+- Sign-in already leaves unknown people pending: `media.create_external_identity` stores
+  an identity with no `user_id`. (It also links by email, which is a problem: see below.)
+- Visibility is decided in one view, `media.user_media`, which every read path uses.
+- Authorization is decided in the database functions, so there is one layer to change.
+- The web app already has an admin area, bulk edit, and category and photo access cards.
+
+### What is in the way
+
+| today | why it matters |
+|---|---|
+| `media.role` means "who may see this"; one of its names, `admin`, also means "may do anything" | no way to give one person one ability. Splitting the two is section 2 |
+| 33 functions call `media.get_is_admin` | each needs a decision - section 3.4 |
+| ownership is `category.created_by`, and the publisher stamps every category with one hard coded admin id | nobody else can own anything |
+| nothing manages users or roles: activating somebody is hand written sql | needs an api and screens |
+| the `maw_media` db role has no `INSERT` on `media.category`, and no `DELETE` on it or `media.media` | the app cannot create or remove content |
+| everybody signed in is assumed to be family or a friend of the primary admin | library totals are shown to all of them - section 4.6 |
+| uploads land in a per-user directory and stop there | nothing turns them into media |
+| scaling, metadata and video encoding live in the publisher, on the desktop | the server cannot process an upload |
+
+### Problems found while reading, worth fixing whatever else happens
+
+Found by reading code and config. Only number 0 has been reproduced.
+
+0. **Whoever holds a user's email address can become that user.** Section 3.10. Fix first.
+1. **Uploads are capped far below the intended 2 GB.** maw-gateway raises
+   `client_max_body_size` to `2g` only for `location /upload`. The versioned route is
+   `/api/v1/upload`, which falls to `location /` and nginx's `1m`. Android posts to the
+   versioned route, so its uploads over 1 MB should be failing with a `413`. Past nginx,
+   Kestrel's default limit of about 30 MB applies, as nothing raises it.
+2. **Large uploads would be buffered in memory.** `IFormFile` spools to `/tmp`, which
+   the pod mounts as a memory backed volume.
+3. **The two gps rules disagree.** Setting one override asks whether you own *a*
+   category holding the media, picked with `LIMIT 1` and no `ORDER BY`, so the answer
+   can vary when it is in two. Setting many asks whether you are an admin.
+4. **Place covers are served to anyone with a valid token**, including pending users,
+   because that policy never checks that the account is active. The names are guids, so
+   this is minor, but it would also apply to disabled users.
+5. **`media.user.email` is not unique**, and the match at sign-in is case sensitive.
+   Harmless with hand made users, not once a screen creates them.
+6. **Search goes stale.** Only the publisher's import and the schema deploy refresh
+   `media.category_search`; the app's own role is not able to.
+
+---
+
+## 2. Vocabulary
+
+- **Group** - people who may *see* the same things: `friend`, `family`. Categories are
+  granted to groups, and a restricted photo names groups. This is today's `media.role`,
+  renamed. A **site group** belongs to the site and is run by admins, as all are today. An
+  **own group** belongs to the person who made it, and only they decide who is in it.
+- **Role** - a set of permissions, for what somebody may *do*: "gps editor",
+  "contributor". A new table, taking over the name.
+- **Permission** - one ability, from a fixed list defined in code and seed data.
+- **Owner** - the user responsible for a category, a media or a group.
+- **The library** - the content owned by the primary admin: everything there is today.
+- **Primary admin** - the one account nobody else can disable, demote or edit.
+- **Scope** - what a *client application* may ask for, from Auth0. Unchanged. A request
+  needs both the scope (this app may do it) and the permission (this person may do it).
+
+Groups and roles never mix: a group carries no permissions, a role grants no
+visibility, and people are put in each directly. Roles are not assigned to groups. That
+would be one more place to look when asking "why can this person do that?", and would let
+a change to `friend` quietly hand an ability to everyone in it.
+
+An earlier draft kept one `role` table with an `is_audience` flag saying which kind each
+row was. A flag that every picker and writing function has to remember to check is two
+tables pretending to be one; apart, the foreign keys make granting a category to "gps
+editor" impossible.
+
+---
+
+## 3. Users, groups, roles and permissions
+
+### 3.1 Permissions
+
+A short list. Each one costs a rule, a test and a line someone has to understand.
+
+| permission | allows |
+|---|---|
+| `category:create` | create categories, upload to them, and manage and share what you own |
+| `category:publish` | share your own categories with a *site* group without review |
+| `category:edit` | edit library categories: name, date, teaser, their media |
+| `category:share` | change which groups can see library categories and photos |
+| `category:delete` | move library categories or media to the trash |
+| `gps:edit` | set and clear gps overrides on library media |
+| `place:edit` | place tree, place covers, landmark types |
+| `comment:moderate` | remove other people's comments on library media |
+| `user:manage` | approve, invite and disable users, and choose their site groups and roles |
+
+Starting roles: **contributor** (`category:create`), which is what Anna gets, and
+**admin**. Everyone else needs no role at all, only groups. Others, such as "gps editor",
+are made as needed.
+
+Three rules cover the rest:
+
+1. **The `admin` role holds every permission**, including ones added later. It is
+   answered in code, not by rows, so it cannot be misconfigured.
+2. **What you own is yours to run.** Owners need no extra permission to edit, share or
+   delete their own content or moderate its comments, and the library permissions do not
+   reach it: a gps editor cannot change Anna's photos, nor `category:share` her audience.
+   Only she and an admin can. Owning a category
+   also brings what sharing it takes: making groups, inviting people and making links.
+   These are not separate permissions. The test is one function, `media.can_share`: you
+   own a category, or could create one.
+3. **You can never change what you cannot see.** The current bulk gps function skips this
+   check, which is fine only for an admin.
+
+Site groups, roles and a role's permissions stay with admins: anyone able to change those
+could give themselves everything. Own groups are safe to hand out because they carry no
+permissions, and can only be granted what their owner may share (section 4.4).
+
+### 3.2 Schema
+
+```sql
+media.permission       (code PK, label, description, sort_order)       -- seeded
+media.role             (id, name, description, is_system, created, created_by)
+media.role_permission  (role_id, permission_code, created, created_by) -- PK is the pair
+media.user_role        (user_id, role_id, created, created_by)         -- PK is the pair
+
+-- today's tables, renamed with their rows                     column
+media.role          -> media.group            + description, owner_id, kind
+media.user_role     -> media.user_group       role_id -> group_id
+media.category_role -> media.category_group   role_id -> group_id
+media.media_role    -> media.media_group      role_id -> group_id
+
+media.invitation       (id, token_hash, group_id NULL, for_user_id NULL, created_by, created, expires,
+                        email, revoked_at, accepted_at, accepted_by)
+media.share_link       (id, token_hash, token_encrypted, category_id, label, created_by,
+                        created, expires NULL, revoked_at, last_used,
+                        join_group_id NULL)
+media.share_request    (category_id, group_id, requested_by, created,
+                        decided_at, decided_by, approved)
+
+media.user             + disabled_at, disabled_by
+                       + is_primary_admin BOOLEAN   -- partial unique index: at most one
+                       + unique index on LOWER(email)
+
+media.external_identity + issuer, last_seen         -- unique on (issuer, external_id)
+                        + rejected_at, rejected_by  -- keeps the pending list clean
+
+media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)
+```
+
+- `group.kind` is `normal`, `personal` (section 4.2) or `link` (section 4.9). Only normal
+  groups can be renamed, or picked when restricting a photo.
+- `group.owner_id` is null for a site group. Names are unique per owner, as clans are, but
+  with `NULLS NOT DISTINCT` so site group names are unique too: Anna's "friend" and the
+  site's `friend` can both exist. Tried on postgres 19. Code that finds a group by name,
+  such as the publisher, must ask for the one with no owner.
+- `is_system` marks the `admin` role, which cannot be renamed, deleted or edited.
+- `admin` exists as both a role (may do everything) and a group (is shown everything
+  published). Giving or removing the role does the same with the group, so the two cannot
+  drift apart.
+- `audit_event` is written by the writing functions, as there are no triggers here. Once
+  several people can change access, "who did this?" needs an answer.
+- The primary admin is set once per environment, by a documented statement.
+
+### 3.3 Renaming role to group
+
+The mechanics were tried on a throwaway postgres 19, with cut down tables: an existing
+database, a rerun, and an empty database all work. `media.group` needs no quoting when
+written with its schema, like `media.user`; only `RENAME TO "group"` does.
+
+- **The rename runs once, guarded by `media.group` not existing yet.** The deploy reruns
+  every script, and `media.role` exists afterwards too, as the new table. Without the
+  guard, the next deploy would try to rename that one.
+- It must come before the `CREATE TABLE IF NOT EXISTS` for either table, and rename the
+  constraints as well. Index names are unique in a schema, so the new `media.role` cannot
+  have `pk_media_role` while the old one still does.
+- `get_is_admin` reads the `admin` group until the new `media.role` exists. The deploy that
+  adds it seeds the `admin` role, gives it to everyone in that group, and switches
+  `get_is_admin` over, all in one transaction - so no admin loses access.
+- 19 schema files name these tables, plus eight test files and
+  `machine-to-machine-auth.sql`. `user_media` changes only in names, so its plan should
+  not; compare timings anyway.
+- **The publisher must be updated together with it.** `SqlWriter.WriteCategoryRoles`
+  inserts into `media.category_role`. An old publisher fails with an error, as that table
+  is gone, rather than writing something wrong.
+- **API**: `/categories/{id}/roles`, `/media/{id}/roles`, `/media/bulk-roles` and `/roles`
+  become `.../groups`, taking **ids rather than names**, since a name no longer
+  identifies one group: `{"groups": ["0199…"]}`. `GET /groups` answers with id, name and
+  owner. Only the web app calls them; Android does not. The old routes stay for one
+  release, for browsers still running the old web app.
+- The functions behind them are renamed too. A schema deploy goes out before the api, so
+  the old function names also stay for that release.
+- `media-restrictions.md` is rewritten in terms of groups.
+
+### 3.4 Enforcement
+
+`media.has_permission(_user_id, _permission)` is true when the user is not disabled and
+is an admin or holds a role with it. `get_is_admin` stays, and also learns about disabled
+users. The 33 functions that call it split like this:
+
+| functions | becomes |
+|---|---|
+| `bulk_set_` / `bulk_clear_media_gps_override`, `get_gps_override_review` | `gps:edit` |
+| `set_place_parent`, `merge_places`, `set_` / `clear_place_cover`, `set_landmark_class_hidden`, `get_landmark_classes` | `place:edit` |
+| `get_` / `set_category_roles`, `get_` / `set_` / `clear_media_roles`, `get_restricted_media`, `get_roles` | the owner, or `category:share` for the library; renamed to groups |
+| face and person sync (6), jobs' location and landmark functions (10), `get_admin_summary` | stay admin |
+
+The single media gps functions and `set_category_teaser`, which check ownership
+themselves, move to the same helpers: `media.can_edit_category` and
+`media.can_edit_media`, joined by `media.can_manage_group`. The rules then live in one
+place, as visibility does.
+
+In the api, `UserState` gains the permission list, and `/auth/account-status` gains
+`permissions: [...]`. **`isAdmin` must stay**: Android's model requires it. Android
+ignores unknown fields, so adding one is safe.
+
+### 3.5 Disabling somebody
+
+`get_user_state` stops returning a user id for a disabled user, so every api route and
+asset check treats them as not active. State is cached for about 30 seconds; the disable
+call also evicts their entry, so it takes effect at once.
+
+What it cannot do is take back files already in their browser (up to a week, see
+`media-restrictions.md` section 4). Their content and groups stay as they are, and an
+admin can give them to a new owner. Users are never deleted, as too much history points at them.
+
+### 3.6 Guarding against escalation
+
+Enforced in the database, not only hidden in the screens:
+
+- Only an admin can add or remove the `admin` role, or change a role's permissions.
+- `user:manage` cannot assign a role holding a permission the assigner lacks.
+- `user:manage` cannot add anybody to the `admin` group either: that shows them everything.
+- Nobody can add themselves to a site group, change their own roles, or disable themselves.
+  Anyone can leave a group.
+- An invitation can only ever lead into a group its sender owns, or none. It never gives a
+  role, and never revives a disabled account.
+- Nobody else can change the primary admin, other admins included.
+- A site group that is granted a category or named in a photo restriction cannot be deleted;
+  the refusal lists where it is used. A role still held by somebody cannot be either.
+
+### 3.7 API
+
+A new group, under a new `users:manage` scope so that a token from a client that does
+not need it, such as Android, is useless here.
+
+| | |
+|---|---|
+| `GET /access/users?status=pending\|active\|disabled` | list, with groups, roles and last change |
+| `POST /access/users` | create somebody with groups and roles, and answer with a link for them to claim it |
+| `POST /access/users/{id}/sign-in-link` | a link that adds a new sign-in to an existing user (section 3.10) |
+| `DELETE /access/users/{id}/identities` | remove one of their sign-ins |
+| `POST /access/pending/approve` | activate as a new user with groups and roles, or link to an existing one |
+| `POST /access/pending/reject` | drop from the pending list |
+| `PUT /access/users/{id}/groups`, `/roles` | replace their groups, or their roles |
+| `GET`, `POST`, `PUT`, `DELETE /access/groups` | manage groups and their members |
+| `POST /access/users/{id}/disable`, `/enable` | |
+| `GET`, `POST`, `PUT`, `DELETE /access/roles` | manage roles, their permissions and members |
+| `GET /access/permissions` | the fixed list, with descriptions |
+| `GET /access/audit` | who changed what |
+
+Pending identities are named in the request body, not the path: Auth0 ids contain `|`.
+`/access` is for running the site. Own groups have their own routes, in section 4.3.
+
+### 3.8 Screens
+
+In the web app's admin area, called **Users** as *People* already means faces:
+
+- **Users** - pending first, with a count on the admin nav item. Approving asks for groups
+  in the same step, because approving somebody into none shows them an empty site. Most
+  people need only a group; roles are for those who help run things.
+- **User** - their sign-ins, with provider and last use; groups ("can see") and roles ("can do") side by side, what the roles add up
+  to, how many categories they can see, what they own, who invited them, disable, recent changes.
+- **Site groups** - members, and the categories each can see. Own groups are listed apart,
+  with owner and size, so an admin can see they exist and step in if needed.
+- **Roles** - members and permissions.
+
+Everything now shown on `isAdmin` changes to the matching permission: about ten places,
+mostly `_components/inspector/registry.ts`, the media toolbar, `PlaceAdminTools` and the
+router guards. The admin area opens to anyone holding a permission used there, and shows
+only their pages.
+
+### 3.9 Why not row level security
+
+Considered, with the Supabase and Neon guides as references, and **not recommended now**.
+
+Both call for it where clients query the database directly through a data api, so that
+policies are the only thing between a user and a table. Here the api is the only client,
+and it calls functions that take the user and apply the rule. Adopting it would mean:
+
+- **Speed.** A policy is a condition checked against each row, usually with a subquery
+  behind it. That is the shape `views/media.user_media.sql` records measuring and
+  rejecting, because it cost queries their parallel workers. The view is fast *because*
+  it is a join.
+- **Identity.** Postgres would have to be told who is asking on every pooled connection,
+  and a missed reset would answer as somebody else. Today it is a visible parameter.
+- **Gaps.** Policies do not cover materialized views, such as `media.category_search`, and
+  ordinary views run as their owner, skipping policies unless told otherwise.
+
+What it would add is real: a new function that forgets the check would return nothing
+rather than everything. **A test gives most of that**: fail the build when a function
+reads content tables without going through the visibility views or a permission check,
+unless it is on a short list with a reason. A rough text search for exactly that, on
+2026-12-27, found three: `get_stats`, deliberate, and the two single gps functions,
+which check ownership themselves.
+
+Revisit it if anything other than this api ever queries the database for a user.
+
+Worth borrowing from those guides:
+
+- Supabase's role design is the one in 3.2: roles, role to permission rows, and one
+  `authorize` function. Theirs puts the role in the token, so a change waits for the next
+  token. Ours is looked up, so it applies within 30 seconds.
+- Their signed file urls cannot be revoked one at a time, which is why links in 4.9 are
+  rows in a table instead.
+
+### 3.10 Who a sign-in belongs to
+
+**The problem.** A known sign-in is recognized by its Auth0 id, which is right. An
+*unknown* one is matched by email: `media.create_external_identity` finds a `media.user`
+with the same verified address and attaches the new sign-in to it, whether or not that
+user already has one. "Verified" means only that they control the address today.
+
+Reproduced on 2026-12-27 with the real functions on a throwaway database: an admin signs
+in, then a different account with the same address does. The second is attached to the
+same user, and is an admin. Nothing records it or tells anybody.
+
+Ways it could happen:
+
+- An address changes hands: a lapsed domain, a former employer, a provider that reissues
+  names. Google says Gmail addresses are not reissued, so a closed Gmail account is the
+  mild case. An address at one's own domain is not covered by that.
+- Somebody signs in through *another* method enabled in Auth0 which reports the same
+  address as verified. This needs no address to change hands, only temporary access to
+  the mailbox or a provider that verifies carelessly.
+
+The standards are plain about it: OpenID Connect says issuer and subject together are the
+only identifier to rely on, and that email must not be used as one. Google says the same,
+and that its subject is never reused.
+
+**Now, on its own, before anything else here**: match by email only when the user has no
+sign-in yet. One extra condition; tried on the same database, the second account is left
+pending, the owner keeps access, and somebody set up ahead of time still gets in. The cost
+is that a person who starts using a second method lands in the pending list. Sign-ins
+already attached are not touched, so check for unexpected ones too:
+
+```sql
+SELECT u.name, u.email, COUNT(*), ARRAY_AGG(ei.external_id ORDER BY ei.created)
+FROM media.user u
+INNER JOIN media.external_identity ei ON ei.user_id = u.id
+GROUP BY u.id HAVING COUNT(*) > 1;
+```
+
+**In phase 2: never match by email.** A sign-in is attached to a user in only three ways:
+
+1. accepting an invitation or join link, which creates a new user
+2. opening a **sign-in link** for an existing user, which works once and for an hour
+   (`invitation.for_user_id`). An admin makes one for somebody who lost their account or
+   wants a second method, *after checking by some other means that it is them*. Letting
+   people make their own can come later, if anyone asks
+3. an admin attaching one from the pending list. If its address matches an existing user
+   the screen says so, as a warning rather than a suggestion
+
+After that, email is only something to display. Every change to sign-ins is audited, and
+shown to the user when they next sign in.
+
+Also:
+
+- **The primary admin should have two sign-ins**, since nobody else can recover them.
+  Failing both, the way back is a documented statement run on the server.
+- Admins should have two step verification on the account they sign in with.
+- Auth0 can link accounts itself. It does not by default; check that no action or
+  extension does it by email, or the same hole exists one step earlier.
+
+**Could Auth0 do this for us?** Looked at on 2026-12-27, and not worth it:
+
+- Account linking is not in Auth0's free plan, by its pricing page.
+- It would not save much. Auth0 stores the link, but its documentation says the app must
+  provide the screens and have the person sign in to both accounts. We would still need
+  invitations, attaching from the pending list, and recovery.
+- Linked accounts appear under the first one's id only, so leaving Auth0 would mean
+  untangling them. Here, each sign-in stays its own row.
+- Hosted alternatives are not automatically safer. Clerk, for one, links by verified email
+  by default, which is the behaviour being removed here.
+
+What is left to build is small: `external_identity` already allows several sign-ins per
+user, and a sign-in link is an invitation with a different target. What *is* worth leaving
+to the provider is everything about proving who someone is: passwords, resets, second
+factors, suspicious sign-ins. This app should never do any of that.
+
+### 3.11 Leaving Auth0
+
+**Moderate work, and none of it in the design.** Users, groups, roles and permissions are
+all in this database, so Auth0 only answers "who is this?". The larger job is reconnecting
+people, not changing code.
+
+| part | tied to Auth0 by | to move |
+|---|---|---|
+| api | standard token checks; authority and audience are settings. Assumes `/authorize`, `/oauth/token`, `/userinfo`, and scopes prefixed with the audience | settings, and read addresses from the discovery document |
+| maw-www | standard OpenID Connect | settings |
+| face publisher | one client credentials request to `/oauth/token` | address, perhaps form encoding |
+| web app | `@auth0/auth0-spa-js`, used in `AuthContext.tsx` and `assetSession.ts` | swap for a standard client; one contained change |
+| Android | the Auth0 SDK, in five files under `authorization/` and `di/` | the largest: login, stored credentials and refresh, and everyone must update the app |
+| people | `external_id` is Auth0's own id | see below |
+
+**People.** A new provider gives everyone a new id. For those using Google, Auth0's id
+contains Google's own (`google-oauth2|<google id>`), so they can be matched exactly, if the
+new provider passes that id on. For the rest, sign-in links from 3.10 do it: accept both
+providers for a while and let people add the new one. Anyone with a *password* held by
+Auth0 is the hard case: exporting password hashes takes a support ticket and is not
+offered on the free plan, so prefer Google and similar sign-ins over passwords.
+
+**Cheap things to do now that keep the door open:**
+
+- Store the `issuer` with each identity, so two providers can coexist.
+- Keep permissions out of Auth0: no Auth0 roles or metadata deciding anything. The plan
+  already does this. Scopes stay few and coarse.
+- `login.mikeandwan.us` is a domain of our own rather than Auth0's. Keep it that way.
+- Keep Auth0's libraries behind the one or two files that use them now, and do not adopt
+  Auth0 features the other candidates lack.
+
+Do not switch or run a second provider until there is a reason. Any OpenID Connect
+provider would do, hosted or self hosted; running one's own means being responsible for
+the availability and patching of everybody's sign-in.
+
+---
+
+## 4. Owning and sharing content
+
+### 4.1 Ownership
+
+`owner_id` is added to `media.category` and `media.media`, filled from `created_by`.
+Separate columns, because `created_by` is history and an owner can change.
+
+**A media may only be added to a category by someone who can edit that media.** Without
+this, adding a friend's photo to your own category would let you share it with your own
+audience, because `user_media` shows a media through *any* category holding it.
+
+### 4.2 Drafts and personal groups
+
+A category under construction must be visible to its owner and nobody else, but visibility
+comes only from groups. Adding "or you own it" to `media.user_category` would change the
+busiest view in the system, whose shape was hard won (see the notes in
+`views/media.user_media.sql`).
+
+Instead, **each user gets a personal group** with only them in it (`kind` `personal`, one
+per owner). Everything they own is always granted to it, and a draft is granted only to it and
+to `admin` (section 4.5). The views do not change, every read path is already correct,
+and sharing with one person comes free. A personal group shows as the person's name and cannot be edited.
+
+### 4.3 Groups people own
+
+Anyone who owns a category can make groups and decide who is in them.
+
+| | |
+|---|---|
+| `GET /groups` | groups you may share with, and groups you are in |
+| `POST /groups`, `PUT`, `DELETE /groups/{id}` | create, rename, delete - yours only |
+| `GET /groups/{id}/members`, `DELETE /groups/{id}/members/{userId}` | see and remove members; removing yourself is leaving |
+| `POST /groups/{id}/members` | add somebody you invited, or already share a group with |
+| `GET`, `POST /invitations`, `DELETE /invitations/{id}` | list, create and revoke, with or without a group |
+| `GET /people` | who you may add: people you invited, and people in your groups, with the groups of yours they are in |
+| `GET /invitations/{token}`, `POST .../accept` | who is asking and to what, then join |
+
+- Members see a group's name and owner, not who else is in it. The people you can pick
+  are those you invited or share a group with, so nobody can browse everyone on the site.
+- The owner sees members with name and verified email, to spot anyone unexpected.
+- Deleting a group takes its access with it. That is refused while a photo restriction
+  names it, because removing the last group from a restriction would *unrestrict* the
+  photo; the refusal lists them.
+
+**Invitations are what remove the primary admin from the loop.** Today a new person signs
+in and waits in the pending list, so owning a group would still mean waiting for approval.
+
+1. Anna creates a link for "hiking friends" and sends it herself, by text or however she
+   likes. The site needs no way to send email.
+2. The friend opens it, sees who it is from, and signs in.
+3. Accepting creates their account and puts them in that one group. No role comes with it.
+   Somebody who already has an account just joins the group.
+
+The group is optional. Without one the person simply becomes somebody Anna can add to
+groups later, once she has decided which photos suit them. Until then the site is empty
+for them, so the accept page says that Anna has not shared anything yet, and Anna sees
+them listed as new. No table is needed for this: an accepted invitation *is* the record of
+who invited whom.
+
+Different groups can see different parts of one category: share it with both, then
+restrict some photos to one of them, as admins do today.
+
+An invitation works once, expires after 7 days, can be revoked, and can be tied to an email
+address. Only a hash of its token is stored. A forwarded link could let in the wrong
+person, which single use limits and the member list reveals. There is a limit on open
+invitations per person. Accepting must work for somebody signed in but not yet active, so
+it is the one write that takes the Auth0 identity rather than a user id.
+
+An admin sees every account with who invited it, and can disable any of them. That is
+oversight after the fact, not approval.
+
+Invited friends cannot invite anybody themselves: they own nothing. If one wants to
+bring someone else, they ask Anna.
+
+### 4.4 Who an owner may share with
+
+| target | needs |
+|---|---|
+| your own groups | nothing more - no review, ever |
+| a person you share a group with | nothing more |
+| a site group you are in | review by an admin, unless you hold `category:publish` |
+| a group somebody else owns | not possible |
+
+- **Review is per group, not per category.** Anna can share with her friends at once while
+  her request to share with `family` waits in `media.share_request`.
+- Nobody can add to a group somebody else owns, because everyone in it would start getting
+  photos its owner did not choose.
+- Being shown something never lets you share it on: only an owner grants access, and
+  section 4.1 stops a photo being carried into another category.
+- Adding a person to a group shows them everything already shared with it. The screen says
+  how many categories that is before adding them.
+
+### 4.5 Access for the primary admin
+
+An admin **sees everything, but is not asked**. For now:
+
+- Every category, drafts included, is always granted to the `admin` group, and that cannot
+  be removed. A photo restriction set by a non-admin includes `admin` too.
+- It appears in an admin's normal browsing like anything else, with its owner's name, and
+  a mark on drafts. If that becomes crowded, add a filter to the listings.
+- **Owners are told so** in the sharing screen: "also visible to the site admin". Someone
+  should not discover later that private meant "private, except".
+
+An admin can still hide a photo from themselves, as `media-restrictions.md` describes.
+
+### 4.6 People the primary admin has never met
+
+Until now everyone with an account was family or a friend. Invited people are not, so
+whatever is shown to everybody signed in has to be looked at again. Visibility itself holds
+up: somebody in one group sees that group's categories, and their places, people and
+search results follow from that. What does not follow from it:
+
+| shown today | effect on an invited friend | change |
+|---|---|---|
+| stats, for the whole library (names of hidden categories are withheld) | they learn its size, year by year | count only what the caller can see, for everybody |
+| comments, on a photo shared with several groups | each group reads the other's comments and names | say so when sharing with a second group |
+| map and gps | they can see where Anna's photos were taken, home included | offer "hide locations" per category |
+
+The stats functions say in a comment that library wide totals are deliberate. That
+decision is reversed here, so the comments change with them.
+
+**Place covers stay visible to everyone signed in.** They are chosen to have no people in
+them precisely so that they can be shared freely. Two things keep that true: the picker
+says so, for anyone else given `place:edit`, and a cover may only come from the library,
+so nobody can publish Anna's photo to everybody. Pending and disabled accounts are
+refused, which fixes problem 4 in section 1.
+
+### 4.7 The story, end to end
+
+1. The primary admin gives Anna the contributor role, once. Nothing after this needs them.
+2. She creates "Presidential Traverse 2027" and uploads to it. Only she can see it.
+3. She creates "hiking friends" and sends four links. Three friends have never signed in.
+4. She shares the category with the group. The friends see it, and none of the family's
+   categories, photos or totals.
+5. She hides two photos from the group with a restriction.
+6. A friend comments, which Anna can remove. They have no way to share her photos on.
+7. She removes one friend. Their access ends within 30 seconds, apart from what their
+   browser already holds.
+8. She asks to share it with `family`. That one waits for the primary admin.
+
+This is also an integration test, run through the api as four different users.
+
+9. Her grandmother only wants to look, so she sends her a view only link
+   (section 4.9). She likes it enough to press "keep access", signs in, and Anna later
+   moves her into "relatives".
+
+### 4.8 Clients that sync
+
+They learn of changes through `category.modified`. Adding a person to a group does not
+touch it, so Android would never fetch the older categories they gained, nor drop the
+ones they lost. This becomes routine once people run their own groups. `account-status`
+gains an `accessChanged` time; a client seeing a new value resyncs from scratch.
+
+### 4.9 View only links
+
+A link anyone can open, with no account, until it is turned off or reaches an end date,
+if it was given one.
+
+| | group invitation | view only link |
+|---|---|---|
+| to look, the person needs | an account | nothing |
+| you know who looked | yes | no, unless they join |
+| you can cut off one person | yes | no, only everyone using that link |
+| comments, favorites, search, download all | yes | no, unless they join |
+| if forwarded | works once | works for anyone |
+
+So a link suits "have a look", and a group suits people you will keep sharing with.
+Several links to one category, each with a label, allow turning off one of them.
+
+**What a link shows**: one category, with its name, date, photos and videos. Never
+comments, names of people, places, gps, exif, or originals. **A restricted photo is never
+shown through a link**, whatever groups it lists. Changes to the category show at once.
+The published files carry no gps of their own: the publisher strips metadata, and 40
+sampled files had none.
+
+**How it works**
+
+- `media.share_link` finds a link by the hash of a long random token. It also keeps the
+  token encrypted, with the keys the api already has, so that its owner can copy the link
+  again when reviewing it. The database alone does not give away working links.
+- Turning a link off sets `revoked_at`, which takes effect within the 30 seconds of the
+  cache. An end date is compared with the clock on every request rather than cached,
+  so it is exact. The cookie never outlives the link.
+- Its own small set of routes, `/shared/...`, and its own view, `media.link_media`. A link
+  is *not* a pretend user passed to the existing functions: that would open every present
+  and future route to it, and safety would depend on each one remembering to refuse.
+  This makes a second visibility rule, so it is kept to one view, next to `user_media`.
+- The token sits after the `#` in the address, which browsers do not send to servers, so
+  it stays out of logs. The page trades it for a short lived cookie, as
+  `AssetSessionExtensions` already does for images. The cookie names one link and works
+  only under `/shared`.
+- These are the first routes that serve photos without a sign-in, so: a request limit at
+  the gateway, `noindex`, no caching by shared proxies, and tests that every other route
+  refuses the cookie.
+
+**Who**: anybody, for categories they own; for the library, admins and `category:share`.
+
+**How long**: until it is turned off. That is the default, with nothing to choose. An end
+date and time can be set when making the link or at any time after, in the owner's own time
+zone. There are no preset durations.
+
+**Reviewing them**: each owner has a list of their links, and an admin of everybody's,
+with category, label, created, last used, end date if any, and how many joined. As most
+links will have no end date, this list is what keeps old ones from being forgotten, so it
+can be sorted by last used.
+
+- **Change the end date**: set, move or remove it. The address stays the same, so nobody
+  needs a new one. It works on a link that has already ended too.
+- **Turn off** is final. A link switched off because it got loose should not be brought
+  back by mistake; make a new one.
+
+**Keeping access: joining from a link**
+
+A link can offer "sign in to keep access". The person looking decides whether to take it.
+
+1. Anna ticks *let people join* when making the link, or later. That creates a group of
+   kind `link`, owned by her, and grants it the category.
+2. Someone viewing chooses "keep access" and signs in. Their account is created if needed,
+   just as when accepting an invitation, and they are added to that group. No role.
+3. From then on they see the category by signing in, like any other member.
+4. Anna sees them under that link, by name and verified email, and can **move** them: into
+   one of her groups and out of the link's, in one step.
+
+What follows from this:
+
+- **Those who joined outlast the link.** That is the point, but it means a link that
+  ends tomorrow can lead to lasting access. The tick says so, it starts unticked, and turning a link off
+  asks whether to remove the people who joined through it as well.
+- Unlike an invitation, a link can be used by many, so a forwarded one can bring in
+  strangers. They get only that category, and Anna can see and remove them. Unticking it
+  stops new joins and leaves the link working.
+- Joining shows a little more than the link did: comments, and places and gps unless she
+  hid locations. Restricted photos stay hidden, as a `link` group is never on their list.
+- A disabled account cannot come back this way.
+
+Sharing a few chosen photos rather than a whole category is left out at first.
+
+---
+
+## 5. Uploading and processing
+
+```
+browser / android --chunks--> api --> /media-upload + media.upload row
+                                              |
+                                  process-uploads job (timer)
+                                   check, read exif, scale, encode
+                                              |
+                          /media-assets + media, file, category_media rows
+```
+
+### 5.1 Getting files in
+
+- **Chunked and resumable**, about 8 MB a request, streamed straight to `/media-upload`.
+  This avoids all the limits in section 1, and a dropped connection costs one chunk. The
+  [tus](https://tus.io) protocol is the first candidate, having web, Android and .NET
+  implementations; confirm the .NET one on .NET 11 before settling.
+- `media.upload` holds one row per file: owner, category, source (5.5), name, size, sha-256, status
+  (`uploading`, `received`, `processing`, `ready`, `failed`), attempts, error, media id.
+- The hash gives "you already uploaded this". Each user has a quota, and uploads are
+  refused when the disk is low.
+
+### 5.2 Processing
+
+- A new job, `process-uploads`, beside the existing ones, claiming rows with
+  `FOR UPDATE SKIP LOCKED`. It needs **its own image**, as the current runtime image has
+  no shell, magick, ffmpeg or exiftool.
+- **The publisher's scaling and metadata code becomes a shared library**, so both paths
+  give identical output. Its settings were tuned by measurement and must not fork.
+- The api mounts `/media-assets` read only, and should stay that way: only the job writes
+  there. Both volumes are mounted `:Z`, a label private to one container, so sharing them
+  means changing to `:z` - the trap `dir_jobssecrets` in the deploy vars describes.
+- **Memory is the constraint.** By the publisher's own notes a photo can take 5 GB and a
+  4K video 10 GB. The job runs one item at a time under a memory limit, photos first.
+- Uploaded files are untrusted: detect the type from content, allow a fixed list of
+  formats, limit pixels, duration and run time, restrict ffmpeg to local files, and mount
+  only what the job needs.
+- Files go to `/assets/m/{media id}/{scale}/{slug}.avif`. Not year and category name as
+  now, since both can be edited; and still ending in the slug, because category
+  downloads name the files in the zip from it.
+- Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher.
+
+### 5.3 Afterwards
+
+- **Search**: give `maw_media` the `MAINTAIN` privilege on `media.category_search`, add
+  the unique index a concurrent refresh needs, and let the job refresh it when content
+  has changed.
+- **Locations** need nothing: the existing jobs pick up new media.
+- **Archiving does need work, and faces later.** Both run on the desktop from the local asset tree,
+  including the originals, which the publisher never sends to the server. Uploaded
+  originals exist *only* on the server until a sync brings them down to the same paths.
+  Until that sync runs, there is one copy of someone's photos, so it ships in the same
+  phase as uploading, not later.
+
+### 5.4 Faces: deferred
+
+The aim is for face scanning and management, today's maw-media-ai, to become part of this
+api and its admin screens, with the scanning done on another computer that has a gpu. That
+is a project of its own. **Nothing has to be built for it now**, because what it needs is
+already here or planned for other reasons:
+
+| it will need | provided by |
+|---|---|
+| a way for another machine to publish results | the existing `/faces` and `/persons` routes and `face-recognition:publish` scope |
+| originals to scan | kept, and synced down (5.3) |
+| media whose id and path never change | the path scheme in 5.2 |
+| work handed out to a separate machine | the pattern of `media.upload`: a status, a claim, a retry |
+| control over who manages people | another permission |
+
+One thing to avoid: **the sync must put contributors' originals outside the folder the
+scanner walks.** It scans everything beneath its root, so otherwise the photos of Anna's
+friends would be scanned by default, before anyone had decided that. With that, uploads
+have no faces or names until the later project settles who is asked. It will also have to
+settle that this database stops being a copy of people and faces and becomes their home,
+which `CLAUDE.md` describes the other way round today.
+
+### 5.5 Importing from other services: later, with a little room left now
+
+What the services allow, by their documentation on 2026-12-27:
+
+| service | through its api | by the person's own export |
+|---|---|---|
+| Google Photos | only what the person picks, in Google's picker. Files must be fetched within an hour, photos lose their location, videos are re-encoded | Takeout includes Photos, as zip or tgz, with extra details in json files |
+| Instagram | professional accounts only; personal ones are not listed as supported | not checked |
+| Flickr | works: an older sign-in (OAuth 1.0a), and an original size is among those offered | not checked |
+
+So **uploading an exported archive is the better first importer**: one feature, no
+connection to keep working, and for Google it is more complete than the api. Api importers
+can follow, one at a time.
+
+**To do now: nothing before phase 6.** Then, when `media.upload` is created:
+
+- **The pipeline must not care where a file came from.** An importer only puts a file in
+  `/media-upload` and adds a row; checks, scaling and faces are the same for all.
+- Columns `source` (`upload`, `google-photos`, ...) and `source_id`, unique per owner
+  together, so that running an import twice adds nothing twice. The hash cannot do that
+  alone, since a re-encoded copy has a different one.
+- Column `source_metadata JSONB`: what the service said about the file - date, title,
+  description, location - kept as received and **apart from the file's own exif**. A file's
+  own values win; these fill gaps. Even with nothing reading it yet, what is not kept at
+  import is lost.
+- `source` and `source_id` are carried onto the media, so its origin is known later.
+
+These cost a few columns when the table is made, and would be guesswork to fill in after.
+
+**Kept in mind, not built:**
+
+- *Connecting* a service is not *signing in* with it. A Google Photos connection must never
+  attach a sign-in or identify anyone, even when both are Google.
+- Access tokens for those services would be encrypted, per user, and deleted on
+  disconnect. An archive needs none, which is another reason to start there.
+- An album becomes a draft category, so nothing imported is visible until it is shared.
+- Archives are untrusted: limit unpacked size and count, and ignore paths inside them.
+  Importers that download may only contact that service's own addresses.
+- Other people's comments and likes are not imported: they did not agree to appear here.
+
+---
+
+## 6. Managing content
+
+Replacing the external review tools, for contributors:
+
+- **Tray** - everything uploaded, with progress and failures, and retry or discard.
+- **Arrange** - set name, date, slug and teaser; add, move and remove media; bulk gps with
+  the existing tools.
+- **Cull** - full screen, keyboard driven keep or reject, with near duplicates side by
+  side. Rejected goes to the trash.
+- **Share** - choose groups, make one on the spot, or create a link, and see how many
+  people that reaches.
+  Requests to share with a site group go to an admin's review queue.
+- **Trash** - 30 days, then purged by a job.
+
+Groups, invitations and links get a screen outside the admin area, since it is
+for every contributor.
+
+Trash works by removing the grants and storing them for a restore, so the views again stay
+unchanged. A purge has to deal with everything pointing at a media: place covers, faces,
+favorites, comments, restrictions, files on disk. Clients that sync also need to be told
+about removals, which nothing does today.
+
+---
+
+## 7. Phases
+
+Each one can be released on its own.
+
+| # | phase | contents | done when |
+|---|---|---|---|
+| 0 | groundwork | **the email match fix in 3.10, released first and alone**; section 9 decisions; reproduce the section 1 problems and fix 1, 4 and 5; check Auth0 and server capacity | a second account with a known address stays pending; an Android upload over 1 MB works in production |
+| 1 | permissions | rename role to group, in the api, web app and publisher too; schema of 3.2; `has_permission`; disabled users; `permissions` on account-status; audit | every test passes with nobody's access changed |
+| 2 | user management | no more matching by email, sign-in links; `/access` api, `users:manage` scope, Users, Site groups and Roles screens | you can approve, invite, disable and assign without sql |
+| 3 | delegated editing | convert the functions in 3.4; swap `isAdmin` checks in the web app | someone with only `gps:edit` can fix gps and nothing else |
+| 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads |
+| 5 | view only links | `media.share_link`, `/shared` routes, gateway limit, viewer page, joining, review list | someone signed out can view a category, join to keep access, and be moved to a group; a link stops when it is turned off or reaches its end date |
+| 6 | upload and processing | chunked upload, `media.upload`, shared library, job, desktop sync and archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
+| 7 | curation | tray, cull, trash and purge, removals for syncing clients | a contributor needs no other tool |
+| 8 | bring it together | publisher creates categories through the same functions; Android uploads into a category | there is one way content gets created |
+
+Phases 1 and 2 are the foundation asked for. Phase 3 delivers the gps example, and 4 with
+6 the story. Phases 3 and 5 stand alone and can move: links work on the library as soon as
+phase 2 is done, if they are wanted sooner, though joining from one
+needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces (5.4) and imports
+(5.5) come after all of this.
+
+### Order within phase 1
+
+1. the rename in 3.3, on its own, with every existing test passing. `group.owner_id` and
+   ids in the api are part of it, though nothing sets an owner until phase 4: adding them
+   later would change the same api twice. Access does not change
+2. the new `role`, `user_role`, `permission`, `role_permission` and `audit_event` tables:
+   seed, grants, `deploy.sh` queue, `design.mmd` and the diagrams
+3. new columns on `user` and `external_identity`. Before the email index, check
+   production for duplicates: the deploy is one transaction and would roll back on one
+4. `has_permission`, `get_is_admin`, `get_user_state`; mark the primary admin
+5. `UserState`, the claims transformation, `UserStatus`, and cache eviction
+6. an active user requirement on the place cover policy
+
+---
+
+## 8. Testing
+
+- **A matrix test**: every write function against each kind of user - admin, owner, holder
+  of the permission, holder of a *different* one, plain viewer, pending, disabled. A write
+  function missing from the matrix fails the test, so a new one cannot be forgotten.
+- One test each for the escalation rules in 3.6 and the sharing table in 4.4.
+- Taking over a user by email fails: by address, by a second provider, and when disabled.
+- The function check described in 3.9.
+- Links, with a clock the test controls: no end date, an end date passing, moving and
+  removing it, turning off, and that a cookie stops with its link.
+- The story in 4.7, and a sweep of every `GET` route as an invited friend, checking that
+  nothing from outside their group comes back.
+- The permission codes in C# and in the seed are compared, so they cannot drift.
+- Before and after phase 4, compare results and timings of the read paths on the dev
+  restore, as was done for photo restrictions. Personal groups add rows, and
+  `user_media` is sensitive.
+
+---
+
+## 9. Decisions
+
+Settled:
+
+- Groups (who sees) and roles (who may do) are separate tables.
+- People can own groups and share with them without approval. Owning a category is enough
+  to make groups, invite people and make links. Friends they invite cannot invite others.
+- Links work until turned off, unless given an end date, and can let the viewer join to
+  keep access.
+- Admins see everything, drafts included, for now.
+- Place covers are for everyone signed in, and are chosen without people in them. Stats
+  count what the caller can see.
+- Face scanning moves into this api later, on a separate computer (5.4).
+- No row level security for now (3.9).
+- Email never decides who somebody is (3.10). Stay on Auth0, able to leave (3.11), with
+  sign-ins mapped to users here rather than there.
+- Imports come later; phase 6 leaves room for them (5.5).
+
+Still needed. The recommendation is what the plan above assumes.
+
+| # | question | recommendation |
+|---|---|---|
+| 1 | Does sharing with a *site* group need review? | yes, unless they hold `category:publish` |
+| 2 | Where are uploads processed: server or desktop? | server, if it has about 12 GB to spare; the desktop is faster, but uploads wait until it is on |
+| 3 | Where does the shared processing code live? | move the publisher into this repo, so one change covers both |
+| 4 | Can several people manage one category? | not at first; add editors per category if asked for |
+| 5 | How much may each person upload? | 50 GB, adjustable per user |
+| 6 | Is "let people join" ticked by default on a new link? | no |
+
+To check, as none of these can be seen from the code:
+
+- **Auth0 sign-up**: is it open to anyone, as invitations need, and what does the plan
+  charge as accounts grow?
+- **Auth0 scopes**: does every person who signs up receive every scope, or are they assigned? It
+  is safe either way once permissions exist, but it decides how `users:manage` is set up.
+- **Auth0 sign-in methods**: which are enabled, does anybody have a password there, and is
+  anything linking accounts by email?
+- **The server**: free disk, memory and cores.
