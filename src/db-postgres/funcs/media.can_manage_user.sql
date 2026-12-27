@@ -37,6 +37,8 @@
 --   15  the sign-in already belongs to a user, or was turned away
 --   16  it is the only way they can sign in
 --   17  the sign-in used has not been confirmed by the user - see media.external_identity
+--   18  the invitation is for another email address
+--   19  too many invitations are waiting
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

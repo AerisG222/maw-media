@@ -59,6 +59,16 @@ public sealed record StartSignInRequest(
     string IdToken
 );
 
+// both optional.  with an email, only that address can accept it
+public sealed record InvitationRequest(
+    Guid? GroupId,
+    string? Email
+);
+
+public sealed record InvitationTokenRequest(
+    string Token
+);
+
 public sealed record SignInTokenRequest(
     string Token,
     SignInTokenKind Kind

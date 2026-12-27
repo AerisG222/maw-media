@@ -2,6 +2,7 @@
 --
 --   people in a site group with them
 --   people in a group of theirs, and whoever owns a group they are in
+--   people who accepted an invitation from them, which may have been without a group
 --
 -- and for an admin, everybody.  two people in somebody else's group are not shown each other:
 -- its members are for its owner to know.  so nobody can browse everyone there is.
@@ -55,6 +56,13 @@ BEGIN
             ON g.id = ug.group_id
         WHERE ug.user_id = _user_id
             AND g.owner_id IS NOT NULL
+
+        UNION
+
+        SELECT i.accepted_by
+        FROM media.invitation i
+        WHERE i.created_by = _user_id
+            AND i.accepted_by IS NOT NULL
     )
     SELECT
         u.id,

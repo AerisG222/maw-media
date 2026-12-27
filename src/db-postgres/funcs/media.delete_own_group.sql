@@ -60,6 +60,8 @@ BEGIN
     DELETE FROM media.user_group ug
     WHERE ug.group_id = _group_id;
 
+    PERFORM media.close_group_invitations(_group_id);
+
     DELETE FROM media.group g
     WHERE g.id = _group_id;
 

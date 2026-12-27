@@ -36,6 +36,25 @@ static class AccessAnswers
         return TypedResults.Problem(detail, statusCode: status);
     }
 
+    // told to whoever sends an invitation, or opens one
+    public static ProblemHttpResult RefuseInvitation(AccessOutcome outcome)
+    {
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You need a category of your own before you can invite people."),
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, or is not yours."),
+            AccessOutcome.Self => (StatusCodes.Status400BadRequest, "This is your own invitation. Send it to the person you want to invite."),
+            AccessOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Somebody here already has this email address. If that is you, sign in the way you did before, and open the invitation again."),
+            AccessOutcome.UserDisabled or AccessOutcome.SignInTaken => (StatusCodes.Status403Forbidden, "This account can not be let in."),
+            AccessOutcome.InvalidToken => (StatusCodes.Status410Gone, "This invitation has already been used, or no longer works. Please ask for a new one."),
+            AccessOutcome.InvitationForSomebodyElse => (StatusCodes.Status403Forbidden, "This invitation is for another email address. Sign in with the account it was sent to."),
+            AccessOutcome.TooManyInvitations => (StatusCodes.Status409Conflict, "You have too many invitations waiting. Revoke some of those first."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+
     // the detail is written to be shown to whoever tried
     public static ProblemHttpResult Refuse(AccessOutcome outcome)
     {

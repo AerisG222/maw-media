@@ -82,8 +82,11 @@ public class WriteAccessTests
         "delete_faces", "delete_persons", "fix_inaccurate_location", "set_landmark_cell_failure", "set_landmark_cell_result",
         "set_landmark_classes", "set_location_metadata", "set_point_of_interest", "sync_faces", "sync_person_statuses", "sync_persons",
 
+        // letting people in: InvitationTests
+        "accept_invitation", "create_invitation", "revoke_invitation",
+
         // called only by other functions
-        "assign_location_place", "ensure_personal_group", "mark_access_changed", "resolve_place", "use_sign_in_token"
+        "assign_location_place", "close_group_invitations", "ensure_personal_group", "mark_access_changed", "resolve_place", "use_sign_in_token"
     ];
 
     public static TheoryData<string> Functions => [.. _rules.Keys];

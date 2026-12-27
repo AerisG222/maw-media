@@ -183,7 +183,7 @@ public static class AuthRoutes
 
     // what the token itself says, which the provider signed.  the identity added from the
     // database does not have one
-    static string GetExternalId(ClaimsPrincipal user) =>
+    internal static string GetExternalId(ClaimsPrincipal user) =>
         user.FindFirstValue("sub") ?? throw new InvalidOperationException("The caller's token does not say who they are.");
 
     static async Task DeleteAssetSession(HttpContext ctx)

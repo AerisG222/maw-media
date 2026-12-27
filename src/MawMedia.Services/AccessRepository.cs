@@ -29,6 +29,7 @@ public sealed class AccessRepository
     {
         var users = await Query<AccessUserRecord>("SELECT * FROM media.get_users(@userId);", new { userId }, token);
         var signIns = (await GetSignIns(userId, token)).ToLookup(s => s.UserId);
+        var inviters = (await Query<InviterRecord>("SELECT * FROM media.get_inviters(@userId);", new { userId }, token)).ToDictionary(i => i.UserId);
 
         return users
             .Select(u => new AccessUser(
@@ -44,7 +45,8 @@ public sealed class AccessRepository
                 u.RoleIds,
                 signIns[u.Id]
                     .Select(s => new SignIn(s.ExternalId, s.Name, s.Email, s.EmailVerified, s.PictureUrl, s.Created, s.IsConfirmed))
-                    .ToList()
+                    .ToList(),
+                inviters.TryGetValue(u.Id, out var inviter) ? new Inviter(inviter.InvitedBy, inviter.InvitedByName) : null
             ))
             .ToList();
     }

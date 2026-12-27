@@ -21,5 +21,7 @@ public enum AccessOutcome
     InvalidToken = 14,
     SignInTaken = 15,
     LastSignIn = 16,
-    SignInUnconfirmed = 17
+    SignInUnconfirmed = 17,
+    InvitationForSomebodyElse = 18,
+    TooManyInvitations = 19
 }

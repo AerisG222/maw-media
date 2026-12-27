@@ -18,6 +18,13 @@ sealed class AccessUserRecord
     public required Guid[] RoleIds { get; set; }
 }
 
+sealed class InviterRecord
+{
+    public Guid UserId { get; set; }
+    public Guid InvitedBy { get; set; }
+    public required string InvitedByName { get; set; }
+}
+
 sealed class SignInRecord
 {
     public required string ExternalId { get; set; }

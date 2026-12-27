@@ -439,7 +439,7 @@ public static class AccessRoutes
         user.GetMediaUserId() ?? throw new InvalidOperationException("The caller holds a permission but is not a user.");
 
     // enough to catch a slip.  whether anybody has the address is not for this to know
-    static string? ValidateEmail(string? email) =>
+    internal static string? ValidateEmail(string? email) =>
         email?.Trim() is { Length: > 2 and <= MAX_EMAIL_LENGTH } trimmed && trimmed.IndexOf('@') is > 0 and var at && at < trimmed.Length - 1 && !trimmed.Contains(' ')
             ? null
             : "An email address is needed.";

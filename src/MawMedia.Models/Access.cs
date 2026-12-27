@@ -18,7 +18,14 @@ public sealed record AccessUser(
     // includes groups people own, which are not in AccessGroup
     IReadOnlyList<Guid> GroupIds,
     IReadOnlyList<Guid> RoleIds,
-    IReadOnlyList<SignIn> SignIns
+    IReadOnlyList<SignIn> SignIns,
+    // who let them in, for one who came by an invitation
+    Inviter? InvitedBy
+);
+
+public sealed record Inviter(
+    Guid Id,
+    string Name
 );
 
 public sealed record SignIn(

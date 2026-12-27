@@ -74,6 +74,7 @@ api.MapGroup("/media").MapMediaRoutes();
 api.MapGroup("/persons").MapPersonRoutes();
 api.MapGroup("/places").MapPlaceRoutes();
 api.MapGroup("/groups").MapGroupRoutes();
+api.MapGroup("/invitations").MapInvitationRoutes();
 api.MapGroup("/stats").MapStatRoutes();
 api.MapGroup("/upload").MapUploadRoutes();
 

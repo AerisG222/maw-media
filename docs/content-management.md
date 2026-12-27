@@ -3,8 +3,8 @@
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
-(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), and what had to change before strangers are let in
-(4.6, 4.8), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
+(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers are let in
+(4.6, 4.8), and invitations (4.3), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -156,7 +156,7 @@ media.media_role    -> media.media_group      role_id -> group_id
 
 media.sign_in_token    (id, kind, token_hash, user_id, created, created_by, expires, used_at)   -- done. section 3.10
 media.invitation       (id, token_hash, group_id NULL, created_by, created, expires,
-                        email, revoked_at, accepted_at, accepted_by)
+                        email, revoked_at, accepted_at, accepted_by)   -- done. section 4.3
 media.share_link       (id, token_hash, token_encrypted, category_id, label, created_by,
                         created, expires NULL, revoked_at, last_used,
                         join_group_id NULL)
@@ -620,8 +620,8 @@ Anyone who owns a category can make groups and decide who is in them.
 | `POST /groups`, `PUT`, `DELETE /groups/{id}` | create, rename, delete - yours only |
 | `GET /groups/{id}/members`, `PUT`, `DELETE /groups/{id}/members/{userId}` | see, add and remove members; removing yourself is leaving |
 | `GET /groups/people` | who you may add, with the groups of yours they are in |
-| `GET`, `POST /invitations`, `DELETE /invitations/{id}` | *not built.* List, create and revoke, with or without a group |
-| `GET /invitations/{token}`, `POST .../accept` | *not built.* Who is asking and to what, then join |
+| `GET`, `POST /invitations`, `DELETE /invitations/{id}` | list, create and revoke, with or without a group |
+| `POST /invitations/preview`, `POST /invitations/accept` | who is asking and to what, before signing in; then join. The token is in the body, as an address ends up in logs |
 
 `GET /groups` stays the list to choose from for the *library*, for `category:share`. What an
 owner may choose depends on the category, so it comes with it: `GET /categories/{id}/sharing`.
@@ -635,8 +635,14 @@ owner may choose depends on the category, so it comes with it: `GET /categories/
   names it, because removing the last group from a restriction would *unrestrict* the
   photo; the refusal lists them.
 
-**Invitations are what remove the primary admin from the loop.** Today a new person signs
-in and waits in the pending list, so owning a group would still mean waiting for approval.
+**Invitations are what remove the primary admin from the loop.** Without one a new person
+signs in and waits in the pending list, so owning a group would still mean waiting for
+approval. **Done**, in the database and api.
+
+**The site is by invitation only.** Sign-up stays open in Auth0, as an invited friend has to
+be able to make an account and Auth0 cannot know who was invited. An account gives nothing by
+itself: without an invitation the page says so, and does not suggest that approval is on its
+way. They are still on the pending list, for an admin who knows them.
 
 1. Anna creates a link for "hiking friends" and sends it herself, by text or however she
    likes. The site needs no way to send email.
@@ -654,10 +660,22 @@ Different groups can see different parts of one category: share it with both, th
 restrict some photos to one of them, as admins do today.
 
 An invitation works once, expires after 7 days, can be revoked, and can be tied to an email
-address. Only a hash of its token is stored. A forwarded link could let in the wrong
-person, which single use limits and the member list reveals. There is a limit on open
-invitations per person. Accepting must work for somebody signed in but not yet active, so
+address, which then has to be verified. That narrows who may use the link, and never lets
+anybody in by itself. Only a hash of its token is stored. A forwarded link could let in the wrong
+person, which single use limits and the member list reveals. No more than 20 can be waiting per person. Accepting must work for somebody signed in but not yet active, so
 it is the one write that takes the Auth0 identity rather than a user id.
+
+Whether a link still works is asked when it is opened (`media.get_open_invitation`), so it
+stops with its sender being disabled or losing what let them invite, and with its group being
+deleted. Accepting is refused:
+
+- for a sign-in an admin turned away, and for somebody disabled: an owner's link does not
+  overrule an admin
+- when a user already has that email address. It is probably them, signing in another way, so
+  they are told to sign in as they did before and open the link again. It never makes them
+  that user (3.10)
+
+Whoever has `user:manage` can invite people to a site group as well, but not to `admin`.
 
 An admin sees every account with who invited it, and can disable any of them. That is
 oversight after the fact, not approval.
@@ -1135,7 +1153,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 2. **done** - groups people own, and who an owner may share with, review included (4.3, 4.4)
 3. **done** - what changes once strangers are let in (4.6), which has to come before the next; and
    telling syncing clients that what they may see has changed (4.8). Android has yet to listen
-4. invitations (4.3)
+4. **done** - invitations (4.3). The page for opening one is among the screens
 5. adding photos to a category, one's own or somebody else's, with approval (4.10). Search has
    to be refreshed from here on (section 1, problem 6): until then a renamed category is found
    by its old name

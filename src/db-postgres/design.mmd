@@ -31,6 +31,19 @@ erDiagram
         BOOLEAN unconfirmed "added, and not yet confirmed by the user"
     }
 
+    invitation {
+        UUID id PK
+        BYTEA token_hash UK
+        UUID group_id FK "nullable"
+        TEXT email "nullable"
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ expires
+        TIMESTAMPTZ revoked_at "nullable"
+        TIMESTAMPTZ accepted_at "nullable"
+        UUID accepted_by FK "nullable"
+    }
+
     sign_in_token {
         UUID id PK
         TEXT kind "link or code"
@@ -442,6 +455,9 @@ erDiagram
     user ||--o{ audit_event : "user_id"
     user ||--o{ sign_in_token : "user_id"
     user ||--o{ sign_in_token : "created_by"
+    user ||--o{ invitation : "created_by"
+    user |o--o{ invitation : "accepted_by"
+    group |o--o{ invitation : "group_id"
 
     %% categories
     user ||--o{ category : "created_by"
@@ -514,7 +530,7 @@ erDiagram
     classDef people   fill:#4a2626,stroke:#bf616a,color:#eceff4
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
-    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event,sign_in_token access
+    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event,sign_in_token,invitation access
     class category,category_group,share_request,category_favorite,category_media category
     class type,scale,media,file,media_group,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place

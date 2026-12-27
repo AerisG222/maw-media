@@ -28,6 +28,19 @@ erDiagram
         BOOLEAN unconfirmed "added, and not yet confirmed by the user"
     }
 
+    invitation {
+        UUID id PK
+        BYTEA token_hash UK
+        UUID group_id FK "nullable"
+        TEXT email "nullable"
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ expires
+        TIMESTAMPTZ revoked_at "nullable"
+        TIMESTAMPTZ accepted_at "nullable"
+        UUID accepted_by FK "nullable"
+    }
+
     sign_in_token {
         UUID id PK
         TEXT kind "link or code"
@@ -135,6 +148,9 @@ erDiagram
     user ||--o{ audit_event : "user_id"
     user ||--o{ sign_in_token : "user_id"
     user ||--o{ sign_in_token : "created_by"
+    user ||--o{ invitation : "created_by"
+    user |o--o{ invitation : "accepted_by"
+    group |o--o{ invitation : "group_id"
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
     group ||--o{ category_group : "group_id"
@@ -162,7 +178,7 @@ erDiagram
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class external_identity,sign_in_token,user,group,user_group,permission,role,role_permission,user_role,audit_event access
+    class external_identity,invitation,sign_in_token,user,group,user_group,permission,role,role_permission,user_role,audit_event access
     class category,category_favorite,category_group,category_media,share_request category_ref
     class landmark_class landmark_ref
     class comment,favorite,media,media_group media_ref
