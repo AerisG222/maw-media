@@ -13,6 +13,9 @@ public static class AuthorizationPolicies
     public const string FaceRecognitionPublisher = "face-recognition:publish";
     public const string FaceRecognitionReader = "face-recognition:read";
 
+    // the scope and the permission both: the app may do this, and so may the person
+    public const string UserManager = "users:manage";
+
     // guards the static asset branch. unlike the policies above it is never attached to an
     // endpoint - assets are served by middleware, so StaticFilesExtensions evaluates it
     // directly, so it is intentionally absent from ApiScopes.ByPolicy.  it requires media:read

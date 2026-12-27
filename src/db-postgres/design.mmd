@@ -26,6 +26,8 @@ erDiagram
         TEXT given_name
         TEXT surname
         TEXT picture
+        TIMESTAMPTZ rejected_at "nullable"
+        UUID rejected_by FK "nullable"
     }
 
     user {
@@ -97,7 +99,7 @@ erDiagram
         UUID user_id FK
         TEXT action
         TEXT subject_type
-        UUID subject_id
+        UUID subject_id "nullable"
         JSONB detail
     }
 
@@ -393,6 +395,7 @@ erDiagram
 
     %% identity / access
     user |o--o{ external_identity : "user_id"
+    user |o--o{ external_identity : "rejected_by"
     user ||--o{ group : "created_by"
     user |o--o{ group : "owner_id"
     user ||--o{ user_group : "user_id"

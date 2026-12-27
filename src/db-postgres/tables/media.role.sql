@@ -42,8 +42,9 @@ BEGIN
 END
 $$;
 
--- read only until there are functions to manage roles: anything able to write here
--- could make itself an admin
-GRANT SELECT
+-- 2026-12-27 - written by media.create_role, update_role and delete_role, and those of
+-- media.user_role by set_user_roles.  each checks who is asking; nothing else should
+-- write to these, as anything that does could make somebody an admin
+GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.role
 TO maw_media;

@@ -124,11 +124,10 @@ public class PermissionTests
 
     // what the api's own database account may write, whatever a bug lets through
     [Theory]
-    [InlineData("INSERT INTO media.user_role (user_id, role_id, created, created_by) SELECT u.id, r.id, NOW(), u.id FROM media.user u, media.role r;")]
-    [InlineData("INSERT INTO media.role_permission (role_id, permission_code, created) SELECT r.id, p.code, NOW() FROM media.role r, media.permission p;")]
+    [InlineData("INSERT INTO media.permission (code, label, description, sort_order) VALUES ('a', 'a', 'a', 1);")]
     [InlineData("UPDATE media.audit_event SET action = 'nothing';")]
     [InlineData("DELETE FROM media.audit_event;")]
-    public async Task TheApiCannotGiveOutRolesOrRewriteTheAudit(string sql)
+    public async Task TheApiCannotAddPermissionsOrRewriteTheAudit(string sql)
     {
         await using var conn = _fixture.DataSource.CreateConnection();
 

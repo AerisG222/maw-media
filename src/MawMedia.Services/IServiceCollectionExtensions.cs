@@ -23,6 +23,7 @@ public static class IServiceCollectionExtensions
             .Configure<FaceImageConfig>(configuration.GetSection("Faces"))
             .Configure<PlaceCoverConfig>(configuration.GetSection("PlaceCovers"))
             .Configure<UploadConfig>(configuration.GetSection("Upload"))
+            .AddScoped<IAccessRepository, AccessRepository>()
             .AddScoped<IAuthRepository, AuthRepository>()
             .AddScoped<ICategoryRepository, CategoryRepository>()
             .AddScoped<IConfigRepository, ConfigRepository>()

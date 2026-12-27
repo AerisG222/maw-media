@@ -1,7 +1,8 @@
 # Content Management
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
-and the email match fix (3.10). The rest is proposed; what is settled and what still needs deciding is in section 9
+and the email match fix (3.10). Of phase 2, the api for managing users (3.6, 3.7) is built, and its screens and
+second sign-ins are not. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -166,7 +167,7 @@ media.user             + disabled_at, disabled_by   -- done
                        + unique index on LOWER(email)   -- done
 
 media.external_identity + issuer, last_seen         -- unique on (issuer, external_id)
-                        + rejected_at, rejected_by  -- keeps the pending list clean
+                        + rejected_at, rejected_by  -- done. keeps the pending list clean
 
 media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
 ```
@@ -185,11 +186,9 @@ media.audit_event      (id, created, user_id, action, subject_type, subject_id, 
   several people can change access, "who did this?" needs an answer. So far it records
   sharing a category, restricting a photo, and a sign-in matched by email. The api can add
   to it, but not change or remove what is there.
-- The api can only *read* roles, their permissions and who holds them. Phase 2 grants the
-  writing along with the functions that guard it.
-- The `external_identity` columns wait for phase 2, which is what first writes them.
+- `issuer` and `last_seen` on `external_identity` come with second sign-ins, which first need them.
 
-Until phase 2 there are no screens for any of this. By hand:
+Until the screens in 3.8 exist, by hand, or through the api in 3.7:
 
 ```sql
 -- the primary admin: once, in each environment
@@ -262,7 +261,7 @@ ignores unknown fields, so adding one is safe.
 
 `get_user_state` stops returning a user id for a disabled user, so every api route and
 asset check treats them as not active. State is cached for about 30 seconds; the disable
-call, in phase 2, also evicts their entry, so it takes effect at once.
+call also evicts their entry, so it takes effect at once.
 
 What it cannot do is take back files already in their browser (up to a week, see
 `media-restrictions.md` section 4). Their content and groups stay as they are, and an
@@ -270,7 +269,17 @@ admin can give them to a new owner. Users are never deleted, as too much history
 
 ### 3.6 Guarding against escalation
 
-Enforced in the database, not only hidden in the screens:
+Enforced in the database, not only hidden in the screens. **Done**, apart from
+invitations and leaving a group. `media.can_manage_user` decides who may change whom, and
+lists the answers a refusal can have.
+
+- **Nobody can manage a user who has more than they do**: not an admin, not somebody in the
+  `admin` group, not anyone holding a permission they lack. That covers disabling, groups,
+  roles and above all attaching a sign-in, which would otherwise be a way to become them.
+  It is judged by the roles somebody holds even while disabled, or a disabled admin could
+  be let back in by anyone.
+- Two admins cannot remove each other at the same moment and leave none.
+- The `admin` group is given and taken with the `admin` role, never by itself.
 
 - Only an admin can add or remove the `admin` role, or change a role's permissions.
 - `user:manage` cannot assign a role holding a permission the assigner lacks.
@@ -286,24 +295,37 @@ Enforced in the database, not only hidden in the screens:
 ### 3.7 API
 
 A new group, under a new `users:manage` scope so that a token from a client that does
-not need it, such as Android, is useless here.
+not need it, such as Android, is useless here. Every route also takes the `user:manage`
+permission. **The scope has to be added to the api in Auth0**, and to what the web app asks
+for, before any of it can be used.
+
+Done:
 
 | | |
 |---|---|
-| `GET /access/users?status=pending\|active\|disabled` | list, with groups, roles and last change |
+| `GET /access/users` | everybody let in, disabled or not, with groups, roles, sign-ins, and whether the caller may change them |
+| `PUT /access/users/{id}/groups`, `/roles` | replace their site groups, or their roles |
+| `POST /access/users/{id}/disable`, `/enable` | counts from their next request |
+| `GET /access/pending` | sign-ins waiting, and those turned away |
+| `POST /access/pending/approve` | a new user, with groups and roles |
+| `POST /access/pending/attach` | give it to an existing user |
+| `POST /access/pending/reject` | turn it away; it can still be approved |
+| `GET /access/groups`, `/roles`, `/permissions` | for the screens |
+| `POST`, `PUT`, `DELETE /access/groups`, `/access/roles` | admins only |
+| `GET /access/audit?subject={id}` | who changed what; somebody who is not an admin sees only changes to people |
+
+A refusal says why, in words meant to be shown. Members are changed on the user, not on the
+group or role, so that there is one way to do it.
+
+With second sign-ins (section 3.10):
+
+| | |
+|---|---|
 | `POST /access/users` | create somebody with groups and roles, and answer with a link for them to claim it |
-| `POST /access/users/{id}/sign-in-link` | a link that adds a new sign-in to an existing user (section 3.10) |
+| `POST /access/users/{id}/sign-in-link` | a link that adds a new sign-in to an existing user |
 | `DELETE /access/users/{id}/identities` | remove one of their sign-ins |
 | `GET`, `DELETE /auth/sign-ins` | your own sign-ins |
-| `POST /auth/sign-ins/start`, `/complete` | add another to your own account (section 3.10) |
-| `POST /access/pending/approve` | activate as a new user with groups and roles, or link to an existing one |
-| `POST /access/pending/reject` | drop from the pending list |
-| `PUT /access/users/{id}/groups`, `/roles` | replace their groups, or their roles |
-| `GET`, `POST`, `PUT`, `DELETE /access/groups` | manage groups and their members |
-| `POST /access/users/{id}/disable`, `/enable` | |
-| `GET`, `POST`, `PUT`, `DELETE /access/roles` | manage roles, their permissions and members |
-| `GET /access/permissions` | the fixed list, with descriptions |
-| `GET /access/audit` | who changed what |
+| `POST /auth/sign-ins/start`, `/complete` | add another to your own account |
 
 Pending identities are named in the request body, not the path: Auth0 ids contain `|`.
 `/access` is for running the site. Own groups have their own routes, in section 4.3.
@@ -986,6 +1008,13 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 5. **done** - `UserState`, the claims transformation and `UserStatus`. Cache eviction comes
    with the disable call, in phase 2
 6. **done** - an active user requirement on the place cover policy
+
+### Order within phase 2
+
+1. **done** - the `/access` api: users, pending sign-ins, site groups, roles and the audit
+2. the `users:manage` scope in Auth0, and the Users, Site groups and Roles screens
+3. never matching by email, sign-in links, and adding a second sign-in (3.10). After the
+   screens, as from then on somebody set up ahead of time needs a link or an admin
 
 ---
 

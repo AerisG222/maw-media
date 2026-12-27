@@ -1,5 +1,6 @@
 using MawMedia.Authorization;
 using MawMedia.Authorization.Claims;
+using MawMedia.Models;
 using MawMedia.Services;
 using MawMedia.Services.Abstractions;
 using Microsoft.AspNetCore.Authentication;
@@ -87,6 +88,14 @@ public static class AuthExtensions
                     AuthorizationPolicies.FaceRecognitionReader, p => p
                         .RequireAuthenticatedUser()
                         .RequireScope(oauth.Qualify(ApiScopes.FaceRecognitionRead))
+                )
+                // the database decides this as well, for each change, and more closely.  here
+                // it turns away a read, which there would only find no rows
+                .AddPolicy(
+                    AuthorizationPolicies.UserManager, p => p
+                        .RequireAuthenticatedUser()
+                        .RequireScope(oauth.Qualify(ApiScopes.UsersManage))
+                        .RequireAssertion(ctx => ctx.User.GetPermissions().Contains(Permissions.UserManage))
                 )
                 // evaluated by hand for the static asset branch rather than by the authorization
                 // middleware, because assets are served by middleware and never match an endpoint.

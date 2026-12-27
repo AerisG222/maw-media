@@ -38,6 +38,50 @@ BEGIN
 END
 $$;
 
+-- 2026-12-27 - begin - turning a sign-in away
+--
+-- a sign-in nobody has let in stays in the pending list, and this takes it off without
+-- forgetting it: deleting the row would only bring it back, as a new one, the next time
+-- the person opened the site.  letting it in later clears these.
+ALTER TABLE media.external_identity
+ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ;
+
+ALTER TABLE media.external_identity
+ADD COLUMN IF NOT EXISTS rejected_by UUID;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.external_identity'::regclass
+            AND conname = 'fk_media_external_identity$media_user$rejected_by'
+    )
+    THEN
+        ALTER TABLE media.external_identity
+        ADD CONSTRAINT fk_media_external_identity$media_user$rejected_by
+        FOREIGN KEY (rejected_by)
+        REFERENCES media.user(id);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.external_identity'::regclass
+            AND conname = 'ck_media_external_identity$rejected_at'
+    )
+    THEN
+        ALTER TABLE media.external_identity
+        ADD CONSTRAINT ck_media_external_identity$rejected_at
+        CHECK (rejected_at IS NULL OR user_id IS NULL);
+    END IF;
+END
+$$;
+-- 2026-12-27 - end - turning a sign-in away
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.external_identity
 TO maw_media;

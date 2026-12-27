@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS media.user_role (
     REFERENCES media.user(id)
 );
 
--- read only, for the reason media.role gives
-GRANT SELECT
+-- only for the functions media.role names
+GRANT SELECT, INSERT, DELETE
 ON media.user_role
 TO maw_media;

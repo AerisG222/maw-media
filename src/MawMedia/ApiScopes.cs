@@ -17,6 +17,10 @@ public static class ApiScopes
     public const string FaceRecognitionPublish = "face-recognition:publish";
     public const string FaceRecognitionRead = "face-recognition:read";
 
+    // for running the site, under /access.  its own scope so that a token from an app with
+    // no such screens, like the android one, is no use there whoever it belongs to
+    public const string UsersManage = "users:manage";
+
     // human readable descriptions surfaced in the Scalar authorization UI
     public static readonly IReadOnlyDictionary<string, string> Descriptions =
         new Dictionary<string, string>
@@ -28,7 +32,8 @@ public static class ApiScopes
             [LocationWrite] = "Administer places and landmark types",
             [StatsRead] = "Read media statistics",
             [FaceRecognitionPublish] = "Publish people and faces from the recognition pipeline",
-            [FaceRecognitionRead] = "Read people and faces detected in media"
+            [FaceRecognitionRead] = "Read people and faces detected in media",
+            [UsersManage] = "Manage users, groups and roles"
         };
 
     // maps an authorization policy name to the scope it requires.
@@ -44,7 +49,8 @@ public static class ApiScopes
             [AuthorizationPolicies.LocationWriter] = LocationWrite,
             [AuthorizationPolicies.StatsReader] = StatsRead,
             [AuthorizationPolicies.FaceRecognitionPublisher] = FaceRecognitionPublish,
-            [AuthorizationPolicies.FaceRecognitionReader] = FaceRecognitionRead
+            [AuthorizationPolicies.FaceRecognitionReader] = FaceRecognitionRead,
+            [AuthorizationPolicies.UserManager] = UsersManage
         };
 
     // Auth0 issues scopes for a custom API prefixed with the API identifier (audience)

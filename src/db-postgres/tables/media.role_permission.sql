@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS media.role_permission (
     REFERENCES media.user(id)
 );
 
--- read only, for the reason media.role gives
-GRANT SELECT
+-- only for the functions media.role names
+GRANT SELECT, INSERT, DELETE
 ON media.role_permission
 TO maw_media;

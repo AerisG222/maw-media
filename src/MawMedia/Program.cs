@@ -62,6 +62,7 @@ var api = app
     .WithApiVersionSet(versionSet)
     .RequireAuthorization();   // safety net now that no fallback policy applies; each route adds its own policy on top
 
+api.MapGroup("/access").MapAccessRoutes();
 api.MapGroup("/auth").MapAuthRoutes();
 api.MapGroup("/categories").MapCategoryRoutes();
 api.MapGroup("/clans").MapClanRoutes();
