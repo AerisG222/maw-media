@@ -66,6 +66,8 @@ BEGIN
     WHERE g.id = ANY(_group_ids)
         AND g.id <> ALL(_before);
 
+    PERFORM media.mark_access_changed(ARRAY[_target_user_id]);
+
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
     VALUES
     (

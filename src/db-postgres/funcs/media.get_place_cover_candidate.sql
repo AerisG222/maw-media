@@ -46,6 +46,9 @@ RETURNS TABLE
     -- signed in caller without a per file check, so the caller must refuse this
     -- before publishing - media.set_place_cover refuses it too, but only after
     -- the file has already been written.
+    --
+    -- 2026-12-27 - or for any other reason media.get_is_private has.  the name stays, as the
+    -- api before this one reads it.
     is_restricted BOOLEAN
 )
 AS $$
@@ -56,11 +59,7 @@ AS $$
         md.file_type,
         s.width,
         s.height,
-        EXISTS (
-            SELECT 1
-            FROM media.media_group mg
-            WHERE mg.media_id = _media_id
-        ) AS is_restricted
+        media.get_is_private(_media_id) AS is_restricted
     FROM media.media_detail md
     INNER JOIN media.scale s
         ON s.code = md.file_scale

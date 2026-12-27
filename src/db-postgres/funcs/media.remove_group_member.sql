@@ -32,6 +32,8 @@ BEGIN
     FROM media.user u
     WHERE u.id = _member_id;
 
+    PERFORM media.mark_access_changed(ARRAY[_member_id]);
+
     RETURN 0;
 END;
 $$ LANGUAGE plpgsql;

@@ -58,6 +58,10 @@ BEGIN
         RETURN 0;
     END IF;
 
+    IF NOT _shared THEN
+        PERFORM media.mark_access_changed(ARRAY[_person_id]);
+    END IF;
+
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
     SELECT
         _user_id,

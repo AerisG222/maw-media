@@ -26,7 +26,7 @@
 -- return codes:
 --   0  set
 --   1  caller does not have place:edit
---      (4, a restricted media, is explained in the body)
+--      (4, a restricted or otherwise private media, is explained in the body)
 --   2  no such place
 --   3  the media does not sit at this place or beneath it
 --
@@ -77,11 +77,9 @@ BEGIN
     -- would publish exactly what the restriction exists to withhold.
     -- PlaceRepository refuses this before publishing the file; this is the
     -- database's own guarantee, for any caller that does not.
-    IF EXISTS (
-        SELECT 1
-        FROM media.media_group mg
-        WHERE mg.media_id = _media_id
-    ) THEN
+    --
+    -- 2026-12-27 - nor one that is private in another way: media.get_is_private.
+    IF media.get_is_private(_media_id) THEN
         result := 4;
         RETURN;
     END IF;

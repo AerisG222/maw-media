@@ -12,6 +12,9 @@
 -- an id that names nothing is left out, and so cannot be told from one the caller may not
 -- change.  nothing at all for anybody disabled.
 --
+-- nor does gps:edit reach one whose location is hidden from them (media.user_located_media):
+-- it would look as if it had none, and be given one.
+--
 -- takes a list so that a bulk change asks once, rather than once for each photo.
 CREATE OR REPLACE FUNCTION media.get_changeable_media
 (
@@ -43,6 +46,18 @@ BEGIN
         WHERE um.user_id = _user_id
             AND um.media_id = ANY(_media_ids)
             AND (m.owner_id = _user_id OR (m.owner_id IS NULL AND _has_permission))
+            AND
+            (
+                m.owner_id IS NOT NULL
+                OR _permission <> 'gps:edit'
+                OR EXISTS
+                (
+                    SELECT 1
+                    FROM media.user_located_media ulm
+                    WHERE ulm.user_id = _user_id
+                        AND ulm.media_id = um.media_id
+                )
+            )
     );
 END;
 $$ LANGUAGE plpgsql STABLE;

@@ -30,8 +30,9 @@ public enum PlaceCoverOutcome
     // is never publishable - cannot be a cover.
     NoPublishableRendition,
 
-    // the media is restricted to fewer groups than its category grants.  a cover
+    // the media is restricted to fewer groups than its category grants, belongs to somebody,
+    // or is in a category that hides locations - see media.get_is_private.  a cover
     // is served to every signed in caller without a per file check, so it would
-    // publish exactly what the restriction withholds.
+    // publish exactly what is being withheld.
     MediaRestricted
 }

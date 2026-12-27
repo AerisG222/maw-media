@@ -1,3 +1,4 @@
+-- 2026-12-27 - add search_vector_without_places
 -- 2026-11-12 - add the category year
 -- 2026-08-22 - add person names
 --
@@ -109,7 +110,16 @@ SELECT
         -- mentions 2019 somewhere should not be outranked by every category from
         -- that year.  simple rather than english, as a year has nothing to stem.
         || SETWEIGHT(TO_TSVECTOR('simple', COALESCE(category_year::TEXT, '')), 'D')
-        AS search_vector
+        AS search_vector,
+    -- the same, less what says where: for whoever a category hides that from
+    -- (media.user_located_media), who could otherwise find it by searching for a town.  a
+    -- second vector rather than leaving it out of the first, so that hiding takes effect at
+    -- once and not when this is next refreshed, and its owner can still search by place.
+    SETWEIGHT(TO_TSVECTOR('english', category_name), 'A')
+        || SETWEIGHT(TO_TSVECTOR('english', person_names), 'B')
+        || SETWEIGHT(TO_TSVECTOR('english', comment_text), 'B')
+        || SETWEIGHT(TO_TSVECTOR('simple', COALESCE(category_year::TEXT, '')), 'D')
+        AS search_vector_without_places
 FROM category_search_data
 ORDER BY category_id;
 

@@ -635,6 +635,5 @@ public class DatabaseSeeder
     async Task RefreshMaterializedViews(NpgsqlConnection conn)
     {
         await conn.ExecuteAsync("REFRESH MATERIALIZED VIEW media.category_search;");
-        await conn.ExecuteAsync("REFRESH MATERIALIZED VIEW media.category_stats;");
     }
 }

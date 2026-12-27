@@ -1,8 +1,8 @@
 -- the state of the data, for an admin: how much there is, how big it is, and how
 -- much work is still waiting on the background jobs.
 --
--- library wide and live - unlike media.get_stats, which reads the materialized
--- media.category_stats - so it is right the moment an upload or a job finishes.
+-- library wide - unlike media.get_stats, which counts what the caller can see - and live, so
+-- it is right the moment an upload or a job finishes.
 --
 -- the backlogs are counted by asking what the jobs themselves ask, rather than by
 -- restating their rules here: a LIMIT of NULL is no limit, so

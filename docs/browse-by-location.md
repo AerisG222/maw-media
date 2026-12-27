@@ -1,7 +1,7 @@
 # Browse by Location
 
 Status: **all phases complete.** Remaining optional work: `rename_place`, and the judgement calls in section 11
-Last updated: 2026-12-27 (`place:edit` rather than admins only)
+Last updated: 2026-12-27 (a category may hide its locations; `place:edit` rather than admins only)
 
 Lets a user pick a country, state, or city and see the media and categories from
 it - the location equivalent of the person/clan browse added in `c9bf927`.
@@ -414,6 +414,10 @@ WHERE COALESCE(location_override_id, location_id) IS NOT NULL;
 ```
 
 ### `views/media.user_location.sql` (new)
+
+**Since changed:** it is built on `media.user_located_media`, which is `media.user_media` less
+the categories that hide locations. The view's own comments say why; what follows is how it
+began. See `docs/content-management.md`, section 4.6.
 
 The `media.user_face` analogue, but composed from `media.user_category` and
 `media.category_media` **directly** rather than through `media.user_media`:
@@ -847,7 +851,8 @@ the candidates.
 A **restricted media cannot be a cover** (added 2026-10-06, `9f851d8`): a cover is
 shown to everyone browsing the place, a wider audience than the media's own. The
 refusal happens before the rendition is published, and `media.set_place_cover`
-refuses it again for any caller that skips the check. Restricting a media that is
+refuses it again for any caller that skips the check. Since 2026-12-27 the same goes for a
+photo that belongs to somebody, or is in a category that hides locations. Restricting a media that is
 already a cover is refused with reason `place_cover`. See
 `docs/media-restrictions.md`, section 3 ("Routes with a wider audience").
 

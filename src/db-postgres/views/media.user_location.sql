@@ -18,6 +18,9 @@
 -- in media.user_media, and a view composing category level access for itself
 -- would quietly file a photo under a place for a caller forbidden to see it.
 --
+-- 2026-12-27 - on media.user_located_media, which leaves out what is in a category that
+-- hides locations.
+--
 -- category_id is deliberately absent, for exactly the reason media.user_face
 -- gives.  a media sitting in two categories a user can see would arrive twice;
 -- carrying that through would double count every media in an aggregate - and
@@ -51,7 +54,7 @@ CREATE OR REPLACE VIEW media.user_location AS
         um.user_id,
         l.place_id,
         um.media_id
-    FROM media.user_media um
+    FROM media.user_located_media um
     INNER JOIN media.media_location ml
         ON ml.media_id = um.media_id
     INNER JOIN media.location l

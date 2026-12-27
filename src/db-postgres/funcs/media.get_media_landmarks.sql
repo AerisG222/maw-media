@@ -28,11 +28,11 @@ AS $$
         ml.bearing_degrees
     FROM media.media_landmark ml
     WHERE ml.media_id = _media_id
-        -- exists rather than a join: user_media has a row per category the media
+        -- exists rather than a join: user_located_media has a row per category the media
         -- is in, which would repeat every landmark
         AND EXISTS (
             SELECT 1
-            FROM media.user_media um
+            FROM media.user_located_media um
             WHERE um.media_id = _media_id
                 AND um.user_id = _user_id
         )

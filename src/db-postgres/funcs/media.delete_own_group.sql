@@ -52,6 +52,8 @@ BEGIN
         RETURN 10;
     END IF;
 
+    PERFORM media.mark_access_changed(ARRAY(SELECT ug.user_id FROM media.user_group ug WHERE ug.group_id = _group_id));
+
     DELETE FROM media.category_group cg
     WHERE cg.group_id = _group_id;
 

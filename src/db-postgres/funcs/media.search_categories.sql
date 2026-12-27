@@ -1,3 +1,4 @@
+-- 2026-12-27 - not by place, where a category hides locations from the caller
 -- 2026-11-12 - match partial words, through media.build_search_query
 -- 2026-11-01 - break rank ties in the final order, so the row a page drops is the extra one
 -- 2026-10-31 - add _favorites_only and _media_type
@@ -36,6 +37,7 @@ RETURNS TABLE
 AS $$
 DECLARE
     _query TSQUERY := media.build_search_query(_search_term);
+    _is_admin BOOLEAN := media.get_is_admin(_user_id);
 BEGIN
     -- nothing searchable was typed
     IF _query IS NULL THEN
@@ -47,13 +49,32 @@ BEGIN
     (
         SELECT DISTINCT
             uc.category_id,
-            TS_RANK(cs.search_vector, _query) AS search_rank
+            r.search_rank
         FROM media.user_category uc
         INNER JOIN media.category_search cs
             ON uc.category_id = cs.category_id
             AND cs.search_vector @@ _query
+        INNER JOIN media.category xc
+            ON xc.id = uc.category_id
+        CROSS JOIN LATERAL
+        (
+            -- the rule is media.user_located_media's
+            SELECT xc.hide_locations AND NOT _is_admin AND xc.owner_id IS DISTINCT FROM _user_id AS is_hidden
+        ) h
+        CROSS JOIN LATERAL
+        (
+            -- by the same vector it was found with, or the order would tell
+            SELECT TS_RANK
+            (
+                CASE WHEN h.is_hidden THEN cs.search_vector_without_places ELSE cs.search_vector END,
+                _query
+            ) AS search_rank
+        ) r
         WHERE
             uc.user_id = _user_id
+            -- as well as the first, which is the one with an index and matches whatever
+            -- this does: a search only ever asks for words, never for their absence
+            AND (NOT h.is_hidden OR cs.search_vector_without_places @@ _query)
             -- here rather than on the rows that come back, so a page of 25 is still
             -- 25 of what was asked for.
             --
@@ -88,7 +109,7 @@ BEGIN
                 )
             )
         ORDER BY
-            TS_RANK(cs.search_vector, _query) DESC,
+            r.search_rank DESC,
             uc.category_id
         LIMIT _limit
         OFFSET _offset

@@ -46,6 +46,8 @@ public class WriteAccessTests
         ["create_category"] = new(Permissions.CategoryCreate, "media.create_category(@user, uuidv7(), 'new', '2001-01-02') = 0", NeedsSight: false),
 
         ["set_category_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_category_groups(@user, @category, @groups)) = 'applied'", OwnerMay: true),
+        // showing them, as its cover would refuse hiding
+        ["set_category_hide_locations"] = new(Permissions.CategoryShare, "media.set_category_hide_locations(@user, @category, FALSE) = 0", OwnerMay: true),
         ["get_category_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_category_groups(@user, @category)) = 0", OwnerMay: true),
         ["set_media_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_media_groups(@user, ARRAY[@media], @groups)) = 'applied'", OwnerMay: true),
         ["get_media_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_media_groups(@user, @media)) = 0", OwnerMay: true),
@@ -81,7 +83,7 @@ public class WriteAccessTests
         "set_landmark_classes", "set_location_metadata", "set_point_of_interest", "sync_faces", "sync_person_statuses", "sync_persons",
 
         // called only by other functions
-        "assign_location_place", "ensure_personal_group", "resolve_place", "use_sign_in_token"
+        "assign_location_place", "ensure_personal_group", "mark_access_changed", "resolve_place", "use_sign_in_token"
     ];
 
     public static TheoryData<string> Functions => [.. _rules.Keys];

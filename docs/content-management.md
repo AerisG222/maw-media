@@ -3,7 +3,8 @@
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
-(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), but no screens for either. The rest is proposed; what is settled and what still needs deciding is in section 9
+(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), and what had to change before strangers are let in
+(4.6, 4.8), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -65,8 +66,8 @@ Found by reading code and config. Only number 0 has been reproduced.
    this is minor, but it would also apply to disabled users.
 5. *Fixed.* `media.user.email` was not unique, and the match at sign-in was case sensitive.
    No reason for it was found in the history.
-6. **Search goes stale.** Only the publisher's import and the schema deploy refresh
-   `media.category_search`; the app's own role is not able to.
+6. **Search goes stale.** Only the publisher's import, the schema deploy and the nightly
+   maintenance timer refresh `media.category_search`; the app's own role is not able to.
 
 ---
 
@@ -161,6 +162,9 @@ media.share_link       (id, token_hash, token_encrypted, category_id, label, cre
                         join_group_id NULL)
 media.share_request    (category_id, group_id, requested_by, created,
                         decided_at, decided_by, approved)   -- done. PK is the first two
+
+media.category         + owner_id, hide_locations  -- done. sections 4.1, 4.6
+media.user             + access_changed            -- done. section 4.8
 
 media.category_submission, and category_group + can_contribute   -- section 4.10
 
@@ -384,8 +388,8 @@ What it would add is real: a new function that forgets the check would return no
 rather than everything. **A test gives most of that**: fail the build when a function
 reads content tables without going through the visibility views or a permission check,
 unless it is on a short list with a reason. A rough text search for exactly that, on
-2026-12-27, found three: `get_stats`, deliberate, and the two single gps functions,
-which check ownership themselves.
+2026-12-27, found three: `get_stats`, deliberate then and changed since (4.6), and the two
+single gps functions, which check ownership themselves.
 
 Revisit it if anything other than this api ever queries the database for a user.
 
@@ -716,19 +720,38 @@ whatever is shown to everybody signed in has to be looked at again. Visibility i
 up: somebody in one group sees that group's categories, and their places, people and
 search results follow from that. What does not follow from it:
 
-| shown today | effect on an invited friend | change |
+| shown until now | effect on an invited friend | change |
 |---|---|---|
-| stats, for the whole library (names of hidden categories are withheld) | they learn its size, year by year | count only what the caller can see, for everybody |
-| comments, on a photo shared with several groups | each group reads the other's comments and names | say so when sharing with a second group |
-| map and gps | they can see where Anna's photos were taken, home included | offer "hide locations" per category |
+| stats, for the whole library (names of hidden categories are withheld) | they learn its size, year by year | **done** - count only what the caller can see, for everybody |
+| comments, on a photo shared with several groups | each group reads the other's comments and names | say so when sharing with a second group: for the screens |
+| map and gps | they can see where Anna's photos were taken, home included | **done** - `PUT /categories/{id}/hide-locations` |
 
-The stats functions say in a comment that library wide totals are deliberate. That
-decision is reversed here, so the comments change with them.
+**Stats** are counted when asked, rather than read from a view refreshed each night. That
+costs about 0.7s for the whole library, nearly all of it adding up file sizes.
+
+**Hiding locations** hides them from everybody a category is shared with, but not from its
+owner or the admins. `media.user_located_media` is the one place that is decided, and
+everything that gives a location away goes through it:
+
+- coordinates, places and landmarks
+- the metadata of a photo, where `media.strip_locations` takes out every field that holds a
+  position or names a place. On the dev restore none was left in 32,498 located photos,
+  other than a camera naming its time zone
+- search: a town finds the category for its owner only, by a second search vector without
+  places in it. Hiding takes effect at once, without waiting for search to be refreshed
+
+A photo in two categories is located for whoever sees it through one that does not hide it.
+Whoever has `gps:edit` cannot change a location hidden from them: it would look missing.
+What this does not reach is what people write: a category's name, its comments, and a
+photo that shows where it is.
 
 **Place covers stay visible to everyone signed in.** They are chosen to have no people in
 them precisely so that they can be shared freely. Two things keep that true: the picker
-says so, for anyone else given `place:edit`, and a cover may only come from the library,
-so nobody can publish Anna's photo to everybody. Pending and disabled accounts are
+says so, for anyone else given `place:edit` (not yet: for the screens), and a cover may only
+come from the library, so nobody can publish Anna's photo to everybody. Nor may it come from
+a category that hides locations, as a cover says where it was taken; and a category with a
+photo that is a cover cannot start hiding them until another is chosen
+(`media.get_is_private`). Pending and disabled accounts are
 refused, which fixes problem 4 in section 1.
 
 ### 4.7 The story, end to end
@@ -755,7 +778,13 @@ This is also an integration test, run through the api as four different users.
 They learn of changes through `category.modified`. Adding a person to a group does not
 touch it, so Android would never fetch the older categories they gained, nor drop the
 ones they lost. This becomes routine once people run their own groups. `account-status`
-gains an `accessChanged` time; a client seeing a new value resyncs from scratch.
+has an `accessChanged` time; a client seeing a new value resyncs from scratch.
+
+The server's half is **done**: `media.mark_access_changed`, for joining or leaving a group and
+for losing a category. Being given one is not marked, as sharing it changes its `modified`.
+A single photo being restricted is not marked either, and does not change `modified`: a client
+that already has it keeps it until it next fetches that category. The clients have yet to use
+any of this.
 
 ### 4.9 View only links
 
@@ -1104,8 +1133,8 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - owners, personal groups and drafts (4.1, 4.2); making a category, and changing
    its name and date. Nobody's access changed: everything there was is in the library
 2. **done** - groups people own, and who an owner may share with, review included (4.3, 4.4)
-3. what changes once strangers are let in (4.6), which has to come before the next; and telling
-   syncing clients that what they may see has changed (4.8), as being added to a group does not
+3. **done** - what changes once strangers are let in (4.6), which has to come before the next; and
+   telling syncing clients that what they may see has changed (4.8). Android has yet to listen
 4. invitations (4.3)
 5. adding photos to a category, one's own or somebody else's, with approval (4.10). Search has
    to be refreshed from here on (section 1, problem 6): until then a renamed category is found

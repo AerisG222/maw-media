@@ -183,6 +183,14 @@ END
 $$;
 -- 2026-12-27 - end - categories can belong to somebody
 
+-- 2026-12-27 - begin - hide where photos were taken
+--
+-- from everybody the category is shared with, but not its owner or the admins.  who may see
+-- a location is media.user_located_media; docs/content-management.md, section 4.6.
+ALTER TABLE media.category
+ADD COLUMN IF NOT EXISTS hide_locations BOOLEAN NOT NULL DEFAULT FALSE;
+-- 2026-12-27 - end - hide where photos were taken
+
 GRANT SELECT, INSERT, UPDATE
 ON media.category
 TO maw_media;

@@ -282,7 +282,7 @@ public static class PlaceRoutes
             PlaceCoverOutcome.NoPublishableRendition =>
                 TypedResults.BadRequest("That media has no publishable rendition. Originals are never published."),
             PlaceCoverOutcome.MediaRestricted =>
-                TypedResults.BadRequest("That photo is restricted to fewer groups than its category, so it cannot be a cover everyone sees."),
+                TypedResults.BadRequest("That photo is not for everyone: it is restricted, belongs to somebody, or is in a category that hides locations. A cover is seen by everybody who is signed in."),
             _ => await Reread(repo, userId.Value, request, id, token)
         };
     }

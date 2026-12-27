@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MawMedia.Authorization.Claims;
 using MawMedia.Models;
 using MawMedia.Services.Abstractions;
+using MawMedia.ViewModels;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using static MawMedia.Routes.AccessAnswers;
@@ -33,6 +34,13 @@ public static class CategorySharingRoutes
             .WithName("category-remove-person")
             .WithSummary("Stop Sharing With a Person")
             .WithDescription("Leaves what they see through a group as it is")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapPut("/{id:guid}/hide-locations", SetHideLocations)
+            .WithName("category-hide-locations")
+            .WithSummary("Hide Locations")
+            .WithDescription("Says whether those a category is shared with can see where its photos were taken")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
@@ -77,6 +85,23 @@ public static class CategorySharingRoutes
         [FromRoute] Guid userId,
         CancellationToken token
     ) => SharingAnswer(await repo.SetCategoryPerson(Caller(user), id, userId, false, token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> SetHideLocations(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromBody] HideLocationsRequest request,
+        CancellationToken token
+    )
+    {
+        var outcome = await repo.SetHideLocations(Caller(user), id, request.Hide, token);
+
+        return outcome == AccessOutcome.InUse
+            ? TypedResults.Problem(
+                "One of these photos is the cover of a place, which shows everybody where it was taken. Choose another cover first.",
+                statusCode: StatusCodes.Status409Conflict)
+            : SharingAnswer(outcome);
+    }
 
     static async Task<Results<NoContent, ProblemHttpResult>> RequestShare(
         ISharingRepository repo,

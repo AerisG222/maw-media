@@ -77,10 +77,18 @@ BEGIN
             INSERT INTO media.user_group (user_id, group_id, created, created_by)
             VALUES (_target_user_id, _admin_group_id, NOW(), _user_id)
             ON CONFLICT DO NOTHING;
+
+            IF FOUND THEN
+                PERFORM media.mark_access_changed(ARRAY[_target_user_id]);
+            END IF;
         ELSIF _admin_role_id = ANY(_before) THEN
             DELETE FROM media.user_group ug
             WHERE ug.user_id = _target_user_id
                 AND ug.group_id = _admin_group_id;
+
+            IF FOUND THEN
+                PERFORM media.mark_access_changed(ARRAY[_target_user_id]);
+            END IF;
         END IF;
     END IF;
 

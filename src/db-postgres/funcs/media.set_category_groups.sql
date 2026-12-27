@@ -45,8 +45,7 @@
 -- incrementally on it (media.get_categories, _modified_after): a user newly
 -- granted the category would otherwise never receive it, its timestamp being
 -- older than their last sync.  a user who *loses* the category simply stops
--- receiving it - a client that cached it keeps showing it until it resyncs, which
--- is a limit of incremental sync rather than something this can fix.
+-- receiving it, so they are told to start over: media.mark_access_changed.
 CREATE OR REPLACE FUNCTION media.set_category_groups
 (
     _user_id UUID,
@@ -63,6 +62,7 @@ AS $$
 DECLARE
     _before UUID[];
     _personal UUID[];
+    _viewers UUID[];
 BEGIN
     IF NOT media.can_change_category(_user_id, _category_id, 'category:share') THEN
         RETURN QUERY
@@ -188,6 +188,8 @@ BEGIN
     FROM media.category_group cg
     WHERE cg.category_id = _category_id;
 
+    _viewers := ARRAY(SELECT uc.user_id FROM media.user_category uc WHERE uc.category_id = _category_id);
+
     DELETE FROM media.category_group cg
     WHERE cg.category_id = _category_id
         AND cg.group_id <> ALL(_group_ids);
@@ -213,6 +215,21 @@ BEGIN
             WHERE cg.category_id = _category_id
                 AND cg.group_id = g.id
         );
+
+    PERFORM media.mark_access_changed
+    (
+        ARRAY
+        (
+            SELECT v.id
+            FROM UNNEST(_viewers) AS v(id)
+
+            EXCEPT
+
+            SELECT uc.user_id
+            FROM media.user_category uc
+            WHERE uc.category_id = _category_id
+        )
+    );
 
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
     SELECT

@@ -86,14 +86,17 @@ public static class AuthRoutes
         return group;
     }
 
-    static Results<Ok<UserStatus>, ForbidHttpResult> GetAccountState(
-        ClaimsPrincipal user
+    static async Task<Results<Ok<UserStatus>, ForbidHttpResult>> GetAccountState(
+        IAuthRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
     )
     {
         return TypedResults.Ok(new UserStatus(
             user.GetUserStatus(),
             user.GetIsAdmin(),
-            user.GetPermissions()
+            user.GetPermissions(),
+            user.GetMediaUserId() is { } userId ? await repo.GetAccessChanged(userId, token) : null
         ));
     }
 

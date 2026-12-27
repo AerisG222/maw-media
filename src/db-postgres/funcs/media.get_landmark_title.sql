@@ -1,5 +1,5 @@
 -- a landmark's wikipedia title, if the caller may open its summary: only when
--- it is listed on some media they can see (media.media_landmark).  null
+-- it is listed on some media they can see the location of (media.media_landmark).  null
 -- otherwise, for a landmark that does not exist and one they may not see alike.
 --
 -- the api fetches the summary with this title, never one from the request, so
@@ -17,7 +17,7 @@ AS $$
     WHERE ml.landmark_id = _landmark_id
         AND EXISTS (
             SELECT 1
-            FROM media.user_media um
+            FROM media.user_located_media um
             WHERE um.media_id = ml.media_id
                 AND um.user_id = _user_id
         )

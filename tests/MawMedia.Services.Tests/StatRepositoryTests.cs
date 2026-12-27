@@ -19,9 +19,9 @@ public class StatRepositoryTests
 
     public static TheoryData<Guid, int> GetStatsData => new()
     {
-        { Guid.CreateVersion7(),  2 },
+        { Guid.CreateVersion7(),  0 },
         { Constants.USER_ADMIN,   2 },
-        { Constants.USER_JOHNDOE, 2 }
+        { Constants.USER_JOHNDOE, 1 }
     };
 
     [Theory]
@@ -36,24 +36,52 @@ public class StatRepositoryTests
         Assert.Equal(expectedCount, result.Count());
     }
 
-    public static TheoryData<Guid, short, int, string> GetStatsForYearData => new()
+    public static TheoryData<Guid, short, string[]> GetStatsForYearData => new()
     {
-        { Guid.CreateVersion7(),  2022, 1, "Other" },
-        { Constants.USER_ADMIN,   2022, 1, Constants.CATEGORY_NATURE.Name },
-        { Constants.USER_JOHNDOE, 2022, 1, "Other" }
+        { Guid.CreateVersion7(),  2022, [] },
+        { Constants.USER_ADMIN,   2022, [Constants.CATEGORY_NATURE.Name] },
+        { Constants.USER_JOHNDOE, 2022, [] },
+        { Constants.USER_JOHNDOE, 2023, [Constants.CATEGORY_TRAVEL.Name] }
     };
 
     [Theory]
     [MemberData(nameof(GetStatsForYearData))]
-    public async Task GetStatsForYear(Guid userId, short year, int expectedCount, string expectedCategoryName)
+    public async Task GetStatsForYear(Guid userId, short year, string[] expectedCategories)
     {
         var repo = GetRepo();
 
         var result = await repo.GetStatsForYear(userId, year, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
-        Assert.Equal(expectedCount, result.Count());
-        Assert.Equal(result.First().CategoryName, expectedCategoryName);
+        Assert.Equal(expectedCategories, result.Select(r => r.CategoryName));
+    }
+
+    // a photo restricted to others is not in the count of a category that is seen
+    [Fact]
+    public async Task CountsOnlyWhatTheCallerSees()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        async Task<(long Media, decimal Bytes)> ForYear(Guid userId)
+        {
+            var row = Assert.Single(await GetRepo().GetStatsForYear(userId, 2001, token));
+
+            var photos = Assert.Single(row.MediaTypeStats);
+
+            Assert.Equal((u.Category, "photo"), (row.CategoryId!.Value, photos.MediaType));
+
+            return (photos.MediaCount, photos.FileSize);
+        }
+
+        Assert.Equal((4, 4m), await ForYear(u.Admin));
+        Assert.Equal((3, 3m), await ForYear(u.Friend));
+        Assert.Empty(await GetRepo().GetStatsForYear(u.Outsider, 2001, token));
+
+        var total = Assert.Single(await GetRepo().GetStats(u.Friend, token));
+
+        Assert.Equal((2001, 1L, 3L), ((int)total.Year, total.CategoryCount, Assert.Single(total.MediaTypeStats).MediaCount));
+        Assert.Empty(await GetRepo().GetStats(u.Outsider, token));
     }
 
     // through the service account, so a table or view it cannot read fails here, and
@@ -75,7 +103,7 @@ public class StatRepositoryTests
         );
         Assert.True(result.Database.Bytes > 0);
         Assert.Contains(result.Database.Tables, t => t.Name == "media" && t.Bytes > 0);
-        Assert.Contains(result.Database.Tables, t => t.Name == "category_stats");
+        Assert.Contains(result.Database.Tables, t => t.Name == "category_search");
     }
 
     [Fact]

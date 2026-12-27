@@ -122,6 +122,9 @@ public sealed class AuthRepository
         return BuildUserState(userStateRecord);
     }
 
+    public async Task<Instant?> GetAccessChanged(Guid userId, CancellationToken token = default) =>
+        await ExecuteScalar<Instant?>("SELECT access_changed FROM media.user WHERE id = @userId;", new { userId }, token);
+
     static IUserState BuildUserState(UserStateRecord? userStateRecord)
     {
         if (userStateRecord == null)

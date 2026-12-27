@@ -344,7 +344,71 @@ public class SharingTests
         Assert.Empty(await conn.QueryAsync<Guid>("SELECT id FROM media.get_people(@user);", new { user = u.Friend }));
     });
 
+    // ------------------------------------------------------------------ telling clients that sync
+
+    // joining a group brings categories older than their last sync, and leaving takes some away
+    [Fact]
+    public async Task JoiningOrLeavingAGroupTellsTheMemberToStartOver() => await Run(async (conn, u, _) =>
+    {
+        var group = await CreateGroup(conn, u.Friend);
+        Assert.Equal([], await Told(conn, u));
+
+        await Do(conn, "add_group_member", u.Friend, group, u.Both);
+        Assert.Equal([u.Both], await Told(conn, u));
+
+        // nothing changed, so nothing is said
+        await Do(conn, "add_group_member", u.Friend, group, u.Both);
+        Assert.Equal([], await Told(conn, u));
+
+        await Do(conn, "remove_group_member", u.Friend, group, u.Both);
+        Assert.Equal([u.Both], await Told(conn, u));
+
+        await Do(conn, "add_group_member", u.Friend, group, u.Both);
+        await Told(conn, u);
+        await conn.ExecuteScalarAsync<int>("SELECT media.delete_own_group(@user, @group);", new { user = u.Friend, group });
+        Assert.Equal([u.Both], await Told(conn, u));
+
+        await conn.ExecuteAsync("SELECT media.set_user_groups(@admin, @user, ARRAY[@group]);", new { admin = u.Admin, user = u.Outsider, group = u.FriendGroup });
+        Assert.Equal([u.Outsider], await Told(conn, u));
+    });
+
+    // gaining one is told by its modified
+    [Fact]
+    public async Task OnlyThoseWhoLoseACategoryAreToldToStartOver() => await Run(async (conn, u, category) =>
+    {
+        var one = await CreateGroup(conn, u.Friend, "one");
+        var two = await CreateGroup(conn, u.Friend, "two");
+        await Do(conn, "add_group_member", u.Friend, one, u.Both);
+        await Do(conn, "add_group_member", u.Friend, two, u.Both);
+        await Told(conn, u);
+
+        await Share(conn, u.Friend, category, one);
+        Assert.Equal([], await Told(conn, u));
+
+        // still seen, through the other
+        await Share(conn, u.Friend, category, two);
+        Assert.Equal([], await Told(conn, u));
+
+        await Share(conn, u.Friend, category);
+        Assert.Equal([u.Both], await Told(conn, u));
+
+        await SetPerson(conn, u.Friend, category, u.Both, true);
+        Assert.Equal([], await Told(conn, u));
+
+        await SetPerson(conn, u.Friend, category, u.Both, false);
+        Assert.Equal([u.Both], await Told(conn, u));
+    });
+
     // ------------------------------------------------------------------ helpers
+
+    // who has been told to start over since this was last asked
+    static async Task<List<Guid>> Told(NpgsqlConnection conn, Universe u) =>
+        (await conn.QueryAsync<Guid>(
+            """
+            WITH told AS (SELECT id FROM media.user WHERE id = ANY(@users) AND access_changed IS NOT NULL)
+            UPDATE media.user x SET access_changed = NULL FROM told WHERE told.id = x.id RETURNING x.id;
+            """,
+            new { users = (Guid[])[u.Admin, u.Friend, u.Both, u.Outsider] })).ToList();
 
     // the functions that take two ids after the caller's
     static Task<AccessOutcome> Do(NpgsqlConnection conn, string function, Guid user, Guid first, Guid second) =>

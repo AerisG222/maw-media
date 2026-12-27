@@ -43,6 +43,8 @@ BEGIN
         SELECT _user_id, 'group.add_member', 'group', _group_id, JSONB_BUILD_OBJECT('userId', u.id, 'name', u.name)
         FROM media.user u
         WHERE u.id = _member_id;
+
+        PERFORM media.mark_access_changed(ARRAY[_member_id]);
     END IF;
 
     RETURN 0;

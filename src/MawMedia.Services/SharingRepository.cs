@@ -58,8 +58,13 @@ public sealed class SharingRepository
         var groups = await Query<SharingGroup>("SELECT * FROM media.get_category_sharing(@userId, @categoryId);", new { userId, categoryId }, token);
         var people = await Query<SharedPerson>("SELECT * FROM media.get_category_people(@userId, @categoryId);", new { userId, categoryId }, token);
 
-        return new CategorySharing(groups.ToList(), people.ToList());
+        var hideLocations = await ExecuteScalar<bool>("SELECT hide_locations FROM media.category WHERE id = @categoryId;", new { categoryId }, token);
+
+        return new CategorySharing(groups.ToList(), people.ToList(), hideLocations);
     }
+
+    public async Task<AccessOutcome> SetHideLocations(Guid userId, Guid categoryId, bool hide, CancellationToken token = default) =>
+        await Run("SELECT media.set_category_hide_locations(@userId, @categoryId, @hide);", new { userId, categoryId, hide }, token);
 
     public async Task<AccessOutcome> SetCategoryPerson(Guid userId, Guid categoryId, Guid personId, bool shared, CancellationToken token = default) =>
         await Run("SELECT media.set_category_person(@userId, @categoryId, @personId, @shared);", new { userId, categoryId, personId, shared }, token);

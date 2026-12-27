@@ -1,7 +1,7 @@
 # Media Restrictions
 
 Status: **complete.** Known gaps are listed in section 5.
-Last updated: 2026-12-27 (roles renamed to groups, and identified by id; `category:share` rather than admins only; owners of a photo)
+Last updated: 2026-12-27 (stats count only what is seen; roles renamed to groups, and identified by id; `category:share` rather than admins only; owners of a photo)
 
 Lets an admin, or anybody with the `category:share` permission, hide individual photos in a category from some of the groups that
 can see the category - "these few are for admin, not friend" - without moving them
@@ -191,10 +191,11 @@ does not say "video" when its only video is hidden.
 
 These reveal *that* hidden media exist - counts and words, never images:
 
-- Stats (`/stats`) count restricted media in their totals.
 - Category search (`media.category_search`) indexes comments, person names and
   location text from restricted media, so a category can match a term that only
   appears on a hidden photo.
+
+Stats counted them too, until 2026-12-27: they now count only what the caller can see.
 
 A category can never be emptied by restrictions for someone who can see it: its
 teaser cannot be restricted, so at least that one media always remains.

@@ -260,7 +260,6 @@ function main() {
 
     header "views"
     queue "views/media.category_search.sql"
-    queue "views/media.category_stats.sql"
     queue "views/media.file_detail.sql"
     queue "views/media.media_detail.sql"
     queue "views/media.media_exif_gps.sql"
@@ -270,6 +269,7 @@ function main() {
     queue "views/media.user_category.sql"
     queue "views/media.user_media.sql"
     queue "views/media.user_face.sql"
+    queue "views/media.user_located_media.sql"
     queue "views/media.user_location.sql"
     queue "views/media.landmark_class_hidden.sql"
     queue "views/media.landmark_class_gone.sql"
@@ -285,6 +285,8 @@ function main() {
     queue "seed/media.role.sql"
 
     header "functions"
+    # sql rather than plpgsql, so checked when it is made: before what is written in sql too
+    queue "funcs/media.get_is_private.sql"
     queue "funcs/media.add_comment.sql"
     queue "funcs/media.add_group_member.sql"
     queue "funcs/media.assign_all_location_places.sql"
@@ -400,6 +402,7 @@ function main() {
     queue "funcs/media.get_user_state.sql"
     queue "funcs/media.get_visible_person_count.sql"
     queue "funcs/media.has_permission.sql"
+    queue "funcs/media.mark_access_changed.sql"
     queue "funcs/media.merge_places.sql"
     queue "funcs/media.normalize_place_name.sql"
     queue "funcs/media.reject_sign_in.sql"
@@ -411,6 +414,7 @@ function main() {
     queue "funcs/media.resolve_place.sql"
     queue "funcs/media.search_categories.sql"
     queue "funcs/media.set_category_groups.sql"
+    queue "funcs/media.set_category_hide_locations.sql"
     queue "funcs/media.set_category_person.sql"
     queue "funcs/media.set_category_teaser.sql"
     queue "funcs/media.set_clan_persons.sql"
@@ -427,6 +431,7 @@ function main() {
     queue "funcs/media.set_user_disabled.sql"
     queue "funcs/media.set_user_groups.sql"
     queue "funcs/media.set_user_roles.sql"
+    queue "funcs/media.strip_locations.sql"
     queue "funcs/media.sync_faces.sql"
     queue "funcs/media.sync_person_statuses.sql"
     queue "funcs/media.sync_persons.sql"

@@ -52,6 +52,7 @@ erDiagram
         TIMESTAMPTZ disabled_at "nullable"
         UUID disabled_by FK "nullable"
         BOOLEAN is_primary_admin "at most one"
+        TIMESTAMPTZ access_changed "nullable, tells syncing clients to start over"
     }
 
     group {

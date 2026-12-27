@@ -40,7 +40,10 @@ public sealed record CategorySharing(
     IReadOnlyList<SharingGroup> Groups,
 
     // shared with by themselves.  never its owner, who always sees it
-    IReadOnlyList<SharedPerson> People
+    IReadOnlyList<SharedPerson> People,
+
+    // from everybody but its owner and the admins
+    bool HideLocations
 );
 
 public sealed record SharingGroup(

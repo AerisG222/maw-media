@@ -71,8 +71,8 @@
 -- and city pages flat, the asset check +0.3ms, the face check +0.6ms, and random
 -- media +8-10ms - with 50 media restricted as with none.
 --
--- the CASCADE drops media.user_face and media.user_location, which are rebuilt
--- on it - deploy.sh queues them immediately after this file for that reason.
+-- the CASCADE drops media.user_face, media.user_located_media and media.user_location, which
+-- are rebuilt on it - deploy.sh queues them immediately after this file for that reason.
 DROP VIEW IF EXISTS media.user_media CASCADE;
 
 CREATE OR REPLACE VIEW media.user_media AS

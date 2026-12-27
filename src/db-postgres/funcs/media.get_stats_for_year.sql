@@ -1,3 +1,7 @@
+-- how much there is in each category of a year, of what the caller can see.
+--
+-- 2026-12-27 - categories the caller cannot see used to be added up as 'Other', with no id.
+-- they are left out now, for the reason media.get_stats gives.
 CREATE OR REPLACE FUNCTION media.get_stats_for_year
 (
     _user_id UUID,
@@ -14,47 +18,45 @@ RETURNS TABLE
 )
 AS $$
 BEGIN
-    -- deliberately counts the whole library, including categories the caller
-    -- cannot see: the stats page shows the size of the collection, not the
-    -- caller's slice of it.  what keeps this from being a leak is that an
-    -- inaccessible category contributes only its numbers - its name and id are
-    -- replaced by the 'Other' plug (category_id NULL) so the totals still add up.
-    -- a change that would expose an inaccessible category's name or id *is* a
-    -- leak; filtering the totals down to user_category is not a fix.
     RETURN QUERY
-    WITH cat_stats AS
+    WITH visible AS MATERIALIZED
     (
         SELECT
-            uc.category_id,
-            CASE
-                WHEN uc.category_id IS NULL THEN 'Other'
-                ELSE cs.category_name
-                END AS category_name,
-            cs.media_type,
-            cs.media_count,
-            cs.file_size,
-            cs.duration
-        FROM media.category_stats cs
-        LEFT OUTER JOIN media.user_category uc
-            ON uc.category_id = cs.category_id
-            AND uc.user_id = _user_id
-        WHERE cs.year = _year
+            c.id,
+            c.name,
+            um.media_id
+        FROM media.category c
+        INNER JOIN media.user_media um
+            ON um.category_id = c.id
+        WHERE c.year = _year
+            AND um.user_id = _user_id
     )
     SELECT
-        cs.category_id,
-        cs.category_name,
-        cs.media_type,
-        SUM(cs.media_count) AS media_count,
-        SUM(cs.file_size) AS file_size,
-        SUM(cs.duration) AS duration
-    FROM cat_stats cs
+        v.id,
+        v.name,
+        t.code,
+        COUNT(1),
+        COALESCE(SUM(s.bytes), 0),
+        COALESCE(SUM(m.duration), 0)::REAL
+    FROM visible v
+    INNER JOIN media.media m
+        ON m.id = v.media_id
+    INNER JOIN media.type t
+        ON t.id = m.type_id
+    CROSS JOIN LATERAL
+    (
+        SELECT SUM(f.bytes) AS bytes
+        FROM media.file f
+        WHERE f.media_id = v.media_id
+    ) s
     GROUP BY
-        cs.category_id,
-        cs.category_name,
-        cs.media_type
-    ORDER BY cs.category_name;
-
-
+        v.id,
+        v.name,
+        t.code
+    ORDER BY
+        v.name,
+        v.id,
+        t.code;
 END;
 $$ LANGUAGE plpgsql;
 

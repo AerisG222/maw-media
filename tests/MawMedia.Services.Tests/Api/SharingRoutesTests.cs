@@ -55,6 +55,35 @@ public class SharingRoutesTests
     }
 
     [Fact]
+    public async Task AnOwnerHidesLocationsAndAMemberIsToldToStartOver()
+    {
+        var u = await Setup();
+        using var owner = Client(u.FriendExternalId, ApiScopes.MediaWrite);
+        using var member = Client(u.AdminExternalId, ApiScopes.MediaRead);
+        using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
+
+        var category = await Post(owner, "categories", new { name = u.Tag, effectiveDate = "2027-07-04" });
+        Assert.False((await Get<CategorySharing>(owner, $"categories/{category}/sharing")).HideLocations);
+        Assert.Equal(HttpStatusCode.NoContent, await Send(owner, HttpMethod.Put, $"categories/{category}/hide-locations", new { hide = true }));
+        Assert.True((await Get<CategorySharing>(owner, $"categories/{category}/sharing")).HideLocations);
+
+        // one of the photos here is a cover
+        Assert.Equal(HttpStatusCode.NotFound, await Send(owner, HttpMethod.Put, $"categories/{u.Category}/hide-locations", new { hide = true }));
+        Assert.Equal(HttpStatusCode.Conflict, await Send(admin, HttpMethod.Put, $"categories/{u.Category}/hide-locations", new { hide = true }));
+
+        Assert.Null((await Get<UserStatus>(member, "auth/account-status")).AccessChanged);
+
+        var group = await Post(owner, "groups", new { name = "hiking friends" });
+        await using (var conn = _fixture.SetupDataSource.CreateConnection())
+        {
+            await conn.ExecuteAsync("INSERT INTO media.user_group (user_id, group_id, created, created_by) VALUES (@friend, @group, NOW(), @friend);", new { friend = u.Friend, group = u.AdminGroup });
+        }
+        Assert.Equal(HttpStatusCode.NoContent, await Send(owner, HttpMethod.Put, $"groups/{group}/members/{u.Admin}"));
+
+        Assert.NotNull((await Get<UserStatus>(member, "auth/account-status")).AccessChanged);
+    }
+
+    [Fact]
     public async Task ASiteGroupIsAskedForAndAnAdminDecides()
     {
         var u = await Setup();

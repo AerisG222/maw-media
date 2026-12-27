@@ -109,6 +109,15 @@ END
 $$;
 -- 2026-12-27 - end - disabled users, and the primary admin
 
+-- 2026-12-27 - begin - tell clients that sync when to start over
+--
+-- when what this user may see last changed in a way that category.modified does not say: they
+-- joined or left a group, or a category stopped being shared with them.  null if it never
+-- has.  written by media.mark_access_changed only.
+ALTER TABLE media.user
+ADD COLUMN IF NOT EXISTS access_changed TIMESTAMPTZ;
+-- 2026-12-27 - end - tell clients that sync when to start over
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.user
 TO maw_media;

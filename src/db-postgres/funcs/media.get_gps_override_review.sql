@@ -21,7 +21,7 @@
 -- 0, 0 is what a camera writes when it has no fix, so it is not a recorded location -
 -- as in media.media_inaccurate_location.
 --
--- only what the caller can see, through media.user_media like every other read:
+-- only what the caller can see the location of, through media.user_located_media:
 -- anything else could not be opened to be put right.  no rows for anyone
 -- without gps:edit.
 CREATE OR REPLACE FUNCTION media.get_gps_override_review
@@ -58,7 +58,7 @@ BEGIN
             ol.id AS override_id,
             -- null unless there is both a recorded location and an override
             media.distance_meters(rl.latitude, rl.longitude, ol.latitude, ol.longitude) AS meters
-        FROM media.user_media um
+        FROM media.user_located_media um
         INNER JOIN media.media m
             ON m.id = um.media_id
         LEFT OUTER JOIN media.location rl

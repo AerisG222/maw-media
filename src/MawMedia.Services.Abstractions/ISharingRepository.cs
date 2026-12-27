@@ -24,6 +24,9 @@ public interface ISharingRepository
     Task<CategorySharing?> GetCategorySharing(Guid userId, Guid categoryId, CancellationToken token = default);
     Task<AccessOutcome> SetCategoryPerson(Guid userId, Guid categoryId, Guid personId, bool shared, CancellationToken token = default);
 
+    // from those it is shared with.  InUse if one of its photos is the cover of a place
+    Task<AccessOutcome> SetHideLocations(Guid userId, Guid categoryId, bool hide, CancellationToken token = default);
+
     // asking an admin to let a site group see it, and their answer
     Task<AccessOutcome> RequestShare(Guid userId, Guid categoryId, Guid groupId, CancellationToken token = default);
     Task<AccessOutcome> CancelShareRequest(Guid userId, Guid categoryId, Guid groupId, CancellationToken token = default);
