@@ -82,6 +82,17 @@ END
 $$;
 -- 2026-12-27 - end - turning a sign-in away
 
+-- 2026-12-27 - begin - sign-ins the user has not confirmed
+--
+-- set when a sign-in is added to somebody who already had one, however that came about.
+-- they are told of it when they next sign in another way, and it is cleared when they say
+-- it was them.  until then it signs in like any other, but may not add, confirm or remove
+-- another: somebody who got their own account added could otherwise hide that, or shut the
+-- person out.
+ALTER TABLE media.external_identity
+ADD COLUMN IF NOT EXISTS unconfirmed BOOLEAN NOT NULL DEFAULT FALSE;
+-- 2026-12-27 - end - sign-ins the user has not confirmed
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.external_identity
 TO maw_media;

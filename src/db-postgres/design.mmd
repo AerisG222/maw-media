@@ -28,6 +28,18 @@ erDiagram
         TEXT picture
         TIMESTAMPTZ rejected_at "nullable"
         UUID rejected_by FK "nullable"
+        BOOLEAN unconfirmed "added, and not yet confirmed by the user"
+    }
+
+    sign_in_token {
+        UUID id PK
+        TEXT kind "link or code"
+        BYTEA token_hash UK
+        UUID user_id FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ expires
+        TIMESTAMPTZ used_at "nullable"
     }
 
     user {
@@ -410,6 +422,8 @@ erDiagram
     role ||--o{ user_role : "role_id"
     user ||--o{ user_role : "created_by"
     user ||--o{ audit_event : "user_id"
+    user ||--o{ sign_in_token : "user_id"
+    user ||--o{ sign_in_token : "created_by"
 
     %% categories
     user ||--o{ category : "created_by"
@@ -478,7 +492,7 @@ erDiagram
     classDef people   fill:#4a2626,stroke:#bf616a,color:#eceff4
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
-    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event access
+    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event,sign_in_token access
     class category,category_group,category_favorite,category_media category
     class type,scale,media,file,media_group,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place

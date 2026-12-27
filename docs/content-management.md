@@ -1,8 +1,8 @@
 # Content Management
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
-and the email match fix (3.10). Of phase 2, managing users is built, api and screens (3.6 to 3.8), and
-second sign-ins are not. The rest is proposed; what is settled and what still needs deciding is in section 9
+and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
+second sign-ins (3.10). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -152,7 +152,8 @@ media.user_role     -> media.user_group       role_id -> group_id
 media.category_role -> media.category_group   role_id -> group_id
 media.media_role    -> media.media_group      role_id -> group_id
 
-media.invitation       (id, token_hash, group_id NULL, for_user_id NULL, created_by, created, expires,
+media.sign_in_token    (id, kind, token_hash, user_id, created, created_by, expires, used_at)   -- done. section 3.10
+media.invitation       (id, token_hash, group_id NULL, created_by, created, expires,
                         email, revoked_at, accepted_at, accepted_by)
 media.share_link       (id, token_hash, token_encrypted, category_id, label, created_by,
                         created, expires NULL, revoked_at, last_used,
@@ -166,7 +167,7 @@ media.user             + disabled_at, disabled_by   -- done
                        + is_primary_admin BOOLEAN   -- done. partial unique index: at most one
                        + unique index on LOWER(email)   -- done
 
-media.external_identity + issuer                    -- unique on (issuer, external_id)
+media.external_identity + unconfirmed               -- done. section 3.10
                         + rejected_at, rejected_by  -- done. keeps the pending list clean
 
 media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
@@ -186,7 +187,8 @@ media.audit_event      (id, created, user_id, action, subject_type, subject_id, 
   several people can change access, "who did this?" needs an answer. So far it records
   sharing a category, restricting a photo, and a sign-in matched by email. The api can add
   to it, but not change or remove what is there.
-- `issuer` on `external_identity` comes with second sign-ins, which first need it.
+- `external_identity` gets no `issuer` yet. While there is one provider every row would hold
+  the same value, so it can be added and filled in when a second is first considered.
 
 The primary admin is set by hand. The others are done from the Users screen (3.8), and are
 here for when it cannot be reached:
@@ -318,15 +320,16 @@ Done:
 A refusal says why, in words meant to be shown. Members are changed on the user, not on the
 group or role, so that there is one way to do it.
 
-With second sign-ins (section 3.10):
+For sign-ins (section 3.10), also done:
 
 | | |
 |---|---|
-| `POST /access/users` | create somebody with groups and roles, and answer with a link for them to claim it |
-| `POST /access/users/{id}/sign-in-link` | a link that adds a new sign-in to an existing user |
-| `DELETE /access/users/{id}/identities` | remove one of their sign-ins |
-| `GET`, `DELETE /auth/sign-ins` | your own sign-ins |
-| `POST /auth/sign-ins/start`, `/complete` | add another to your own account |
+| `POST /access/users` | set somebody up with groups and roles, before they have signed in |
+| `POST /access/users/{id}/sign-in-link` | a link that adds a sign-in to a user. Shown only this once |
+| `POST /access/users/{id}/sign-ins/remove` | remove one of their sign-ins |
+| `GET /auth/sign-ins`, `POST .../confirm`, `.../remove` | your own |
+| `POST /auth/sign-ins/start` | a code for adding another to your own account; takes the id token of having just signed in |
+| `POST /auth/sign-ins/preview`, `.../complete` | whose account a link or code is for, and using it |
 
 Pending identities are named in the request body, not the path: Auth0 ids contain `|`.
 `/access` is for running the site. Own groups have their own routes, in section 4.3.
@@ -341,6 +344,8 @@ The area opens to anyone holding `user:manage`, who sees only these three pages.
   find an empty site. Most people need only a group; roles are for those who help run things.
 - **A user** opens over the list: groups ("can see") and roles ("can do") side by side, their
   sign-ins, disable, and recent changes. What they own and who invited them come with phase 4.
+- **Add a user** sets somebody up, then opens them, to make the link they get in with.
+- **Settings, Sign-in** is everybody's: their own sign-ins, and adding another.
 - **Site groups** - members, and how much is shared with each. An admin can make, rename and
   delete them. Groups people own are to be listed apart, once there are any.
 - **Roles** - who holds each and what it allows.
@@ -423,50 +428,76 @@ INNER JOIN media.external_identity ei ON ei.user_id = u.id
 GROUP BY u.id HAVING COUNT(*) > 1;
 ```
 
-**In phase 2: never match by email.** A sign-in is attached to a user in only four ways:
+**Since phase 2: never by email at all.** A sign-in is attached to a user in only four ways:
 
-1. accepting an invitation or join link, which creates a new user
+1. accepting an invitation or join link, which creates a new user (phase 4)
 2. **the person adding it themselves**, by signing in to both accounts (below)
-3. opening a **sign-in link** for an existing user, which works once and for an hour
-   (`invitation.for_user_id`). An admin makes one for somebody who can no longer sign in at
-   all, *after checking by some other means that it is them*
+3. opening a **sign-in link** for an existing user: one set up ahead of time, or one who can
+   no longer sign in at all. Whoever makes it has to *check by some other means that it is
+   them*. It works once and for an hour, or a week for a user nobody ever signed in as
 4. an admin attaching one from the pending list. If its address matches an existing user
    the screen says so, as a warning rather than a suggestion
 
-**Adding a second sign-in yourself.** Having several sign-ins for one user was the reason
-`external_identity` was made, and matching by email was a shortcut to it. The safe version
-asks for proof of both accounts, rather than taking the address as proof:
+So a user set up ahead of time who has not signed in yet needs a link, or to be attached
+once they appear in the pending list. To find them:
 
-1. Signed in as usual, the person chooses "add another way to sign in", and signs in
-   *again* with the account they have.
+```sql
+SELECT u.name, u.email FROM media.user u
+WHERE NOT EXISTS (SELECT 1 FROM media.external_identity ei WHERE ei.user_id = u.id);
+```
+
+Links and codes are in `media.sign_in_token`, not with invitations as first planned.
+Whoever uses one *becomes* that user, which an invitation must never do. A link also stops
+working when whoever made it may no longer manage the user, or a manager could keep one
+until its user is made an admin.
+
+**Adding a second sign-in yourself.** Having several sign-ins for one user was the reason
+`external_identity` was made, and matching by email was a shortcut to it. This asks for
+proof of both accounts, rather than taking the address as proof:
+
+1. Signed in as usual, the person chooses "add another way to sign in" in the settings, and
+   signs in *again* with the account they have.
 2. The api issues a one time code for that user, good for 10 minutes and one use.
 3. The app sends them to sign in with the second account.
-4. It shows both - "add Google, anna@... to your account Anna?" - and on yes sends the
-   code, as the second account. The api attaches that sign-in to the code's user.
+4. It names both and asks. On yes it sends the code, as the second account, and the api
+   attaches that sign-in to the code's user.
+5. The next time they sign in the old way, they are asked whether it was them.
 
 The details that make it safe:
 
 - *Signing in again at the start* stops somebody at an unlocked computer from quietly
-  adding their own account, which would let them back in for good. The api checks when
-  the sign-in really happened (`auth_time`); a recently renewed token proves nothing.
-- *The code stays in that browser*, and is never a link. Otherwise Anna could be tricked
-  into attaching her account to somebody else's, and then uploading her photos to them.
-  Naming both accounts before confirming is the second guard.
-- A sign-in that already belongs to a user, or was rejected, is refused. Users are never
-  merged this way, and disabled ones cannot do it.
-- The addition is audited, and shown the next time the person signs in any other way.
-- People can remove their own sign-ins too, though never the last.
+  adding their own account, which would let them back in for good. The access token does not
+  say when that was, so the app sends the id token too, and the api checks its signature,
+  that it is for the same person and app, and `auth_time` (`RecentSignIn.cs`).
+- **That has a limit.** Auth0 cannot make Google ask for a password again. If Google is
+  still signed in on that computer, it may let anybody there through.
+- *So the person is told.* A sign-in added to somebody who already had one is `unconfirmed`
+  until they say, from another, that it is theirs. Until then it signs in like any other, but
+  may not add, confirm or remove sign-ins, so it can neither hide itself nor shut them out.
+- *The code stays in that browser*, and does not work as a link. Otherwise Anna could be
+  tricked into attaching her account to somebody else's, and then uploading her photos to
+  them. Naming both accounts before confirming is the second guard.
+- A sign-in that already belongs to a user is refused, as is one that was turned away unless
+  it comes with a link. Users are never merged this way, and disabled ones cannot do it.
+- People can remove their own sign-ins too, though never the last. An admin can remove the
+  last, and then send a link. Every change is audited.
 
-It only works while the first account still does. So offer it early, on the settings
-page, and before anyone needs it; afterwards only an admin can help.
-
-After that, email is only something to display. Every change to sign-ins is audited, and
-shown to the user when they next sign in.
+It only works while the first account still does. So it is best done early; afterwards only
+an admin can help. After that, email is only something to display.
 
 Also:
 
-- **The primary admin should add a second sign-in as soon as this exists**, since nobody else can recover them.
-  Failing both, the way back is a documented statement run on the server.
+- **The primary admin should add a second sign-in now that this exists**, since nobody else
+  can recover them. Failing both, sign in with any account, so that it is waiting, and run
+  this on the server:
+
+  ```sql
+  UPDATE media.external_identity
+  SET user_id = (SELECT id FROM media.user WHERE is_primary_admin),
+      rejected_at = NULL, rejected_by = NULL, unconfirmed = FALSE
+  WHERE external_id = '...' AND user_id IS NULL;
+  ```
+
 - Admins should have two step verification on the account they sign in with.
 - Auth0 can link accounts itself. It does not by default; check that no action or
   extension does it by email, or the same hole exists one step earlier.
@@ -482,8 +513,7 @@ Also:
 - Hosted alternatives are not automatically safer. Clerk, for one, links by verified email
   by default, which is the behaviour being removed here.
 
-What is left to build is small: `external_identity` already allows several sign-ins per
-user, and a sign-in link is an invitation with a different target. What *is* worth leaving
+What *is* worth leaving
 to the provider is everything about proving who someone is: passwords, resets, second
 factors, suspicious sign-ins. This app should never do any of that.
 
@@ -511,7 +541,7 @@ offered on the free plan, so prefer Google and similar sign-ins over passwords.
 
 **Cheap things to do now that keep the door open:**
 
-- Store the `issuer` with each identity, so two providers can coexist.
+- When a second provider is considered, first store the `issuer` with each identity.
 - Keep permissions out of Auth0: no Auth0 roles or metadata deciding anything. The plan
   already does this. Scopes stay few and coarse.
 - `login.mikeandwan.us` is a domain of our own rather than Auth0's. Keep it that way.
@@ -1017,8 +1047,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - the `/access` api: users, pending sign-ins, site groups, roles and the audit
 2. **done** - the Users, Site groups and Roles screens. They need the `users:manage` scope to
    be added in Auth0 before they can load anything
-3. never matching by email, sign-in links, and adding a second sign-in (3.10). After the
-   screens, as from then on somebody set up ahead of time needs a link or an admin
+3. **done** - never matching by email, sign-in links, and adding a second sign-in (3.10)
 
 ---
 

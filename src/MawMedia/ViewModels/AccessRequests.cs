@@ -1,3 +1,5 @@
+using MawMedia.Models;
+
 namespace MawMedia.ViewModels;
 
 // lists are always the whole of what somebody or something should have, not a change to
@@ -35,4 +37,25 @@ public sealed record RoleRequest(
     string Name,
     string? Description,
     string[]? Permissions
+);
+
+public sealed record CreateUserRequest(
+    string Name,
+    string Email,
+    Guid[]? Groups,
+    Guid[]? Roles
+);
+
+public sealed record SignInRequest(
+    string ExternalId
+);
+
+// the id token from having just signed in again
+public sealed record StartSignInRequest(
+    string IdToken
+);
+
+public sealed record SignInTokenRequest(
+    string Token,
+    SignInTokenKind Kind
 );

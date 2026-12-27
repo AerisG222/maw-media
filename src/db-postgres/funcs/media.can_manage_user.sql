@@ -33,6 +33,10 @@
 --   11  another user has this email
 --   12  the user is disabled
 --   13  the admin group follows the admin role, and is not set by itself
+--   14  the link or code is unknown, used, or too old
+--   15  the sign-in already belongs to a user, or was turned away
+--   16  it is the only way they can sign in
+--   17  the sign-in used has not been confirmed by the user - see media.external_identity
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

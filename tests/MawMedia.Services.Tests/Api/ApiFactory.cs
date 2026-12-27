@@ -1,12 +1,17 @@
+using System.Security.Cryptography;
 using MawMedia.Services;
 using MawMedia.Services.Abstractions;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
 
 namespace MawMedia.Services.Tests.Api;
 
@@ -28,6 +33,12 @@ public class ApiFactory
     // a missing verb ship unnoticed - every test here speaks to the api directly
     // and never sends an Origin header, so nothing preflighted anything.
     public const string ORIGIN = "https://test-photos.mikeandwan.us";
+
+    // stands in for the provider's keys, which are otherwise fetched from it.  only for the id
+    // tokens in RecentSignIn: TestAuthHandler takes the place of access tokens
+    public const string ISSUER = "https://test-login.mikeandwan.us/";
+
+    public static readonly RsaSecurityKey ProviderKey = new(RSA.Create(2048)) { KeyId = "test" };
 
     static readonly Lock _envLock = new();
 
@@ -173,6 +184,15 @@ public class ApiFactory
             // no live calls to wikipedia from tests
             services.RemoveAll<IWikipediaSummaryClient>();
             services.AddSingleton<IWikipediaSummaryClient, FakeWikipediaSummaryClient>();
+
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, opts =>
+            {
+                var provider = new OpenIdConnectConfiguration { Issuer = ISSUER };
+
+                provider.SigningKeys.Add(ProviderKey);
+
+                opts.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(provider);
+            });
 
             services
                 .AddAuthentication(TestAuthHandler.SCHEME)

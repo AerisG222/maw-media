@@ -25,6 +25,18 @@ erDiagram
         TEXT picture
         TIMESTAMPTZ rejected_at "nullable"
         UUID rejected_by FK "nullable"
+        BOOLEAN unconfirmed "added, and not yet confirmed by the user"
+    }
+
+    sign_in_token {
+        UUID id PK
+        TEXT kind "link or code"
+        BYTEA token_hash UK
+        UUID user_id FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ expires
+        TIMESTAMPTZ used_at "nullable"
     }
 
     user {
@@ -117,6 +129,8 @@ erDiagram
     role ||--o{ user_role : "role_id"
     user ||--o{ user_role : "created_by"
     user ||--o{ audit_event : "user_id"
+    user ||--o{ sign_in_token : "user_id"
+    user ||--o{ sign_in_token : "created_by"
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
     group ||--o{ category_group : "group_id"
@@ -141,7 +155,7 @@ erDiagram
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event access
+    class external_identity,sign_in_token,user,group,user_group,permission,role,role_permission,user_role,audit_event access
     class category,category_favorite,category_group,category_media category_ref
     class landmark_class landmark_ref
     class comment,favorite,media,media_group media_ref

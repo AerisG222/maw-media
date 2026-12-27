@@ -4,6 +4,7 @@ using MawMedia.Services.Abstractions;
 using MawMedia.Services.Models;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
+using NodaTime;
 using Npgsql;
 
 namespace MawMedia.Services;
@@ -123,6 +124,51 @@ public sealed class AccessRepository
     // nothing to forget: they were let in nowhere before, and still are not
     public async Task<AccessOutcome> RejectSignIn(Guid userId, string externalId, CancellationToken token = default) =>
         await Run("SELECT media.reject_sign_in(@userId, @externalId);", new { userId, externalId }, token);
+
+    public async Task<(Guid Id, AccessOutcome Outcome)> CreateUser(Guid userId, string name, string email, Guid[] groupIds, Guid[] roleIds, CancellationToken token = default)
+    {
+        var id = Guid.CreateVersion7();
+
+        return (id, await Run(
+            "SELECT media.create_user(@userId, @id, @name, @email, @groupIds, @roleIds);",
+            new { userId, id, name, email, groupIds, roleIds },
+            token
+        ));
+    }
+
+    public async Task<(SignInLink? Link, AccessOutcome Outcome)> CreateSignInLink(Guid userId, Guid targetUserId, CancellationToken token = default)
+    {
+        var id = Guid.CreateVersion7();
+        var link = SignInToken.Create();
+
+        var outcome = await Run(
+            "SELECT media.create_sign_in_link(@userId, @targetUserId, @id, @hash);",
+            new { userId, targetUserId, id, hash = SignInToken.Hash(link) },
+            token
+        );
+
+        if (outcome != AccessOutcome.Applied)
+        {
+            return (null, outcome);
+        }
+
+        var expires = await ExecuteScalar<Instant>("SELECT expires FROM media.sign_in_token WHERE id = @id;", new { id }, token);
+
+        return (new SignInLink(link, expires), outcome);
+    }
+
+    // it no longer belongs to the user by then, so is forgotten by its own name
+    public async Task<AccessOutcome> RemoveSignIn(Guid userId, Guid targetUserId, string externalId, CancellationToken token = default)
+    {
+        var outcome = await Run("SELECT media.remove_user_sign_in(@userId, @targetUserId, @externalId);", new { userId, targetUserId, externalId }, token);
+
+        if (outcome == AccessOutcome.Applied)
+        {
+            await _cache.RemoveAsync(CacheKeyBuilder.UserState(externalId), CancellationToken.None);
+        }
+
+        return outcome;
+    }
 
     // groups are looked up on every read rather than kept in the user's state.  what is
     // cached is whether one file may be seen, for about 30 seconds

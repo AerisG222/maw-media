@@ -7,9 +7,15 @@
 --   action                 subject   detail
 --   category.set_groups    category  {"from": [groups], "to": [groups]}
 --   media.set_groups       media     the same; "to" is empty when unrestricted
---   user.match_sign_in     user      {"externalId": ..., "email": ...}
---   user.approve           user      the same: a new user, for a sign-in that was pending
+--   user.approve           user      {"externalId": ..., "email": ...}: a new user, for a sign-in that was pending
 --   user.attach_sign_in    user      the same: a pending sign-in given to an existing user
+--   user.create            user      {"email": ...}: set up before they signed in
+--   user.create_sign_in_link   user  {}
+--   user.use_sign_in_link  user      as user.approve, with whose link it was: "madeBy"
+--   user.add_sign_in       user      the same, by the user themselves
+--   user.confirm_sign_in   user      {"externalId": ...}
+--   user.remove_sign_in    user      as user.approve
+--   user.match_sign_in     user      the same.  no longer done: matched to a user by email
 --   sign_in.reject         sign_in   the same, with no subject_id: its id is not a uuid
 --   user.disable, .enable  user      {}
 --   user.set_groups        user      {"from": [groups], "to": [groups]}

@@ -23,7 +23,10 @@ BEGIN
         RETURN 1;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM media.user u WHERE u.id = _target_user_id) THEN
+    -- locked, as by every function that changes somebody's sign-ins
+    PERFORM 1 FROM media.user u WHERE u.id = _target_user_id FOR UPDATE;
+
+    IF NOT FOUND THEN
         RAISE NOTICE 'there is no user %', _target_user_id;
         RETURN 2;
     END IF;
@@ -59,10 +62,19 @@ BEGIN
 
     UPDATE media.external_identity ei
     SET user_id = _target_user_id,
+        unconfirmed = EXISTS (SELECT 1 FROM media.external_identity other WHERE other.user_id = _target_user_id),
         rejected_at = NULL,
         rejected_by = NULL,
         modified = NOW()
     WHERE ei.external_id = _external_id;
+
+    -- it may have been good for a week, when nobody had signed in as them yet
+    UPDATE media.sign_in_token t
+    SET expires = NOW()
+    WHERE t.user_id = _target_user_id
+        AND t.kind = 'link'
+        AND t.used_at IS NULL
+        AND t.expires > NOW();
 
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
     VALUES

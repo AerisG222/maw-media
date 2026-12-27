@@ -65,46 +65,26 @@ public class AuthRepositoryTests
         Assert.Equal(isAdmin, result);
     }
 
-    // somebody set up ahead of time gets their account the first time they sign in
-    [Fact]
-    public async Task Onboard_UserWithNoSignIn_IsMatchedByVerifiedEmail()
+    // holding an address says nothing about who somebody is.  not even for a user nobody has
+    // signed in as yet: they are sent a link - see SignInTests
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Onboard_IsNeverMatchedByEmail(bool somebodyHasSignedIn)
     {
         var (userId, email) = await CreateUser();
 
-        var state = await SignIn(email);
+        if (somebodyHasSignedIn)
+        {
+            await using var conn = await _fixture.SetupDataSource.OpenConnectionAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(userId, Assert.IsType<ActivatedUser>(state).UserId);
+            await conn.ExecuteAsync(
+                "INSERT INTO media.external_identity (external_id, user_id, created, modified, name, email, email_verified) VALUES (@id, @userId, NOW(), NOW(), 'x', @email, TRUE);",
+                new { id = NewExternalId(), userId, email });
+        }
 
-        await using var conn = _fixture.DataSource.CreateConnection();
-
-        Assert.Equal(
-            email,
-            await conn.ExecuteScalarAsync<string>(
-                "SELECT detail->>'email' FROM media.audit_event WHERE subject_id = @userId AND action = 'user.match_sign_in';",
-                new { userId }));
-    }
-
-    // the address may have changed hands since: holding it now does not make this the
-    // same person
-    [Fact]
-    public async Task Onboard_UserAlreadyHasSignIn_IsNotMatchedByEmail()
-    {
-        var (userId, email) = await CreateUser();
-        var first = NewExternalId();
-        var second = NewExternalId();
-
-        await SignIn(email, first);
-
-        Assert.IsType<NonActivatedUser>(await SignIn(email, second));
-
-        // neither attempt is changed by signing in again
-        var repo = GetRepo();
-
-        Assert.IsType<NonActivatedUser>(await repo.GetUserState(second, TestContext.Current.CancellationToken));
-        Assert.Equal(
-            userId,
-            Assert.IsType<ActivatedUser>(await repo.GetUserState(first, TestContext.Current.CancellationToken)).UserId
-        );
+        Assert.IsType<NonActivatedUser>(await SignIn(email));
+        Assert.IsType<NonActivatedUser>(await SignIn(email.ToUpperInvariant()));
     }
 
     [Fact]
@@ -116,26 +96,6 @@ public class AuthRepositoryTests
     }
 
     [Fact]
-    public async Task Onboard_EmailInAnotherCase_IsMatched()
-    {
-        var (userId, email) = await CreateUser();
-
-        var state = await SignIn(email.ToUpperInvariant());
-
-        Assert.Equal(userId, Assert.IsType<ActivatedUser>(state).UserId);
-    }
-
-    [Fact]
-    public async Task Onboard_EmailInAnotherCase_DoesNotGetPastAnExistingSignIn()
-    {
-        var (_, email) = await CreateUser();
-
-        await SignIn(email);
-
-        Assert.IsType<NonActivatedUser>(await SignIn(email.ToUpperInvariant()));
-    }
-
-    [Fact]
     public async Task CreateUser_EmailAlreadyUsed_IsRefused()
     {
         var (_, email) = await CreateUser();
@@ -143,26 +103,6 @@ public class AuthRepositoryTests
         var ex = await Assert.ThrowsAsync<PostgresException>(() => CreateUser(email.ToUpperInvariant()));
 
         Assert.Equal("uq_media_user$email", ex.ConstraintName);
-    }
-
-    [Fact]
-    public async Task Onboard_UnverifiedEmail_IsNotMatched()
-    {
-        var (_, email) = await CreateUser();
-
-        Assert.IsType<NonActivatedUser>(await SignIn(email, emailVerified: false));
-    }
-
-    // whichever is first gets the account, and only that one
-    [Fact]
-    public async Task Onboard_SeveralSignInsAtOnce_OnlyOneIsMatched()
-    {
-        var (userId, email) = await CreateUser();
-
-        var states = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => SignIn(email)));
-
-        Assert.Equal(userId, Assert.Single(states.OfType<ActivatedUser>()).UserId);
-        Assert.Equal(7, states.OfType<NonActivatedUser>().Count());
     }
 
     static string NewExternalId() => $"test|{Guid.CreateVersion7()}";

@@ -1,0 +1,44 @@
+using MawMedia.Services.Abstractions;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace MawMedia.Routes;
+
+// how the routes that manage access answer
+static class AccessAnswers
+{
+    public static Results<NoContent, ProblemHttpResult> Answer(AccessOutcome outcome) =>
+        outcome == AccessOutcome.Applied
+            ? TypedResults.NoContent()
+            : Refuse(outcome);
+
+    public static ProblemHttpResult Invalid(string detail) =>
+        TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest);
+
+    // the detail is written to be shown to whoever tried
+    public static ProblemHttpResult Refuse(AccessOutcome outcome)
+    {
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "Only an admin can do this."),
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, or somebody else has already dealt with it."),
+            AccessOutcome.Self => (StatusCodes.Status403Forbidden, "You can not change your own access."),
+            AccessOutcome.Protected => (StatusCodes.Status403Forbidden, "This is protected, and you can not change it."),
+            AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "One of the groups does not exist, or does not belong to the site."),
+            AccessOutcome.UnknownRole => (StatusCodes.Status400BadRequest, "One of the roles does not exist."),
+            AccessOutcome.UnknownPermission => (StatusCodes.Status400BadRequest, "One of the permissions does not exist."),
+            AccessOutcome.BeyondYourOwn => (StatusCodes.Status403Forbidden, "You can not give somebody a role that allows more than you may do yourself."),
+            AccessOutcome.DuplicateName => (StatusCodes.Status409Conflict, "That name is already taken."),
+            AccessOutcome.InUse => (StatusCodes.Status409Conflict, "This is still in use."),
+            AccessOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Somebody already has this email address. If it is really them, attach the sign-in to them instead."),
+            AccessOutcome.UserDisabled => (StatusCodes.Status409Conflict, "This user is disabled."),
+            AccessOutcome.AdminGroupFollowsRole => (StatusCodes.Status400BadRequest, "The admin group comes with the admin role. Give or take the role instead."),
+            AccessOutcome.InvalidToken => (StatusCodes.Status410Gone, "This has already been used, or is too old. Please ask for a new one."),
+            AccessOutcome.SignInTaken => (StatusCodes.Status409Conflict, "This account can not be added. It already belongs to somebody here, or has been turned away."),
+            AccessOutcome.LastSignIn => (StatusCodes.Status409Conflict, "This is the only way you can sign in, so it can not be removed."),
+            AccessOutcome.SignInUnconfirmed => (StatusCodes.Status403Forbidden, "This way of signing in was added recently. Sign in the way you did before, and confirm it there first."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+}

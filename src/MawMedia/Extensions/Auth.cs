@@ -22,6 +22,7 @@ public static class AuthExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(oauth.Audience);
 
         services
+            .AddSingleton<RecentSignIn>()
             .AddScoped<IClaimsTransformation, MediaIdentityClaimsTransformation>()
             .AddHttpClient<IUserInfoClient, UserInfoClient>(client =>
             {

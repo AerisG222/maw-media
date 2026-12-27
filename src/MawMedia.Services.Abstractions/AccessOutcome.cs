@@ -17,5 +17,9 @@ public enum AccessOutcome
     InUse = 10,
     EmailInUse = 11,
     UserDisabled = 12,
-    AdminGroupFollowsRole = 13
+    AdminGroupFollowsRole = 13,
+    InvalidToken = 14,
+    SignInTaken = 15,
+    LastSignIn = 16,
+    SignInUnconfirmed = 17
 }

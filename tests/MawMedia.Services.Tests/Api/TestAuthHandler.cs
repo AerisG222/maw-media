@@ -19,6 +19,7 @@ public class TestAuthHandler
     public const string HEADER_SUB = "X-Test-Sub";
     public const string HEADER_SCOPES = "X-Test-Scopes";
     public const string HEADER_EXP = "X-Test-Exp";
+    public const string HEADER_APP = "X-Test-App";
 
     public TestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -47,6 +48,11 @@ public class TestAuthHandler
         if (Request.Headers.TryGetValue(HEADER_EXP, out var exp) && !string.IsNullOrWhiteSpace(exp))
         {
             claims.Add(new Claim("exp", exp!));
+        }
+
+        if (Request.Headers.TryGetValue(HEADER_APP, out var app) && !string.IsNullOrWhiteSpace(app))
+        {
+            claims.Add(new Claim("azp", app!));
         }
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SCHEME));

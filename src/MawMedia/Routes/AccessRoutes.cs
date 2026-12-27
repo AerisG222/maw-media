@@ -5,6 +5,7 @@ using MawMedia.Services.Abstractions;
 using MawMedia.ViewModels;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using static MawMedia.Routes.AccessAnswers;
 
 namespace MawMedia.Routes;
 
@@ -18,6 +19,9 @@ public static class AccessRoutes
     public const int MAX_NAME_LENGTH = 100;
     public const int MAX_DESCRIPTION_LENGTH = 500;
 
+    // the longest there can be
+    const int MAX_EMAIL_LENGTH = 254;
+
     const int AUDIT_LIMIT = 50;
 
     public static RouteGroupBuilder MapAccessRoutes(this RouteGroupBuilder group)
@@ -27,6 +31,27 @@ public static class AccessRoutes
             .WithName("access-users")
             .WithSummary("Users")
             .WithDescription("Everybody who has been let in, disabled or not, with their groups, roles and sign-ins")
+            .RequireAuthorization(AuthorizationPolicies.UserManager);
+
+        group
+            .MapPost("/users", CreateUser)
+            .WithName("access-user-create")
+            .WithSummary("Create User")
+            .WithDescription("Sets up somebody who has not signed in yet, with groups and roles. They get in with a sign-in link")
+            .RequireAuthorization(AuthorizationPolicies.UserManager);
+
+        group
+            .MapPost("/users/{id:guid}/sign-in-link", CreateSignInLink)
+            .WithName("access-user-sign-in-link")
+            .WithSummary("Create Sign-in Link")
+            .WithDescription("Makes a link that adds a sign-in to a user, once. It is shown only this time, and ends the one before")
+            .RequireAuthorization(AuthorizationPolicies.UserManager);
+
+        group
+            .MapPost("/users/{id:guid}/sign-ins/remove", RemoveSignIn)
+            .WithName("access-user-remove-sign-in")
+            .WithSummary("Remove Sign-in")
+            .WithDescription("Takes away one of the ways a user can sign in")
             .RequireAuthorization(AuthorizationPolicies.UserManager);
 
         group
@@ -163,6 +188,47 @@ public static class AccessRoutes
         IAccessRepository repo,
         CancellationToken token
     ) => TypedResults.Ok(await repo.GetUsers(GetUserId(user), token));
+
+    static async Task<Results<Ok<Guid>, ProblemHttpResult>> CreateUser(
+        ClaimsPrincipal user,
+        IAccessRepository repo,
+        [FromBody] CreateUserRequest request,
+        CancellationToken token
+    )
+    {
+        if ((Validate(request.Name) ?? ValidateEmail(request.Email)) is { } problem)
+        {
+            return Invalid(problem);
+        }
+
+        var (id, outcome) = await repo.CreateUser(GetUserId(user), request.Name, request.Email, request.Groups ?? [], request.Roles ?? [], token);
+
+        return outcome == AccessOutcome.Applied
+            ? TypedResults.Ok(id)
+            : Refuse(outcome);
+    }
+
+    static async Task<Results<Ok<SignInLink>, ProblemHttpResult>> CreateSignInLink(
+        ClaimsPrincipal user,
+        IAccessRepository repo,
+        [FromRoute] Guid id,
+        CancellationToken token
+    )
+    {
+        var (link, outcome) = await repo.CreateSignInLink(GetUserId(user), id, token);
+
+        return link == null
+            ? Refuse(outcome)
+            : TypedResults.Ok(link);
+    }
+
+    static async Task<Results<NoContent, ProblemHttpResult>> RemoveSignIn(
+        ClaimsPrincipal user,
+        IAccessRepository repo,
+        [FromRoute] Guid id,
+        [FromBody] SignInRequest request,
+        CancellationToken token
+    ) => Answer(await repo.RemoveSignIn(GetUserId(user), id, request.ExternalId, token));
 
     static async Task<Results<NoContent, ProblemHttpResult>> SetUserGroups(
         ClaimsPrincipal user,
@@ -343,6 +409,12 @@ public static class AccessRoutes
     static Guid GetUserId(ClaimsPrincipal user) =>
         user.GetMediaUserId() ?? throw new InvalidOperationException("The caller holds a permission but is not a user.");
 
+    // enough to catch a slip.  whether anybody has the address is not for this to know
+    static string? ValidateEmail(string? email) =>
+        email?.Trim() is { Length: > 2 and <= MAX_EMAIL_LENGTH } trimmed && trimmed.IndexOf('@') is > 0 and var at && at < trimmed.Length - 1 && !trimmed.Contains(' ')
+            ? null
+            : "An email address is needed.";
+
     static string? Validate(string? name, string? description = null)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -358,37 +430,5 @@ public static class AccessRoutes
         return description?.Length > MAX_DESCRIPTION_LENGTH
             ? $"A description may be at most {MAX_DESCRIPTION_LENGTH} characters; received {description.Length}."
             : null;
-    }
-
-    static Results<NoContent, ProblemHttpResult> Answer(AccessOutcome outcome) =>
-        outcome == AccessOutcome.Applied
-            ? TypedResults.NoContent()
-            : Refuse(outcome);
-
-    static ProblemHttpResult Invalid(string detail) =>
-        TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest);
-
-    // the detail is written to be shown to whoever tried
-    static ProblemHttpResult Refuse(AccessOutcome outcome)
-    {
-        var (status, detail) = outcome switch
-        {
-            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "Only an admin can do this."),
-            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, or somebody else has already dealt with it."),
-            AccessOutcome.Self => (StatusCodes.Status403Forbidden, "You can not change your own access."),
-            AccessOutcome.Protected => (StatusCodes.Status403Forbidden, "This is protected, and you can not change it."),
-            AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "One of the groups does not exist, or does not belong to the site."),
-            AccessOutcome.UnknownRole => (StatusCodes.Status400BadRequest, "One of the roles does not exist."),
-            AccessOutcome.UnknownPermission => (StatusCodes.Status400BadRequest, "One of the permissions does not exist."),
-            AccessOutcome.BeyondYourOwn => (StatusCodes.Status403Forbidden, "You can not give somebody a role that allows more than you may do yourself."),
-            AccessOutcome.DuplicateName => (StatusCodes.Status409Conflict, "That name is already taken."),
-            AccessOutcome.InUse => (StatusCodes.Status409Conflict, "This is still in use."),
-            AccessOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Somebody already has this email address. If it is really them, attach the sign-in to them instead."),
-            AccessOutcome.UserDisabled => (StatusCodes.Status409Conflict, "This user is disabled."),
-            AccessOutcome.AdminGroupFollowsRole => (StatusCodes.Status400BadRequest, "The admin group comes with the admin role. Give or take the role instead."),
-            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
-        };
-
-        return TypedResults.Problem(detail, statusCode: status);
     }
 }

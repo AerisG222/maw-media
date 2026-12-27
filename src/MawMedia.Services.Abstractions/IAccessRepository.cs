@@ -18,6 +18,12 @@ public interface IAccessRepository
     Task<AccessOutcome> AttachSignIn(Guid userId, string externalId, Guid targetUserId, CancellationToken token = default);
     Task<AccessOutcome> RejectSignIn(Guid userId, string externalId, CancellationToken token = default);
 
+    // somebody who has not signed in yet, and needs a link to
+    Task<(Guid Id, AccessOutcome Outcome)> CreateUser(Guid userId, string name, string email, Guid[] groupIds, Guid[] roleIds, CancellationToken token = default);
+    // the link is null unless the outcome is Applied.  it is not kept, so it can not be asked for again
+    Task<(SignInLink? Link, AccessOutcome Outcome)> CreateSignInLink(Guid userId, Guid targetUserId, CancellationToken token = default);
+    Task<AccessOutcome> RemoveSignIn(Guid userId, Guid targetUserId, string externalId, CancellationToken token = default);
+
     Task<AccessOutcome> SetUserGroups(Guid userId, Guid targetUserId, Guid[] groupIds, CancellationToken token = default);
     Task<AccessOutcome> SetUserRoles(Guid userId, Guid targetUserId, Guid[] roleIds, CancellationToken token = default);
     Task<AccessOutcome> SetUserDisabled(Guid userId, Guid targetUserId, bool disabled, CancellationToken token = default);

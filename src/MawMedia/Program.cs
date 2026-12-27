@@ -33,6 +33,7 @@ builder.Services
         .AddCustomOpenApi()
     .AddCustomAuth(builder.Configuration)
     .AddSingleton<IClock>(SystemClock.Instance)
+    .AddSingleton(TimeProvider.System)
     .AddMediaAuthorizationHandler()
     .AddLandmarkSummaries(builder.Configuration)
     .AddMediaServices(builder.Configuration);
