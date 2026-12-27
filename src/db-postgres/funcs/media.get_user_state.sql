@@ -1,3 +1,7 @@
+-- who a sign-in belongs to.
+--
+-- do not add columns: the api needs exactly these, so the one still running while a
+-- schema deploy goes out would refuse everybody.  see media.get_user_permissions
 CREATE OR REPLACE FUNCTION media.get_user_state
 (
     _external_id TEXT
@@ -16,20 +20,11 @@ BEGIN
     SELECT
         ei.external_id,
         ei.modified AS external_profile_last_updated,
-        ei.user_id,
+        -- withheld for a disabled user, who is then no different to the api from one
+        -- nobody has activated: every route and file refuses a caller without it
+        CASE WHEN u.disabled_at IS NULL THEN ei.user_id END,
         u.modified AS user_last_updated,
-        (SELECT COUNT(1) > 0
-            FROM media.user_group ug
-            INNER JOIN media.group g
-                ON g.id = ug.group_id
-            WHERE
-                ug.user_id = ei.user_id
-                AND
-                g.name = 'admin'
-                AND
-                -- as in media.get_is_admin
-                g.owner_id IS NULL
-        ) AS is_admin
+        media.get_is_admin(ei.user_id) AS is_admin
     FROM media.external_identity ei
     LEFT OUTER JOIN media.user u
         ON u.id = ei.user_id

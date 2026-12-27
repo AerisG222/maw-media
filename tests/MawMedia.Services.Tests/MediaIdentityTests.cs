@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MawMedia.Authorization.Claims;
+using MawMedia.Models;
 
 namespace MawMedia.Services.Tests;
 
@@ -12,6 +13,7 @@ public class MediaIdentityTests
     const string CLAIM_USER_ID = "https://media.mikeandwan.us/claimTypes/userId";
     const string CLAIM_USER_STATUS = "https://media.mikeandwan.us/claimTypes/userStatus";
     const string CLAIM_IS_ADMIN = "https://media.mikeandwan.us/claimTypes/isAdmin";
+    const string CLAIM_PERMISSION = "https://media.mikeandwan.us/claimTypes/permission";
 
     static ClaimsIdentity Token(Guid userId) =>
         new(
@@ -19,7 +21,8 @@ public class MediaIdentityTests
                 new Claim("sub", "someone"),
                 new Claim(CLAIM_USER_ID, userId.ToString()),
                 new Claim(CLAIM_USER_STATUS, "active"),
-                new Claim(CLAIM_IS_ADMIN, "True")
+                new Claim(CLAIM_IS_ADMIN, "True"),
+                new Claim(CLAIM_PERMISSION, Permissions.UserManage)
             ],
             authenticationType: "Bearer");
 
@@ -27,11 +30,12 @@ public class MediaIdentityTests
     public void TheDatabaseIdentityWinsOverClaimsInTheToken()
     {
         var real = Guid.CreateVersion7();
-        var principal = new ClaimsPrincipal([Token(Guid.CreateVersion7()), MediaIdentity.Create(real, "inactive", false)]);
+        var principal = new ClaimsPrincipal([Token(Guid.CreateVersion7()), MediaIdentity.Create(real, "inactive", false, [])]);
 
         Assert.Equal(real, principal.GetMediaUserId());
         Assert.Equal("inactive", principal.GetUserStatus());
         Assert.False(principal.GetIsAdmin());
+        Assert.Empty(principal.GetPermissions());
     }
 
     [Fact]
@@ -43,12 +47,13 @@ public class MediaIdentityTests
         Assert.Null(principal.GetMediaUserId());
         Assert.Equal("inactive", principal.GetUserStatus());
         Assert.False(principal.GetIsAdmin());
+        Assert.Empty(principal.GetPermissions());
     }
 
     [Fact]
     public void AnInactiveUserHasNoId()
     {
-        var principal = new ClaimsPrincipal([Token(Guid.CreateVersion7()), MediaIdentity.Create(null, "inactive", false)]);
+        var principal = new ClaimsPrincipal([Token(Guid.CreateVersion7()), MediaIdentity.Create(null, "inactive", false, [])]);
 
         Assert.Null(principal.GetMediaUserId());
     }

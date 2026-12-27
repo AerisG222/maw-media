@@ -96,6 +96,16 @@ BEGIN
                     picture_url = COALESCE(picture_url, _picture),
                     modified = NOW()
                 WHERE u.id = _user_id;
+
+            INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
+            VALUES
+            (
+                _user_id,
+                'user.match_sign_in',
+                'user',
+                _user_id,
+                JSONB_BUILD_OBJECT('externalId', _external_id, 'email', _email)
+            );
         END IF;
     END IF;
 

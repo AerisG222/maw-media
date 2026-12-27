@@ -1,7 +1,7 @@
 # Content Management
 
-Status: **proposed** - only the email match fix (3.10) and the rename of role to group (3.3) are built. What is
-settled and what still needs deciding is in section 9
+Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
+and the email match fix (3.10). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -58,7 +58,7 @@ Found by reading code and config. Only number 0 has been reproduced.
 3. **The two gps rules disagree.** Setting one override asks whether you own *a*
    category holding the media, picked with `LIMIT 1` and no `ORDER BY`, so the answer
    can vary when it is in two. Setting many asks whether you are an admin.
-4. **Place covers are served to anyone with a valid token**, including pending users,
+4. (Fixed 2026-12-27.) **Place covers were served to anyone with a valid token**, including pending users,
    because that policy never checks that the account is active. The names are guids, so
    this is minor, but it would also apply to disabled users.
 5. *Fixed.* `media.user.email` was not unique, and the match at sign-in was case sensitive.
@@ -104,6 +104,7 @@ A short list. Each one costs a rule, a test and a line someone has to understand
 | permission | allows |
 |---|---|
 | `category:create` | create categories, upload to them, and manage and share what you own |
+| `category:contribute` | add photos to library categories you can see, shown to others once approved (section 4.10) |
 | `category:publish` | share your own categories with a *site* group without review |
 | `category:edit` | edit library categories: name, date, teaser, their media |
 | `category:share` | change which groups can see library categories and photos |
@@ -138,6 +139,7 @@ permissions, and can only be granted what their owner may share (section 4.4).
 ### 3.2 Schema
 
 ```sql
+-- done
 media.permission       (code PK, label, description, sort_order)       -- seeded
 media.role             (id, name, description, is_system, created, created_by)
 media.role_permission  (role_id, permission_code, created, created_by) -- PK is the pair
@@ -157,14 +159,16 @@ media.share_link       (id, token_hash, token_encrypted, category_id, label, cre
 media.share_request    (category_id, group_id, requested_by, created,
                         decided_at, decided_by, approved)
 
-media.user             + disabled_at, disabled_by
-                       + is_primary_admin BOOLEAN   -- partial unique index: at most one
+media.category_submission, and category_group + can_contribute   -- section 4.10
+
+media.user             + disabled_at, disabled_by   -- done
+                       + is_primary_admin BOOLEAN   -- done. partial unique index: at most one
                        + unique index on LOWER(email)   -- done
 
 media.external_identity + issuer, last_seen         -- unique on (issuer, external_id)
                         + rejected_at, rejected_by  -- keeps the pending list clean
 
-media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)
+media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
 ```
 
 - `group.kind` is `normal`, `personal` (section 4.2) or `link` (section 4.9). Only normal
@@ -178,8 +182,28 @@ media.audit_event      (id, created, user_id, action, subject_type, subject_id, 
   published). Giving or removing the role does the same with the group, so the two cannot
   drift apart.
 - `audit_event` is written by the writing functions, as there are no triggers here. Once
-  several people can change access, "who did this?" needs an answer.
-- The primary admin is set once per environment, by a documented statement.
+  several people can change access, "who did this?" needs an answer. So far it records
+  sharing a category, restricting a photo, and a sign-in matched by email. The api can add
+  to it, but not change or remove what is there.
+- The api can only *read* roles, their permissions and who holds them. Phase 2 grants the
+  writing along with the functions that guard it.
+- The `external_identity` columns wait for phase 2, which is what first writes them.
+
+Until phase 2 there are no screens for any of this. By hand:
+
+```sql
+-- the primary admin: once, in each environment
+UPDATE media.user SET is_primary_admin = TRUE WHERE LOWER(email) = LOWER('...');
+
+-- disable somebody, which takes effect within 30 seconds.  NULL puts them back
+UPDATE media.user SET disabled_at = NOW() WHERE LOWER(email) = LOWER('...');
+
+-- give somebody a role.  an admin also needs the admin *group*, to see everything
+INSERT INTO media.user_role (user_id, role_id, created, created_by)
+SELECT u.id, r.id, NOW(), a.id
+FROM media.user u, media.role r, media.user a
+WHERE LOWER(u.email) = LOWER('...') AND r.name = 'contributor' AND a.is_primary_admin;
+```
 
 ### 3.3 Renaming role to group
 
@@ -195,10 +219,10 @@ released together, schema first.
 - Checked by migrating the previous schema with rows in it, twice: who sees what, who is
   an admin and every row stayed the same, and the result matches a new database exactly.
   `user_media` changed only in names, so its timings were not measured again.
-- `get_is_admin` reads the site group `admin`, and ignores one somebody owns, until the
-  new `media.role` exists. The deploy that adds it seeds the `admin` role, gives it to
-  everyone in that group, and switches `get_is_admin` over, all in one transaction - so no
-  admin loses access.
+- The deploy that adds the new `media.role` gives its `admin` role to everyone in the site
+  group `admin`, and switches `get_is_admin` over to it, all in one transaction - so no
+  admin loses access. That happens once: a later deploy does not give the role back to
+  somebody it was taken from.
 - **An old publisher fails with an error**, as `media.category_role` is gone, rather than
   writing something wrong. So does a `category.sql` it generated that has not been run.
 - **API**: `.../roles` became `.../groups`, taking **ids rather than names**, since a name
@@ -226,7 +250,11 @@ themselves, move to the same helpers: `media.can_edit_category` and
 `media.can_edit_media`, joined by `media.can_manage_group`. The rules then live in one
 place, as visibility does.
 
-In the api, `UserState` gains the permission list, and `/auth/account-status` gains
+**Built, but nothing uses it yet**: the functions above are converted in phase 3.
+`has_permission` raises an error for a permission that does not exist, as a misspelt one
+would otherwise work for admins and refuse everybody else.
+
+In the api, `UserState` has the permission list, and `/auth/account-status` answers with
 `permissions: [...]`. **`isAdmin` must stay**: Android's model requires it. Android
 ignores unknown fields, so adding one is safe.
 
@@ -234,7 +262,7 @@ ignores unknown fields, so adding one is safe.
 
 `get_user_state` stops returning a user id for a disabled user, so every api route and
 asset check treats them as not active. State is cached for about 30 seconds; the disable
-call also evicts their entry, so it takes effect at once.
+call, in phase 2, also evicts their entry, so it takes effect at once.
 
 What it cannot do is take back files already in their browser (up to a week, see
 `media-restrictions.md` section 4). Their content and groups stay as they are, and an
@@ -708,6 +736,76 @@ What follows from this:
 
 Sharing a few chosen photos rather than a whole category is left out at first.
 
+### 4.10 Adding to somebody else's category
+
+A cousin was on the same trip and has photos to add. They can, but nobody else sees them
+until the owner or an admin approves. So a category can hold published and unpublished
+photos at once.
+
+**Who may add**
+
+| category | who may add | who approves |
+|---|---|---|
+| in the library | `category:contribute`, for categories they can see | an admin |
+| owned by somebody | members of a group the owner lets add photos to that category | the owner, or an admin |
+
+- The second row is a tick beside each group in the sharing screen, off by default, kept as
+  `can_contribute` on `category_group`. It is not the permission, because a permission
+  comes from an admin: Anna could not let her hiking friends add photos without asking for
+  a role for each. It also keeps rule 2 in section 3.1: holding `category:contribute` does
+  not let anybody add to Anna's categories.
+- Photos added by the owner or an admin are published at once. They may choose to add them
+  unpublished, to sort through first.
+- Adding is all it allows: not editing the category, its teaser, or anyone else's photos.
+
+**Unpublished photos are kept apart**, in `media.category_submission`, and get their
+`category_media` row only when approved. A `published` column on `category_media` is the
+obvious way, and was rejected: 19 functions and views read that table, among them search,
+category tiles, random photos and stats. Each would have to remember the check, and one
+that forgot would show an unapproved photo to everybody. Apart, forgetting shows too
+little rather than too much, and `user_media` does not change.
+
+```sql
+media.category_submission  (category_id, media_id, slug, submitted_by, created,
+                            declined_at, declined_by, reason)   -- PK is the first two
+media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
+```
+
+**Who sees an unpublished photo**: whoever added it, the category's owner, and admins.
+
+- They see it in the category itself, marked "waiting for approval", from a separate
+  request that the page adds to the normal one. Everybody else gets the same answer as
+  today, with no count or hint of what is waiting.
+- `get_media_file` and the details of a single photo are the two reads that must learn
+  about it, through one function, `media.can_see_submission`. The file check runs per
+  thumbnail, so this is only tried after `user_media` says no.
+- It has no comments or favorites, and never appears through a link.
+
+**Approving**
+
+- One queue holds everything waiting for you, by category and then by person, to approve or
+  decline singly or in bulk. The category shows its owner how many are waiting.
+- Approving moves the row to `category_media`, updates `category.modified` so that syncing
+  clients fetch it, and has search refreshed. A name already used in the category gets a
+  suffix.
+- A photo can be restricted while approving it, in one transaction, so it is never briefly
+  visible to the whole category.
+- Declining keeps the photo for the person who added it, with the reason if one was given.
+  It is not deleted: it is their photo, and may be the only copy here. They can add it
+  elsewhere or bin it. Adding it again to the same category needs the approver to allow it.
+- Approving and declining are written to the audit.
+
+**Whose photo is it?** Still the person's who added it.
+
+- The category's owner can take it out of the category, restrict it or make it the teaser,
+  but not edit or delete the photo itself, or put it in another category (section 4.1).
+- Whoever added it can withdraw it at any time, approved or not, and always sees their own
+  photos in their tray, even after losing access to the category.
+- Once approved it is seen by whoever the category is shared with, **including groups and
+  links added later**. The add screen says so, as they are trusting the owner with that.
+- It counts towards the quota of the person who added it. There is also a limit on how many
+  each person can have waiting, so that nobody can flood a queue.
+
 ---
 
 ## 5. Uploading and processing
@@ -840,6 +938,7 @@ Replacing the external review tools, for contributors:
 - **Share** - choose groups, make one on the spot, or create a link, and see how many
   people that reaches.
   Requests to share with a site group go to an admin's review queue.
+- **Approve** - photos others have added to your categories, waiting for a decision (section 4.10).
 - **Trash** - 30 days, then purged by a job.
 
 Groups, invitations and links get a screen outside the admin area, since it is
@@ -862,7 +961,7 @@ Each one can be released on its own.
 | 1 | permissions | rename role to group, in the api, web app and publisher too; schema of 3.2; `has_permission`; disabled users; `permissions` on account-status; audit | every test passes with nobody's access changed |
 | 2 | user management | no more matching by email, adding a second sign-in, sign-in links; `/access` api, `users:manage` scope, Users, Site groups and Roles screens | you can approve, invite, disable and assign without sql |
 | 3 | delegated editing | convert the functions in 3.4; swap `isAdmin` checks in the web app | someone with only `gps:edit` can fix gps and nothing else |
-| 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads |
+| 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; adding to somebody else's category, and approval (4.10); everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads, and an unapproved photo shows up in no read by anybody else |
 | 5 | view only links | `media.share_link`, `/shared` routes, gateway limit, viewer page, joining, review list | someone signed out can view a category, join to keep access, and be moved to a group; a link stops when it is turned off or reaches its end date |
 | 6 | upload and processing | chunked upload, `media.upload`, shared library, job, desktop sync and archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
 | 7 | curation | tray, cull, trash and purge, removals for syncing clients | a contributor needs no other tool |
@@ -879,12 +978,14 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - the rename in 3.3, on its own, with every existing test passing. `group.owner_id` and
    ids in the api are part of it, though nothing sets an owner until phase 4: adding them
    later would change the same api twice. Access does not change
-2. the new `role`, `user_role`, `permission`, `role_permission` and `audit_event` tables:
+2. **done** - the new `role`, `user_role`, `permission`, `role_permission` and `audit_event` tables:
    seed, grants, `deploy.sh` queue, `design.mmd` and the diagrams
-3. new columns on `user` and `external_identity`
-4. `has_permission`, `get_is_admin`, `get_user_state`; mark the primary admin
-5. `UserState`, the claims transformation, `UserStatus`, and cache eviction
-6. an active user requirement on the place cover policy
+3. **done** - new columns on `user`; those on `external_identity` moved to phase 2
+4. **done** - `has_permission`, `get_is_admin`, `get_user_state`. Marking the primary admin
+   is a statement to run, in 3.2
+5. **done** - `UserState`, the claims transformation and `UserStatus`. Cache eviction comes
+   with the disable call, in phase 2
+6. **done** - an active user requirement on the place cover policy
 
 ---
 
@@ -902,6 +1003,8 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
   removing it, turning off, and that a cookie stops with its link.
 - The story in 4.7, and a sweep of every `GET` route as an invited friend, checking that
   nothing from outside their group comes back.
+- With photos waiting in a category, every read is compared with the same category without
+  them, for a viewer: nothing may differ. The three who may see them do.
 - The permission codes in C# and in the seed are compared, so they cannot drift.
 - Before and after phase 4, compare results and timings of the read paths on the dev
   restore, as was done for photo restrictions. Personal groups add rows, and
@@ -916,6 +1019,8 @@ Settled:
 - Groups (who sees) and roles (who may do) are separate tables.
 - People can own groups and share with them without approval. Owning a category is enough
   to make groups, invite people and make links. Friends they invite cannot invite others.
+- People can add photos to a category that is not theirs, which others see only once its
+  owner or an admin approves them (4.10).
 - Links work until turned off, unless given an end date, and can let the viewer join to
   keep access.
 - Admins see everything, drafts included, for now.
@@ -937,6 +1042,7 @@ Still needed. The recommendation is what the plan above assumes.
 | 4 | Can several people manage one category? | not at first; add editors per category if asked for |
 | 5 | How much may each person upload? | 50 GB, adjustable per user |
 | 6 | Is "let people join" ticked by default on a new link? | no |
+| 7 | Can owners let their own groups add photos, without an admin giving each person a role? | yes, a tick per group and category, off by default |
 
 To check, as none of these can be seen from the code:
 

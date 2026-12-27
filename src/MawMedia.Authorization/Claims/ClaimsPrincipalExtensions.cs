@@ -22,6 +22,9 @@ public static class ClaimsPrincipalExtensions
         return isAdmin != null && bool.Parse(isAdmin);
     }
 
+    public static IReadOnlyList<string> GetPermissions(this ClaimsPrincipal principal) =>
+        MediaIdentity.FindValues(principal, Constants.CLAIM_PERMISSION);
+
     public static string GetUserStatus(this ClaimsPrincipal principal)
     {
         return MediaIdentity.FindValue(principal, Constants.CLAIM_USER_STATUS) ?? Constants.USER_STATUS_INACTIVE;

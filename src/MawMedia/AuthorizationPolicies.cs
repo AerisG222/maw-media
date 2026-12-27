@@ -33,7 +33,7 @@ public static class AuthorizationPolicies
     // above it is evaluated by hand rather than attached to an endpoint, so it
     // stays out of ApiScopes.ByPolicy, which only describes endpoints for OpenAPI.
     //
-    // it requires a signed in caller with media:read and nothing more.  unlike
+    // it requires an active user with media:read and nothing more.  unlike
     // MediaStaticAsset it carries no resource requirement, which is the point: a
     // cover is an admin's chosen representative of a place, and it renders for
     // anyone browsing rather than only for callers who can reach the category the

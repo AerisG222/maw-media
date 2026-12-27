@@ -35,6 +35,9 @@ erDiagram
         TEXT given_name
         TEXT surname
         TEXT picture_url
+        TIMESTAMPTZ disabled_at "nullable"
+        UUID disabled_by FK "nullable"
+        BOOLEAN is_primary_admin "at most one"
     }
 
     group {
@@ -52,6 +55,49 @@ erDiagram
         UUID created_by FK
     }
 
+    %% what somebody may do, seeded
+    permission {
+        TEXT code PK
+        TEXT label
+        TEXT description
+        SMALLINT sort_order
+    }
+
+    %% a set of permissions - group is who may see, role is what they may do
+    role {
+        UUID id PK
+        TEXT name UK
+        TEXT description
+        BOOLEAN is_system
+        TIMESTAMPTZ created
+        UUID created_by FK "nullable"
+    }
+
+    role_permission {
+        UUID role_id PK, FK
+        TEXT permission_code PK, FK
+        TIMESTAMPTZ created
+        UUID created_by FK "nullable"
+    }
+
+    user_role {
+        UUID user_id PK, FK
+        UUID role_id PK, FK
+        TIMESTAMPTZ created
+        UUID created_by FK
+    }
+
+    %% subject_id is not a foreign key: the record outlives what it is about
+    audit_event {
+        UUID id PK
+        TIMESTAMPTZ created
+        UUID user_id FK
+        TEXT action
+        TEXT subject_type
+        UUID subject_id
+        JSONB detail
+    }
+
     %% relationships
     user |o--o{ external_identity : "user_id"
     user ||--o{ group : "created_by"
@@ -59,6 +105,15 @@ erDiagram
     user ||--o{ user_group : "user_id"
     group ||--o{ user_group : "group_id"
     user ||--o{ user_group : "created_by"
+    user |o--o{ user : "disabled_by"
+    user |o--o{ role : "created_by"
+    role ||--o{ role_permission : "role_id"
+    permission ||--o{ role_permission : "permission_code"
+    user |o--o{ role_permission : "created_by"
+    user ||--o{ user_role : "user_id"
+    role ||--o{ user_role : "role_id"
+    user ||--o{ user_role : "created_by"
+    user ||--o{ audit_event : "user_id"
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
     group ||--o{ category_group : "group_id"
@@ -83,7 +138,7 @@ erDiagram
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class external_identity,user,group,user_group access
+    class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event access
     class category,category_favorite,category_group,category_media category_ref
     class landmark_class landmark_ref
     class comment,favorite,media,media_group media_ref

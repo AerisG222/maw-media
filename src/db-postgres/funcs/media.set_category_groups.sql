@@ -48,6 +48,8 @@ RETURNS TABLE
     detail TEXT
 )
 AS $$
+DECLARE
+    _before UUID[];
 BEGIN
     IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
         RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
@@ -122,6 +124,11 @@ BEGIN
         RETURN;
     END IF;
 
+    SELECT ARRAY_AGG(cg.group_id)
+    INTO _before
+    FROM media.category_group cg
+    WHERE cg.category_id = _category_id;
+
     DELETE FROM media.category_group cg
     WHERE cg.category_id = _category_id
         AND cg.group_id <> ALL(_group_ids);
@@ -147,6 +154,21 @@ BEGIN
             WHERE cg.category_id = _category_id
                 AND cg.group_id = g.id
         );
+
+    INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
+    SELECT
+        _user_id,
+        'category.set_groups',
+        'category',
+        _category_id,
+        JSONB_BUILD_OBJECT('from', change.before, 'to', change.after)
+    FROM
+    (
+        SELECT
+            media.describe_groups(_before) AS before,
+            media.describe_groups(_group_ids) AS after
+    ) change
+    WHERE change.before <> change.after;
 
     UPDATE media.category c
     SET modified = NOW(),

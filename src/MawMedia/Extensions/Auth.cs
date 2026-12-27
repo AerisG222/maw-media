@@ -92,12 +92,15 @@ public static class AuthExtensions
                 // middleware, because assets are served by middleware and never match an endpoint.
                 // this was previously the fallback policy, which applied it to *every* endpointless
                 // request - including unmatched routes, which then answered 401/403 instead of 404.
-                // place covers take media:read and stop there.  no resource
-                // requirement, so the per file lookup MediaStaticAsset performs is
+                // place covers take media:read and an active user, and stop there.  the
+                // other assets need no such check here, as each asks what the user may
+                // see - and without it anybody able to sign up could load every cover,
+                // approved or not.  no resource requirement, so the per file lookup MediaStaticAsset performs is
                 // deliberately not applied - see AuthorizationPolicies.
                 .AddPolicy(
                     AuthorizationPolicies.PlaceCoverStaticAsset, p => p
                         .RequireAuthenticatedUser()
+                        .RequireAssertion(ctx => ctx.User.GetMediaUserId() != null)
                         .RequireScope(oauth.Qualify(ApiScopes.MediaRead))
                 )
                 .AddPolicy(

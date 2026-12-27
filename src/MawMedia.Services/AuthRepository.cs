@@ -77,7 +77,8 @@ public sealed class AuthRepository
     {
         var userStateRecord = await ExecuteQueryInTransaction<UserStateRecord>(
             """
-            SELECT * FROM media.create_external_identity
+            SELECT s.*, media.get_user_permissions(s.user_id) AS permissions
+            FROM media.create_external_identity
             (
                 @externalId,
                 @name,
@@ -86,7 +87,7 @@ public sealed class AuthRepository
                 @givenName,
                 @surname,
                 @picture
-            );
+            ) s;
             """,
             new
             {
@@ -107,7 +108,10 @@ public sealed class AuthRepository
     async Task<IUserState> InternalGetUserState(string externalId, CancellationToken token = default)
     {
         var userStateRecord = await QuerySingle<UserStateRecord>(
-            "SELECT * FROM media.get_user_state(@external_id);",
+            """
+            SELECT s.*, media.get_user_permissions(s.user_id) AS permissions
+            FROM media.get_user_state(@external_id) s;
+            """,
             new
             {
                 external_id = externalId
@@ -135,7 +139,8 @@ public sealed class AuthRepository
             userStateRecord.ExternalProfileLastUpdated ?? Instant.MinValue,
             userStateRecord.UserId.Value,
             userStateRecord.UserLastUpdated ?? Instant.MinValue,
-            userStateRecord.IsAdmin
+            userStateRecord.IsAdmin,
+            userStateRecord.Permissions
         );
     }
 }

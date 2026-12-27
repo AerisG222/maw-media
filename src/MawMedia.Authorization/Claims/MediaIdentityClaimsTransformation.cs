@@ -37,13 +37,13 @@ public sealed class MediaIdentityClaimsTransformation
 
         if (userState is ActivatedUser activatedUser)
         {
-            AddMediaIdentityClaims(principal, activatedUser.UserId, Constants.USER_STATUS_ACTIVE, activatedUser.IsAdmin);
+            AddMediaIdentityClaims(principal, activatedUser.UserId, Constants.USER_STATUS_ACTIVE, activatedUser.IsAdmin, activatedUser.Permissions);
         }
         else if (userState is NonActivatedUser)
         {
             ClaimsTransformationLog.NotActivated(_log, subClaim);
 
-            AddMediaIdentityClaims(principal, null, Constants.USER_STATUS_INACTIVE, false);
+            AddMediaIdentityClaims(principal, null, Constants.USER_STATUS_INACTIVE, false, []);
         }
         else if (userState is NonExistentUser)
         {
@@ -53,19 +53,19 @@ public sealed class MediaIdentityClaimsTransformation
 
             if (userState is ActivatedUser newlyActivatedUser)
             {
-                AddMediaIdentityClaims(principal, newlyActivatedUser.UserId, Constants.USER_STATUS_ACTIVE, newlyActivatedUser.IsAdmin);
+                AddMediaIdentityClaims(principal, newlyActivatedUser.UserId, Constants.USER_STATUS_ACTIVE, newlyActivatedUser.IsAdmin, newlyActivatedUser.Permissions);
             }
             else if (userState is NonActivatedUser)
             {
-                AddMediaIdentityClaims(principal, null, Constants.USER_STATUS_INACTIVE, false);
+                AddMediaIdentityClaims(principal, null, Constants.USER_STATUS_INACTIVE, false, []);
             }
         }
 
         return principal;
     }
 
-    static void AddMediaIdentityClaims(ClaimsPrincipal principal, Guid? userId, string status, bool isAdmin) =>
-        principal.AddIdentity(MediaIdentity.Create(userId, status, isAdmin));
+    static void AddMediaIdentityClaims(ClaimsPrincipal principal, Guid? userId, string status, bool isAdmin, IReadOnlyList<string> permissions) =>
+        principal.AddIdentity(MediaIdentity.Create(userId, status, isAdmin, permissions));
 }
 
 // source generated: claims transformation runs on every authenticated request, so a

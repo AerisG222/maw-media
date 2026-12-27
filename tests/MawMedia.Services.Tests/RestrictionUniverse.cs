@@ -8,16 +8,16 @@ namespace MawMedia.Services.Tests;
 // no seeded user holds these groups or can see this category, so nothing here is
 // visible to the rest of the suite, and no count asserted anywhere else can move
 // while these tests run in parallel with it.  the one seeded thing it touches is
-// the group named 'admin', which the private admin also holds so media.get_is_admin
-// answers true for them - and that group is not granted this category, so it
-// changes nothing about who can see what here.
+// the admin role, which the private admin holds so media.get_is_admin answers true
+// for them.  a role says what somebody may do, never what they see, so it changes
+// nothing about who can see what here.
 //
 // the cast:
 //
-//   groups     admin and friend, which the category grants; outsider, which it does
+//   groups    admin and friend, which the category grants; outsider, which it does
 //             not.  each named "{tag}-admin" and so on, which is how a refusal
 //             names them.
-//   users     Admin (admin, and the seeded admin group), Friend (friend), Both
+//   users     Admin (admin, and the admin role), Friend (friend), Both
 //             (admin and friend), Outsider (outsider).  Admin and Friend can also
 //             sign in to the test api host, through AdminExternalId and
 //             FriendExternalId.
@@ -83,11 +83,13 @@ internal static class RestrictionUniverse
 
             INSERT INTO media.user_group (user_id, group_id, created, created_by) VALUES
                 (@admin,    @groupAdmin,    NOW(), @createdBy),
-                (@admin,    @seededAdmin,  NOW(), @createdBy),
                 (@friend,   @groupFriend,   NOW(), @createdBy),
                 (@both,     @groupAdmin,    NOW(), @createdBy),
                 (@both,     @groupFriend,   NOW(), @createdBy),
                 (@outsider, @groupOutsider, NOW(), @createdBy);
+
+            INSERT INTO media.user_role (user_id, role_id, created, created_by)
+            SELECT @admin, r.id, NOW(), @createdBy FROM media.role r WHERE r.name = 'admin';
 
             -- owned by the private admin, so the teaser rule - owner only - applies
             -- to them
@@ -153,7 +155,6 @@ internal static class RestrictionUniverse
                 adminGroupName = u.AdminGroupName,
                 friendGroupName = u.FriendGroupName,
                 outsiderGroupName = u.OutsiderGroupName,
-                seededAdmin = Constants.GROUP_ADMIN,
                 category = u.Category,
                 photo = Constants.TYPE_PHOTO,
                 video = Constants.TYPE_VIDEO,

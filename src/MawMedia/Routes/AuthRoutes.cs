@@ -15,7 +15,7 @@ public static class AuthRoutes
             .MapGet("/account-status", GetAccountState)
             .WithName("auth-account-status")
             .WithSummary("Account Status")
-            .WithDescription("Identifies if user is activated and if they are an admin")
+            .WithDescription("Identifies if user is activated, if they are an admin, and what else they may do")
             .RequireAuthorization(AuthorizationPolicies.User);
 
         group
@@ -44,7 +44,8 @@ public static class AuthRoutes
     {
         return TypedResults.Ok(new UserStatus(
             user.GetUserStatus(),
-            user.GetIsAdmin()
+            user.GetIsAdmin(),
+            user.GetPermissions()
         ));
     }
 

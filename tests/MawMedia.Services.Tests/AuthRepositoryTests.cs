@@ -74,6 +74,14 @@ public class AuthRepositoryTests
         var state = await SignIn(email);
 
         Assert.Equal(userId, Assert.IsType<ActivatedUser>(state).UserId);
+
+        await using var conn = _fixture.DataSource.CreateConnection();
+
+        Assert.Equal(
+            email,
+            await conn.ExecuteScalarAsync<string>(
+                "SELECT detail->>'email' FROM media.audit_event WHERE subject_id = @userId AND action = 'user.match_sign_in';",
+                new { userId }));
     }
 
     // the address may have changed hands since: holding it now does not make this the

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Dapper;
 using MawMedia;
 using MawMedia.Models;
 using MawMedia.ViewModels;
@@ -16,10 +17,12 @@ public class PlaceRoutesTests
     static string MediaRoute(Guid id) => $"{ROUTE_LIST}/{id}/media";
     static string CategoryRoute(Guid id) => $"{ROUTE_LIST}/{id}/categories";
 
+    readonly TestFixture _fixture;
+
     public PlaceRoutesTests(TestFixture fixture)
         : base(fixture)
     {
-
+        _fixture = fixture;
     }
 
     // the fixtures derive two countries:
@@ -410,7 +413,7 @@ public class PlaceRoutesTests
     }
 
     [Fact]
-    public async Task ACoverIsPublishedAndServedToAnySignedInCaller()
+    public async Task ACoverIsPublishedAndServedToAnyActiveUser()
     {
         using var admin = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.MediaRead);
         using var writer = Client(Constants.EXTERNAL_ID_USERADMIN, ApiScopes.LocationWrite);
@@ -448,6 +451,21 @@ public class PlaceRoutesTests
 
             Assert.Contains("immutable", cacheControl);
             Assert.Contains("private", cacheControl);
+
+            // so does never having been let in, or no longer being: anybody can sign up
+            var disabled = await RestrictionUniverse.Create(_fixture);
+
+            await using (var conn = _fixture.SetupDataSource.CreateConnection())
+            {
+                await conn.ExecuteAsync("UPDATE media.user SET disabled_at = NOW() WHERE id = @id;", new { id = disabled.Friend });
+            }
+
+            foreach (var sub in new[] { Constants.EXTERNAL_ID_NOUSER, disabled.FriendExternalId })
+            {
+                using var outsider = Client(sub, ApiScopes.MediaRead);
+
+                Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(new Uri(updated.CoverUrl), token)).StatusCode);
+            }
 
             // signing out closes it: a cover is not public, it merely skips the per
             // file check that the rest of /assets applies

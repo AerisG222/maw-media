@@ -66,6 +66,9 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 - Visibility (what a user may see) is decided in exactly one place,
   `views/media.user_media.sql`; every read path goes through it.
   See `docs/media-restrictions.md`.
+- A **group** is who may *see* something, a **role** is what somebody may *do*, and neither
+  implies the other. Ability is decided by `media.has_permission` and `media.get_is_admin`.
+  See `docs/content-management.md`, sections 2 and 3.
 - Write functions that can refuse return an integer status (0 = success) and
   `RAISE NOTICE` the reason - follow that pattern for new ones.
 - New ids are uuid v7 (`Guid.CreateVersion7()` / `uuidv7()`).

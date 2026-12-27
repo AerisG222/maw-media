@@ -61,6 +61,7 @@ public class DatabaseSeeder
         await PopulateExternalIdentities(conn);
         await PopulateGroups(conn);
         await PopulateUserGroups(conn);
+        await PopulateUserRoles(conn);
 
         await PopulateLocations(conn);
         await PopulateCategories(conn);
@@ -206,6 +207,16 @@ public class DatabaseSeeder
             userGroups
         );
     }
+
+    // the deploy seeds the role, but there was nobody to give it to
+    async Task PopulateUserRoles(NpgsqlConnection conn) =>
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO media.user_role (user_id, role_id, created, created_by)
+            SELECT @user, r.id, NOW(), @user FROM media.role r WHERE r.name = 'admin';
+            """,
+            new { user = Constants.USER_ADMIN }
+        );
 
     async Task PopulateCategories(NpgsqlConnection conn)
     {

@@ -43,6 +43,72 @@ END
 $$;
 -- 2026-12-27 - end - one user per email address
 
+-- 2026-12-27 - begin - disabled users, and the primary admin
+--
+-- a disabled user is treated as one nobody has activated yet: media.get_user_state
+-- withholds who they are, so every route and file refuses them.  what they made, and
+-- the groups and roles they had, stay as they were.  users are never deleted, as too
+-- much history points at them.
+--
+-- the primary admin is the one account nobody else may disable, demote or edit.  it is
+-- set by hand, once - see docs/content-management.md, section 3.2.
+ALTER TABLE media.user
+ADD COLUMN IF NOT EXISTS disabled_at TIMESTAMPTZ;
+
+ALTER TABLE media.user
+ADD COLUMN IF NOT EXISTS disabled_by UUID;
+
+ALTER TABLE media.user
+ADD COLUMN IF NOT EXISTS is_primary_admin BOOLEAN NOT NULL DEFAULT FALSE;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.user'::regclass
+            AND conname = 'fk_media_user$media_user$disabled_by'
+    )
+    THEN
+        ALTER TABLE media.user
+        ADD CONSTRAINT fk_media_user$media_user$disabled_by
+        FOREIGN KEY (disabled_by)
+        REFERENCES media.user(id);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.user'::regclass
+            AND conname = 'ck_media_user$is_primary_admin'
+    )
+    THEN
+        ALTER TABLE media.user
+        ADD CONSTRAINT ck_media_user$is_primary_admin
+        CHECK (NOT is_primary_admin OR disabled_at IS NULL);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'user'
+            AND indexname = 'uq_media_user$is_primary_admin'
+    )
+    THEN
+        -- at most one: every row in this index has the same value
+        CREATE UNIQUE INDEX uq_media_user$is_primary_admin
+        ON media.user(is_primary_admin)
+        WHERE is_primary_admin;
+    END IF;
+END
+$$;
+-- 2026-12-27 - end - disabled users, and the primary admin
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.user
 TO maw_media;

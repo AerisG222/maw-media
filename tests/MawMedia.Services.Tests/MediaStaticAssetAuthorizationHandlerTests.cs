@@ -48,7 +48,7 @@ public class MediaStaticAssetAuthorizationHandlerTests
     static ClaimsPrincipal Caller() =>
         new([
             new ClaimsIdentity([new Claim("sub", "test")], authenticationType: "test"),
-            MediaIdentity.Create(Guid.CreateVersion7(), "active", false)
+            MediaIdentity.Create(Guid.CreateVersion7(), "active", false, [])
         ]);
 
     // stands in for the repository and records the one call this handler makes.

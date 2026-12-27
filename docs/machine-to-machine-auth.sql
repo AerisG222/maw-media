@@ -55,6 +55,22 @@ VALUES
     '0199f6b6-7c04-7e7f-9236-1c609d90086c'
 );
 
+-- the group above is what it may see; this is what makes it an admin
+INSERT INTO media.user_role
+(
+    user_id,
+    role_id,
+    created,
+    created_by
+)
+SELECT
+    '019b6f14-6d2f-7adc-a19f-394c92441dbc',
+    id,
+    NOW(),
+    '0199f6b6-7c04-7e7f-9236-1c609d90086c'
+FROM media.role
+WHERE name = 'admin';
+
 -- sub / external id from auth0 = '<client_id>@clients'
 INSERT INTO media.external_identity
 (

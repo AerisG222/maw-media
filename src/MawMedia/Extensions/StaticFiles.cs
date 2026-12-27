@@ -127,7 +127,7 @@ public static class StaticFilesExtensions
     // caller must be challenged rather than told whether a name is well formed.
     //
     // unlike AuthorizeFaceAsset there is no second, per resource step - a cover is
-    // visible to every signed in caller by design, so there is nothing left to ask
+    // visible to every active user by design, so there is nothing left to ask
     // once the policy has passed.
     static async Task AuthorizePlaceCover(HttpContext ctx, RequestDelegate next)
     {

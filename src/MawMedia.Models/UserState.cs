@@ -16,5 +16,6 @@ public sealed record ActivatedUser(
     Instant ExternalProfileLastUpdated,
     Guid UserId,
     Instant UserLastUpdated,
-    bool IsAdmin
+    bool IsAdmin,
+    IReadOnlyList<string> Permissions
 ) : IUserState;

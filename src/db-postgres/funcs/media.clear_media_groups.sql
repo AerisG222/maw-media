@@ -21,6 +21,27 @@ BEGIN
         RETURN 1;
     END IF;
 
+    -- before the change, while what it replaces can still be read
+    INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
+    SELECT
+        _user_id,
+        'media.set_groups',
+        'media',
+        change.media_id,
+        JSONB_BUILD_OBJECT('from', change.before, 'to', change.after)
+    FROM
+    (
+        SELECT
+            m.id AS media_id,
+            media.describe_groups(ARRAY_AGG(mg.group_id)) AS before,
+            '[]'::JSONB AS after
+        FROM (SELECT DISTINCT x.id FROM UNNEST(_media_ids) AS x(id)) m
+        LEFT OUTER JOIN media.media_group mg
+            ON mg.media_id = m.id
+        GROUP BY m.id
+    ) change
+    WHERE change.before <> change.after;
+
     DELETE FROM media.media_group mg
     WHERE mg.media_id = ANY(_media_ids);
 
