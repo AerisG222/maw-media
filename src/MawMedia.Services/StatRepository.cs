@@ -73,8 +73,8 @@ public sealed class StatRepository
     public async Task<IReadOnlyList<GpsOverrideReview>?> GetGpsOverrideReview(Guid userId, CancellationToken token = default)
     {
         // asked separately, as MediaRepository.GetRestrictedMedia does: no rows is
-        // both "not an admin" and "nothing to review"
-        if (!await ExecuteScalar<bool>("SELECT media.get_is_admin(@userId);", new { userId }, token))
+        // both "not allowed" and "nothing to review"
+        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission);", new { userId, permission = Permissions.GpsEdit }, token))
         {
             return null;
         }

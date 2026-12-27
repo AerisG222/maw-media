@@ -1,3 +1,11 @@
+-- chooses the photo that stands for a category in listings.
+--
+--   0  done
+--   1  the caller may not change this category, or there is no such category
+--   2  the media is not in the category, or is one the caller cannot see
+--   3  the media is restricted, so not everybody who sees the category could see it
+--
+-- who may: media.can_change_category, with category:edit
 CREATE OR REPLACE FUNCTION media.set_category_teaser
 (
     _user_id UUID,
@@ -8,18 +16,8 @@ RETURNS INTEGER
 AS $$
 BEGIN
 
-    -- only category owners can update the teaser
-    IF NOT EXISTS (
-        SELECT 1
-        FROM media.user_category uc
-        INNER JOIN media.category c
-            ON c.id = uc.category_id
-        WHERE
-            uc.user_id = _user_id
-            AND uc.category_id = _category_id
-            AND c.created_by = _user_id
-    ) THEN
-        RAISE NOTICE 'not updating category teaser - user % does not have access and/or owns category %!', _user_id, _category_id;
+    IF NOT media.can_change_category(_user_id, _category_id, 'category:edit') THEN
+        RAISE NOTICE 'not updating category teaser - user % may not change category %!', _user_id, _category_id;
         RETURN 1;
     END IF;
 

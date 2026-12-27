@@ -1,5 +1,5 @@
 -- the categories where a gps override stands in for a location the file recorded
--- itself, and how far it moved the photos - for an admin looking for overrides that
+-- itself, and how far it moved the photos - for whoever has gps:edit to find overrides that
 -- were never meant.
 --
 -- bulk edit once applied an override to photos its filter was hiding, which were the
@@ -22,7 +22,8 @@
 -- as in media.media_inaccurate_location.
 --
 -- only what the caller can see, through media.user_media like every other read:
--- anything else could not be opened to be put right.  no rows for anyone but an admin.
+-- anything else could not be opened to be put right.  no rows for anyone
+-- without gps:edit.
 CREATE OR REPLACE FUNCTION media.get_gps_override_review
 (
     _user_id UUID
@@ -44,8 +45,8 @@ RETURNS TABLE
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'gps:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have gps:edit', _user_id;
         RETURN;
     END IF;
 

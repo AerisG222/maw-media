@@ -10,6 +10,6 @@ public interface IStatRepository
     // null when the user is not an admin
     Task<AdminSummary?> GetAdminSummary(Guid userId, CancellationToken token = default);
 
-    // null when the user is not an admin
+    // null when the user does not have gps:edit
     Task<IReadOnlyList<GpsOverrideReview>?> GetGpsOverrideReview(Guid userId, CancellationToken token = default);
 }

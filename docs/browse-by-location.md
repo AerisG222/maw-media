@@ -1,7 +1,7 @@
 # Browse by Location
 
 Status: **all phases complete.** Remaining optional work: `rename_place`, and the judgement calls in section 11
-Last updated: 2026-12-05 (media type filter, restricted media and covers)
+Last updated: 2026-12-27 (`place:edit` rather than admins only)
 
 Lets a user pick a country, state, or city and see the media and categories from
 it - the location equivalent of the person/clan browse added in `c9bf927`.
@@ -699,7 +699,7 @@ alias reuse, null handling).
 
 The derived tree is only as good as the geocoder, and the audit found places it
 got wrong in ways no normalizer can fix by guessing. Two corrections are built,
-both admin-gated behind `LocationWriter`, both surviving re-derivation because
+both needing `place:edit` (admins have it) behind `LocationWriter`, both surviving re-derivation because
 `media.place_alias` records the correction rather than the place's name.
 
 | route | what it fixes |
@@ -853,8 +853,8 @@ already a cover is refused with reason `place_cover`. See
 
 | route | authorization |
 |---|---|
-| `PUT /places/{id:guid}/cover` (body `{ mediaId }`) | `LocationWriter` **and** admin |
-| `DELETE /places/{id:guid}/cover` | `LocationWriter` **and** admin |
+| `PUT /places/{id:guid}/cover` (body `{ mediaId }`) | `LocationWriter` **and** `place:edit` |
+| `DELETE /places/{id:guid}/cover` | `LocationWriter` **and** `place:edit` |
 | `GET /assets/covers/{guid}.avif` | signed in + `media:read`, **no per-file check** |
 
 ### The authorization rule
@@ -865,7 +865,7 @@ already a cover is refused with reason `place_cover`. See
 | `/assets/faces/...` | signed in + `face-recognition:read` | yes - `CanViewFace` |
 | `/assets/covers/...` | signed in + `media:read` | **no** |
 
-Skipping the per-file check is the point: an admin chose the photograph to
+Skipping the per-file check is the point: somebody trusted with `place:edit` chose the photograph to
 represent a place, and the tile has to render for anyone browsing - including a
 caller who cannot reach the category it came from. The control is in the choosing,
 not the serving.
@@ -941,7 +941,7 @@ appended as `?v=`, which is what keeps `Cache-Control: immutable` honest.
 
 The media must sit at that place **or beneath it**, so a city photograph may
 represent its country while an unrelated one is refused. The check runs against the
-admin's own `media.user_location`, so it obeys the same visibility rule as every
+caller's own `media.user_location`, so it obeys the same visibility rule as every
 other read.
 
 ### Phase 8 results
@@ -1011,7 +1011,7 @@ another state offers that state, not the one its file claimed.
 `media:read`, not `location:read` or `location:write`. Naming where a photograph
 was taken is browsing; the location scopes are for maintaining the geocode and
 administering the tree. Choosing one of the returned places as a cover is still
-`LocationWriter` plus the database's own admin check.
+`LocationWriter` plus the database's own check for `place:edit`.
 
 ---
 

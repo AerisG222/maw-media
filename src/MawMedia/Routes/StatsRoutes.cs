@@ -36,7 +36,7 @@ public static class StatRoutes
             .MapGet("/gps-overrides", GetGpsOverrideReview)
             .WithName("stats-gps-overrides")
             .WithSummary("GPS Override Review")
-            .WithDescription("Categories where an override replaced a location the files recorded, and how far it moved them - the furthest first. Admin only.")
+            .WithDescription("Categories where an override replaced a location the files recorded, and how far it moved them - the furthest first. Needs gps:edit.")
             .RequireAuthorization(AuthorizationPolicies.StatsReader);
 
         return group;

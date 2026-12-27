@@ -148,8 +148,8 @@ public class CategoryGroupAdminTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        Assert.Equal(CategoryGroupsOutcome.NotAdmin, (await Repo().GetCategoryGroups(u.Friend, u.Category, token)).Outcome);
-        Assert.Equal(CategoryGroupsOutcome.NotAdmin, (await Repo().SetCategoryGroups(u.Friend, u.Category, [u.FriendGroup], token)).Outcome);
+        Assert.Equal(CategoryGroupsOutcome.NotAllowed, (await Repo().GetCategoryGroups(u.Friend, u.Category, token)).Outcome);
+        Assert.Equal(CategoryGroupsOutcome.NotAllowed, (await Repo().SetCategoryGroups(u.Friend, u.Category, [u.FriendGroup], token)).Outcome);
         Assert.Equal([u.AdminGroup, u.FriendGroup], (await Repo().GetCategoryGroups(u.Admin, u.Category, token)).Groups);
     }
 

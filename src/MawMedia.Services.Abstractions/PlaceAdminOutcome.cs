@@ -9,9 +9,9 @@ public enum PlaceAdminOutcome
 {
     Ok,
 
-    // the caller is not an admin.  the shape of the tree is shared by everyone, so
+    // the caller does not have place:edit.  the shape of the tree is shared by everyone, so
     // reshaping it is not something a reader may do.
-    NotAdmin,
+    NotAllowed,
 
     // no such place.  for a merge this covers either side - which one is not
     // reported, since an admin screen holds both ids and can re-read them.

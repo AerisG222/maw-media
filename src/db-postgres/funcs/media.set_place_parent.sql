@@ -19,9 +19,12 @@
 -- _new_parent_id may be NULL, which makes the place a root.  only the shallowest
 -- kind may sit there, so a city cannot be promoted to the top of the tree.
 --
+-- any place, whether or not the caller has photos there they can see: the tree is one
+-- everybody browses, and holds nobody's content.  the same goes for media.merge_places.
+--
 -- return codes:
 --   0  moved
---   1  caller is not an admin
+--   1  caller does not have place:edit
 --   2  no such place
 --   3  no such parent
 --   4  the parent does not sit above the place in the hierarchy
@@ -45,8 +48,8 @@ DECLARE
     parent_level SMALLINT;
     root_level SMALLINT;
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         RETURN 1;
     END IF;
 

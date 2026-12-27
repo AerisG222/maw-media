@@ -7,14 +7,17 @@
 -- anything is wrong nothing changes and every problem is returned.  one row per
 -- problem, or a single 'applied' row:
 --
---   not_admin            the caller is not an admin (alone)
---   not_found            no such category (alone)
+--   not_admin            the caller does not have category:share (alone).  named for
+--                        what it once meant, and kept as the api before this one
+--                        knows it
+--   not_found            no such category, or none the caller can see (alone)
 --   no_groups            no groups were named (alone).  a category granted to
 --                        nobody is hidden from everyone, admins included, with
 --                        nothing in the api to find it again
---   unknown_group        detail is the id of a group that does not exist
+--   unknown_group        detail is the id of a group that does not exist, or is not
+--                        the caller's to choose - see media.get_groups
 --   would_hide_from_you  the caller holds none of the new groups, so the change
---                        would hide the category from the admin making it.  for
+--                        would hide the category from whoever is making it.  for
 --                        a media there is a listing to recover from that; for a
 --                        category there is not
 --   restriction_depends  affected_media_id is a restricted media in this
@@ -25,6 +28,9 @@
 --                        a group grants nothing.  change the media's restriction
 --                        first
 --   applied              done
+--
+-- unless an admin is asking, the admin group stays if the category has it, whatever was
+-- asked for, so that nobody hides a category from the admins.
 --
 -- groups that stay are left untouched, so their created / created_by keep
 -- recording when they were first granted.
@@ -51,12 +57,12 @@ AS $$
 DECLARE
     _before UUID[];
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    IF NOT media.has_permission(_user_id, 'category:share') THEN
         RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM media.category c WHERE c.id = _category_id) THEN
+    IF NOT media.can_change_category(_user_id, _category_id, 'category:share') THEN
         RETURN QUERY SELECT NULL::UUID, 'not_found'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
@@ -66,13 +72,28 @@ BEGIN
         RETURN;
     END IF;
 
+    -- an admin sees everything, and would have no way to notice that they no longer do.
+    -- so nobody else can take the admin group away: it is kept, rather than refused
+    -- (docs/content-management.md, section 4.5)
+    IF NOT media.get_is_admin(_user_id)
+        AND EXISTS
+        (
+            SELECT 1
+            FROM media.category_group cg
+            WHERE cg.category_id = _category_id
+                AND cg.group_id = media.get_admin_group_id()
+        )
+    THEN
+        _group_ids := _group_ids || media.get_admin_group_id();
+    END IF;
+
     RETURN QUERY
     WITH requested_groups AS
     (
         -- name is null when there is no such group: a real one always has a name
         SELECT DISTINCT r.id, g.name
         FROM UNNEST(_group_ids) AS r(id)
-        LEFT OUTER JOIN media.group g
+        LEFT OUTER JOIN media.get_groups(_user_id) g
             ON g.id = r.id
     ),
     removed_groups AS

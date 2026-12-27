@@ -241,6 +241,13 @@ public sealed class PlaceRepository
         CancellationToken token = default
     )
     {
+        // asked before anything is written.  media.set_place_cover refuses too, but by then
+        // the file has been published, and taking it back takes the place's own cover with it
+        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission);", new { userId, permission = Permissions.PlaceEdit }, token))
+        {
+            return PlaceCoverOutcome.NotAllowed;
+        }
+
         // one fixed scale rather than the largest that fits: 'qvg-fill' is cropped
         // to fill, so every tile is the same shape whatever the source photograph's
         // aspect.  never 'src' - the function refuses it by name, because the
@@ -289,7 +296,7 @@ public sealed class PlaceRepository
 
             return result?.Result switch
             {
-                1 => PlaceCoverOutcome.NotAdmin,
+                1 => PlaceCoverOutcome.NotAllowed,
                 2 => PlaceCoverOutcome.PlaceNotFound,
                 4 => PlaceCoverOutcome.MediaRestricted,
                 _ => PlaceCoverOutcome.MediaNotAtPlace
@@ -316,7 +323,7 @@ public sealed class PlaceRepository
 
         if (result?.Result == 1)
         {
-            return PlaceCoverOutcome.NotAdmin;
+            return PlaceCoverOutcome.NotAllowed;
         }
 
         // a file left behind is a leftover byte, not a disclosure of anything new -
@@ -351,7 +358,7 @@ public sealed class PlaceRepository
         {
             return result?.Result switch
             {
-                1 => PlaceAdminOutcome.NotAdmin,
+                1 => PlaceAdminOutcome.NotAllowed,
                 4 => PlaceAdminOutcome.SamePlace,
                 5 => PlaceAdminOutcome.KindMismatch,
                 6 => PlaceAdminOutcome.InvalidParent,
@@ -398,7 +405,7 @@ public sealed class PlaceRepository
         return result switch
         {
             0 => PlaceAdminOutcome.Ok,
-            1 => PlaceAdminOutcome.NotAdmin,
+            1 => PlaceAdminOutcome.NotAllowed,
             4 or 5 => PlaceAdminOutcome.InvalidParent,
             6 => PlaceAdminOutcome.NotARootKind,
             _ => PlaceAdminOutcome.NotFound

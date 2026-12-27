@@ -101,15 +101,15 @@ public static class CategoryRoutes
         // the restricted media in a category, beside the gps call it mirrors: a
         // client fetches it alongside the category's media and joins on mediaId
         // to badge or filter restricted photos.  only restricted media are listed,
-        // including any the caller cannot see themselves.
+        // and for an admin, including any they cannot see themselves.
         //
-        // admin only, unlike gps - which photos are hidden from which groups is not
+        // needs category:share, unlike gps - which photos are hidden from which groups is not
         // a reader's to know - and under the write scope with the rest of
         // restriction management.  see docs/media-restrictions.md
-        // who may see a category - the first api over media.category_group.  admin
-        // only, which the database enforces, under the write scope with the rest
-        // of group management.  read and written directly rather than through the
-        // caller's own visibility, so an admin can always see and fix them.
+        // who may see a category - the first api over media.category_group.
+        // needs category:share, which the database enforces, under the write scope with
+        // the rest of group management.  an admin can always see and fix them, even for
+        // a category hidden from them.
         group
             .MapGet("/{id}/groups", GetCategoryGroups)
             .WithName("get-category-groups")
@@ -348,7 +348,7 @@ public static class CategoryRoutes
         return result.Outcome switch
         {
             CategoryGroupsOutcome.Ok => TypedResults.Ok(result.Groups),
-            CategoryGroupsOutcome.NotAdmin => TypedResults.Forbid(),
+            CategoryGroupsOutcome.NotAllowed => TypedResults.Forbid(),
             _ => TypedResults.NotFound()
         };
     }
@@ -372,7 +372,7 @@ public static class CategoryRoutes
 
         switch (result.Outcome)
         {
-            case CategoryGroupsOutcome.NotAdmin:
+            case CategoryGroupsOutcome.NotAllowed:
                 return TypedResults.Forbid();
 
             case CategoryGroupsOutcome.NotFound:

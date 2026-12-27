@@ -2,13 +2,14 @@
 -- again.
 --
 --   0  done
---   1  the caller is not an admin
+--   1  the caller does not have category:share
 --
 -- nothing can block this.  every guard media.set_media_groups applies exists to
 -- stop a restricted media leaking through a wider audience, and lifting a
 -- restriction only ever widens who may see a media to what its category already
 -- allows.  ids naming no media, or media with no restriction, are skipped rather
--- than refused, matching media.bulk_clear_media_gps_override.
+-- than refused, matching media.bulk_clear_media_gps_override - and so is one the caller
+-- cannot see, unless they are an admin.
 CREATE OR REPLACE FUNCTION media.clear_media_groups
 (
     _user_id UUID,
@@ -17,9 +18,11 @@ CREATE OR REPLACE FUNCTION media.clear_media_groups
 RETURNS INTEGER
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    IF NOT media.has_permission(_user_id, 'category:share') THEN
         RETURN 1;
     END IF;
+
+    _media_ids := media.get_changeable_media(_user_id, _media_ids, 'category:share');
 
     -- before the change, while what it replaces can still be read
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)

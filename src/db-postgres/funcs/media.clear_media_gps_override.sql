@@ -2,8 +2,8 @@
 -- coordinate its own file recorded.
 --
 -- the counterpart of media.set_media_gps_override, and authorized by the same
--- rule: whoever may set an override on a media may take it away again.  a caller
--- who owns no category holding the media gets 1, exactly as they would for a set.
+-- rule: whoever may set an override on a media may take it away again.  anybody else
+-- gets 1, exactly as they would for a set.
 --
 -- clearing an override that is not there succeeds.  the caller's intent - "this
 -- media should have no override" - is already true, and answering 1 would read as
@@ -28,19 +28,8 @@ CREATE OR REPLACE FUNCTION media.clear_media_gps_override
 )
 RETURNS INTEGER
 AS $$
-DECLARE
-    owner_id UUID;
 BEGIN
-    -- the same ownership test media.set_media_gps_override applies, and the same
-    -- answer for a media that does not exist: no owner is found, so 1
-    SELECT c.created_by INTO owner_id
-    FROM media.category c
-    INNER JOIN media.category_media cm
-        ON cm.category_id = c.id
-    WHERE cm.media_id = _media_id
-    LIMIT 1;
-
-    IF owner_id IS NULL OR owner_id <> _user_id THEN
+    IF CARDINALITY(media.get_changeable_media(_user_id, ARRAY[_media_id], 'gps:edit')) = 0 THEN
         RETURN 1;
     END IF;
 

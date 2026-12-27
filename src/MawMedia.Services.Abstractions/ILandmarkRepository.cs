@@ -5,7 +5,7 @@ namespace MawMedia.Services.Abstractions;
 // landmarks - see docs/landmarks.md.  the first group is the landmark worker's,
 // every call admin only (the worker runs as the admin named in its config); the
 // next two are the readers', access checked like every other read; the last two
-// are the admin type review.
+// are the type review, which needs place:edit.
 public interface ILandmarkRepository
 {
     Task<IReadOnlyList<LandmarkCell>> GetCellsToLookup(Guid userId, int limit, int refreshAfterDays, CancellationToken token = default);
@@ -18,6 +18,6 @@ public interface ILandmarkRepository
     Task<string?> GetLandmarkTitle(Guid userId, string landmarkId, CancellationToken token = default);
 
     Task<IReadOnlyList<LandmarkType>> GetLandmarkTypes(Guid userId, CancellationToken token = default);
-    // 0 = done, 1 = not an admin, 2 = no such type
+    // 0 = done, 1 = without place:edit, 2 = no such type
     Task<int> SetLandmarkTypeHidden(Guid userId, string typeId, bool? hidden, CancellationToken token = default);
 }

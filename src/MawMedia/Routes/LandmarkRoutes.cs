@@ -41,14 +41,14 @@ public static partial class LandmarkRoutes
             .MapGet("/types", GetTypes)
             .WithName("landmark-types")
             .WithSummary("Landmark Types")
-            .WithDescription("Every landmark type (wikidata class) that a landmark carries, most common first, with whether it is hidden, what the deny list alone says, any admin override, and whether it marks a landmark as gone. Admin only.")
+            .WithDescription("Every landmark type (wikidata class) that a landmark carries, most common first, with whether it is hidden, what the deny list alone says, any decision that overrides it, and whether it marks a landmark as gone. Needs place:edit.")
             .RequireAuthorization(AuthorizationPolicies.LocationWriter);
 
         group
             .MapPut("/types/{id}", SetTypeHidden)
             .WithName("landmark-type-set")
             .WithSummary("Show or Hide a Landmark Type")
-            .WithDescription("An admin's decision about one landmark type: hidden true hides it, false shows it whatever the deny list says, null hands it back to the deny list. A landmark is hidden only when every type it has is hidden. Admin only.")
+            .WithDescription("A decision about one landmark type: hidden true hides it, false shows it whatever the deny list says, null hands it back to the deny list. A landmark is hidden only when every type it has is hidden. Needs place:edit.")
             .RequireAuthorization(AuthorizationPolicies.LocationWriter);
 
         return group;
@@ -69,7 +69,7 @@ public static partial class LandmarkRoutes
 
         // Forbid rather than an empty list, so a client can tell "not yours to
         // review" from "nothing to review yet"
-        if (!user.GetIsAdmin())
+        if (!user.GetPermissions().Contains(Permissions.PlaceEdit))
         {
             return TypedResults.Forbid();
         }
@@ -93,7 +93,7 @@ public static partial class LandmarkRoutes
         }
 
         // as on the place admin routes: the caller already holds location:write,
-        // so being told they are not an admin reveals nothing new
+        // so being told they may not do this reveals nothing new
         return await repo.SetLandmarkTypeHidden(userId.Value, id, request.Hidden, token) switch
         {
             0 => TypedResults.NoContent(),

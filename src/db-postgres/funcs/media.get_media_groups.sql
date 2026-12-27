@@ -1,10 +1,10 @@
--- the groups one media is restricted to, for an admin screen to show the current
+-- the groups one media is restricted to, for a screen to show the current
 -- choice.
 --
 --   result 0  ok - group_ids holds the restriction, in name order; empty when there
 --             is none
---   result 1  the caller is not an admin
---   result 2  no such media
+--   result 1  the caller does not have category:share
+--   result 2  no such media, or none the caller can see
 --
 -- an empty array means "follows its category", which is the state of every
 -- media until somebody restricts one; see tables/media.media_group.sql.
@@ -17,12 +17,12 @@ CREATE OR REPLACE FUNCTION media.get_media_groups
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    IF NOT media.has_permission(_user_id, 'category:share') THEN
         result := 1;
         RETURN;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM media.media WHERE id = _media_id) THEN
+    IF CARDINALITY(media.get_changeable_media(_user_id, ARRAY[_media_id], 'category:share')) = 0 THEN
         result := 2;
         RETURN;
     END IF;

@@ -120,8 +120,8 @@ public class MediaGroupAdminTests
         var u = await RestrictionUniverse.Create(_fixture);
 
         Assert.Null(await Repo().GetGroups(u.Friend, token));
-        Assert.Equal(MediaRestrictionOutcome.NotAdmin, (await Repo().GetMediaGroups(u.Friend, u.AdminOnly.Id, token)).Outcome);
-        Assert.Equal(MediaRestrictionOutcome.NotAdmin, (await Repo().SetMediaGroups(u.Friend, [u.Spare.Id], [u.FriendGroup], token)).Outcome);
+        Assert.Equal(MediaRestrictionOutcome.NotAllowed, (await Repo().GetMediaGroups(u.Friend, u.AdminOnly.Id, token)).Outcome);
+        Assert.Equal(MediaRestrictionOutcome.NotAllowed, (await Repo().SetMediaGroups(u.Friend, [u.Spare.Id], [u.FriendGroup], token)).Outcome);
         Assert.False(await Repo().ClearMediaGroups(u.Friend, [u.AdminOnly.Id], token));
 
         // and none of it took effect

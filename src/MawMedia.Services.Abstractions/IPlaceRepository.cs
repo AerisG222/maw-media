@@ -70,18 +70,18 @@ public interface IPlaceRepository
     // drives media and categories from a single toggle.
     Task<SearchResult<Category>> GetPlaceCategories(Guid userId, string baseUrl, Guid placeId, int offset, int limit, bool favoritesOnly = false, string? mediaType = null, CancellationToken token = default);
 
-    // --- covers (admin) ---------------------------------------------------
+    // --- covers (place:edit) -----------------------------------------------
     // choosing a cover publishes a copy of the photograph to a directory served
-    // with no authorization check, so these are admin only and the outcome is
+    // with no authorization check, so these need a permission and the outcome is
     // reported rather than thrown - a caller needs to tell "not yours to do" from
     // "that photo is not at that place".
     Task<PlaceCoverOutcome> SetPlaceCover(Guid userId, Guid placeId, Guid mediaId, CancellationToken token = default);
     Task<PlaceCoverOutcome> ClearPlaceCover(Guid userId, Guid placeId, CancellationToken token = default);
 
-    // --- shape (admin) ----------------------------------------------------
+    // --- shape (place:edit) ------------------------------------------------
     // the tree is derived from what the geocoder said, and the geocoder is
-    // sometimes wrong in ways no normalizer can fix by guessing.  these are how an
-    // admin says so explicitly.  both are admin only and both survive
+    // sometimes wrong in ways no normalizer can fix by guessing.  these are how
+    // somebody says so explicitly.  both survive
     // re-derivation, because media.place_alias records the correction rather than
     // the place's name.
 

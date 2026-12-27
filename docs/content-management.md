@@ -2,7 +2,7 @@
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
-second sign-ins (3.10). The rest is proposed; what is settled and what still needs deciding is in section 9
+second sign-ins (3.10); and phase 3: a permission does what it says (3.4). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -56,9 +56,9 @@ Found by reading code and config. Only number 0 has been reproduced.
    Kestrel's default limit of about 30 MB applies, as nothing raises it.
 2. **Large uploads would be buffered in memory.** `IFormFile` spools to `/tmp`, which
    the pod mounts as a memory backed volume.
-3. **The two gps rules disagree.** Setting one override asks whether you own *a*
+3. *Fixed.* **The two gps rules disagreed.** Setting one override asked whether you own *a*
    category holding the media, picked with `LIMIT 1` and no `ORDER BY`, so the answer
-   can vary when it is in two. Setting many asks whether you are an admin.
+   could vary when it was in two. Setting many asked whether you are an admin.
 4. (Fixed 2026-12-27.) **Place covers were served to anyone with a valid token**, including pending users,
    because that policy never checks that the account is active. The names are guids, so
    this is minor, but it would also apply to disabled users.
@@ -130,8 +130,8 @@ Three rules cover the rest:
    also brings what sharing it takes: making groups, inviting people and making links.
    These are not separate permissions. The test is one function, `media.can_share`: you
    own a category, or could create one.
-3. **You can never change what you cannot see.** The current bulk gps function skips this
-   check, which is fine only for an admin.
+3. **You can never change what you cannot see.** An admin is the exception, as
+   somebody has to be able to bring back what was hidden by mistake.
 
 Site groups, roles and a role's permissions stay with admins: anyone able to change those
 could give themselves everything. Own groups are safe to hand out because they carry no
@@ -238,21 +238,30 @@ released together, schema first.
 
 `media.has_permission(_user_id, _permission)` is true when the user is not disabled and
 is an admin or holds a role with it. `get_is_admin` stays, and also learns about disabled
-users. The 33 functions that call it split like this:
+users. The 33 functions that called it split like this, **done** in phase 3:
 
 | functions | becomes |
 |---|---|
 | `bulk_set_` / `bulk_clear_media_gps_override`, `get_gps_override_review` | `gps:edit` |
 | `set_place_parent`, `merge_places`, `set_` / `clear_place_cover`, `set_landmark_class_hidden`, `get_landmark_classes` | `place:edit` |
-| `get_` / `set_category_roles`, `get_` / `set_` / `clear_media_roles`, `get_restricted_media`, `get_roles` | the owner, or `category:share` for the library; renamed to groups |
+| `get_` / `set_category_groups`, `get_` / `set_` / `clear_media_groups`, `get_restricted_media`, `get_groups` | `category:share` for the library. The owner too in phase 4, with the rules in 4.4 |
 | face and person sync (6), jobs' location and landmark functions (10), `get_admin_summary` | stay admin |
 
-The single media gps functions and `set_category_teaser`, which check ownership
-themselves, move to the same helpers: `media.can_edit_category` and
-`media.can_edit_media`, joined by `media.can_manage_group`. The rules then live in one
-place, as visibility does.
+The gps functions and `set_category_teaser` (`category:edit`) also accept whoever created
+the category. Which categories and photos somebody may change is decided in one place each,
+as visibility is: `media.can_change_category` and `media.get_changeable_media`, which take
+the permission that kind of change needs. **Phase 4 has to teach both about owners**: until
+there are any, everything is the library's.
 
-**Built, but nothing uses it yet**: the functions above are converted in phase 3.
+- Editing gps in bulk skips a photo you cannot see, and refuses the whole request for one
+  you can see but not change.
+- Only an admin can hide something from the admins, or choose a group somebody else made.
+  This part of 4.4 and 4.5 is needed as soon as anybody else can share.
+- The place tree has no such limit: `place:edit` reaches every place, whether or not you have
+  photos there you can see, as the tree is everybody's and holds nobody's content.
+- Nothing asks for `category:create`, `category:contribute`, `category:publish`,
+  `category:delete` or `comment:moderate` yet: what they allow is not built.
+
 `has_permission` raises an error for a permission that does not exist, as a misspelt one
 would otherwise work for admins and refuse everybody else.
 
@@ -337,7 +346,7 @@ Pending identities are named in the request body, not the path: Auth0 ids contai
 ### 3.8 Screens
 
 **Done**, in the web app's admin area, called **Users** as *People* already means faces.
-The area opens to anyone holding `user:manage`, who sees only these three pages.
+The area opens to anyone with a page in it; `user:manage` brings these three.
 
 - **Users** - whoever is waiting comes first, with a count on the admin nav item. Approving
   asks for groups in the same step and warns when there are none, because that person would
@@ -350,11 +359,10 @@ The area opens to anyone holding `user:manage`, who sees only these three pages.
   delete them. Groups people own are to be listed apart, once there are any.
 - **Roles** - who holds each and what it allows.
 
-Still to do, in phase 3:
-
-Everything now shown on `isAdmin` changes to the matching permission: about ten places,
-mostly `_components/inspector/registry.ts`, the media toolbar, `PlaceAdminTools` and the
-router guards. Each of the other admin pages opens to whoever holds its permission.
+**Everywhere else, done in phase 3**: what was shown to admins is shown to whoever holds the
+matching permission. `_models/AccountStatus.ts` is the one place that knows the codes. The
+Landmarks page needs `place:edit`, GPS Overrides `gps:edit`, and Data stays with admins. Bulk
+edit opens for `gps:edit` or `category:share`, with only the cards that go with each.
 
 ### 3.9 Why not row level security
 
@@ -1048,6 +1056,14 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 2. **done** - the Users, Site groups and Roles screens. They need the `users:manage` scope to
    be added in Auth0 before they can load anything
 3. **done** - never matching by email, sign-in links, and adding a second sign-in (3.10)
+
+### Phase 3
+
+**Done**, in one step: the functions in 3.4, the api and the web app. The matrix test of
+section 8 is `WriteAccessTests`, and `DelegatedEditingTests` holds one permission at a time
+against the routes. Roles are made on the Roles screen; none is there to begin with but
+`admin` and `contributor`. The schema can go out before the api: the old one works
+against it, though it lets only admins read some of what these permissions now open.
 
 ---
 

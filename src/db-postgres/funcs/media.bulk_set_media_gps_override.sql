@@ -1,3 +1,11 @@
+-- corrects where many media were taken at once, all to the one coordinate.
+--
+--   0  done
+--   1  the caller may change none of them, or can see one they may not change.  nothing
+--      was changed: doing the rest would look like it had worked
+--
+-- who may: media.get_changeable_media, with gps:edit, as for one media.  an id that names
+-- nothing, or that the caller cannot see, is skipped - and is the same to them.
 CREATE OR REPLACE FUNCTION media.bulk_set_media_gps_override
 (
     _user_id UUID,
@@ -10,9 +18,20 @@ RETURNS INTEGER
 AS $$
 DECLARE
     override_location_id UUID;
+    _changeable UUID[];
 BEGIN
-    -- lets just rely on our admin check for now as we have not implemented more granular permissions yet
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    _changeable := media.get_changeable_media(_user_id, _media_ids, 'gps:edit');
+
+    IF CARDINALITY(_changeable) = 0
+        OR EXISTS
+        (
+            SELECT 1
+            FROM media.user_media um
+            WHERE um.user_id = _user_id
+                AND um.media_id = ANY(_media_ids)
+                AND um.media_id <> ALL(_changeable)
+        )
+    THEN
         -- Not authorized
         RETURN 1;
     END IF;
@@ -54,7 +73,7 @@ BEGIN
     -- Update the media's location_override_id
     UPDATE media.media
         SET location_override_id = override_location_id
-        WHERE id = ANY(_media_ids);
+        WHERE id = ANY(_changeable);
 
     RETURN 0;
 END;

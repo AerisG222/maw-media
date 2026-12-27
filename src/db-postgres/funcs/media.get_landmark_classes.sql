@@ -1,5 +1,5 @@
 -- every landmark class that a landmark carries, with how many carry it and what
--- is decided about it - the list an admin prunes noise from (docs/landmarks.md,
+-- is decided about it - the list noise is pruned from (docs/landmarks.md,
 -- phase 5).  most common first, since those are the ones worth deciding.
 --
 -- only the classes landmarks are instances of: their parents and grandparents
@@ -8,11 +8,11 @@
 --
 --   hidden           what applies now - the override if there is one, else the rule
 --   hidden_by_rule   what the deny list alone says
---   hidden_override  an admin's decision, null when none
+--   hidden_override  somebody's decision, null when none
 --   gone             the class means its landmark is gone (media.landmark_class_gone);
 --                    not overridable, and shown so the list explains itself
 --
--- admin only; anyone else gets no rows.
+-- needs place:edit; anyone without it gets no rows.
 CREATE OR REPLACE FUNCTION media.get_landmark_classes
 (
     _user_id UUID
@@ -30,8 +30,8 @@ RETURNS TABLE
 AS $$
 #variable_conflict use_column
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         RETURN;
     END IF;
 

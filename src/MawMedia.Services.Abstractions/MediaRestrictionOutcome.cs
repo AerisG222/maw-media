@@ -9,11 +9,11 @@ public enum MediaRestrictionOutcome
 {
     Ok,
 
-    // restrictions decide who may see what across the whole library, so only an
-    // admin may change them
-    NotAdmin,
+    // restrictions decide who may see what across the whole library, so it
+    // takes category:share to change them
+    NotAllowed,
 
-    // no such media
+    // no such media, or none the caller can see
     NotFound,
 
     // the request was refused for the reasons in its problems - an unknown group, a

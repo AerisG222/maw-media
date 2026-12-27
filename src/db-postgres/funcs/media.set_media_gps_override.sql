@@ -1,3 +1,10 @@
+-- corrects where one media was taken, leaving what its file recorded alone.
+--
+--   0  done
+--   1  the caller may not change this media, or there is no such media.  one answer, so
+--      that it cannot be used to find out which ids exist
+--
+-- who may: media.get_changeable_media, with gps:edit
 CREATE OR REPLACE FUNCTION media.set_media_gps_override
 (
     _user_id UUID,
@@ -10,17 +17,8 @@ RETURNS INTEGER
 AS $$
 DECLARE
     override_location_id UUID;
-    owner_id UUID;
 BEGIN
-    -- Check if the user owns any category this media belongs to
-    SELECT c.created_by INTO owner_id
-    FROM media.category c
-    INNER JOIN media.category_media cm
-        ON cm.category_id = c.id
-    WHERE cm.media_id = _media_id
-    LIMIT 1;
-
-    IF owner_id IS NULL OR owner_id <> _user_id THEN
+    IF CARDINALITY(media.get_changeable_media(_user_id, ARRAY[_media_id], 'gps:edit')) = 0 THEN
         -- Not authorized
         RETURN 1;
     END IF;

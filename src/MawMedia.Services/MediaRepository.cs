@@ -264,7 +264,7 @@ public sealed class MediaRepository
     public async Task<IReadOnlyList<Group>?> GetGroups(Guid userId, CancellationToken token = default)
     {
         // asked separately for the reason GetRestrictedMedia gives
-        if (!await ExecuteScalar<bool>("SELECT media.get_is_admin(@userId);", new { userId }, token))
+        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission);", new { userId, permission = Permissions.CategoryShare }, token))
         {
             return null;
         }
@@ -296,7 +296,7 @@ public sealed class MediaRepository
         return row?.Result switch
         {
             0 => new MediaGroupsResult(MediaRestrictionOutcome.Ok, row.GroupIds ?? []),
-            1 => new MediaGroupsResult(MediaRestrictionOutcome.NotAdmin, []),
+            1 => new MediaGroupsResult(MediaRestrictionOutcome.NotAllowed, []),
             _ => new MediaGroupsResult(MediaRestrictionOutcome.NotFound, [])
         };
     }
@@ -316,7 +316,7 @@ public sealed class MediaRepository
 
         if (rows.Any(r => r.Outcome == "not_admin"))
         {
-            return new MediaRestrictionResult(MediaRestrictionOutcome.NotAdmin, []);
+            return new MediaRestrictionResult(MediaRestrictionOutcome.NotAllowed, []);
         }
 
         // the function returns either one 'applied' row per media, or the problems
@@ -353,10 +353,10 @@ public sealed class MediaRepository
 
     public async Task<IReadOnlyList<RestrictedMedia>?> GetRestrictedMedia(Guid userId, Guid? categoryId, CancellationToken token = default)
     {
-        // asked separately because the listing alone cannot tell "not an admin"
+        // asked separately because the listing alone cannot tell "not allowed"
         // from "nothing is restricted" - both are no rows, and a client must be
         // able to tell them apart.  the function checks again for itself.
-        if (!await ExecuteScalar<bool>("SELECT media.get_is_admin(@userId);", new { userId }, token))
+        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission);", new { userId, permission = Permissions.CategoryShare }, token))
         {
             return null;
         }

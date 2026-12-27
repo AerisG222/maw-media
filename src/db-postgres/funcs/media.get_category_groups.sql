@@ -1,13 +1,12 @@
--- the groups a category is granted to, for an admin screen to show the current
+-- the groups a category is granted to, for a screen to show the current
 -- choice.
 --
 --   result 0  ok - group_ids holds the groups, in name order
---   result 1  the caller is not an admin
---   result 2  no such category
+--   result 1  the caller does not have category:share
+--   result 2  no such category, or none the caller can see
 --
--- read from media.category_group directly rather than through the caller's own
--- visibility, the way media.get_media_groups is, so an admin can always see what a
--- category is granted.
+-- an admin can see this of any category, including one hidden from them.
+-- see media.can_change_category
 CREATE OR REPLACE FUNCTION media.get_category_groups
 (
     _user_id UUID,
@@ -17,12 +16,12 @@ CREATE OR REPLACE FUNCTION media.get_category_groups
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    IF NOT media.has_permission(_user_id, 'category:share') THEN
         result := 1;
         RETURN;
     END IF;
 
-    IF NOT EXISTS (SELECT 1 FROM media.category WHERE id = _category_id) THEN
+    IF NOT media.can_change_category(_user_id, _category_id, 'category:share') THEN
         result := 2;
         RETURN;
     END IF;

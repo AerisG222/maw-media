@@ -1,8 +1,8 @@
--- an admin's decision about one landmark class: true hides it, false shows it
+-- somebody's decision about one landmark class: true hides it, false shows it
 -- whatever the deny list says, null hands it back to the rule.  this is how noise
 -- is pruned as it is noticed (docs/landmarks.md).
 --
--- returns 0 on success, 1 if the caller is not an admin, 2 if the class is not
+-- returns 0 on success, 1 if the caller does not have place:edit, 2 if the class is not
 -- known.
 CREATE OR REPLACE FUNCTION media.set_landmark_class_hidden
 (
@@ -13,8 +13,8 @@ CREATE OR REPLACE FUNCTION media.set_landmark_class_hidden
 RETURNS INTEGER
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         RETURN 1;
     END IF;
 

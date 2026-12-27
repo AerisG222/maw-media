@@ -1,7 +1,8 @@
--- every restricted media, for an admin to find and manage - including the ones
--- the admin cannot see themselves.
+-- every restricted media, to find and manage - for an admin including the ones they
+-- cannot see themselves.  anybody else with category:share gets those they can see, as
+-- they could change no others.
 --
--- the one place an admin learns which media are restricted.  the ordinary media
+-- the one place anybody learns which media are restricted.  the ordinary media
 -- listings deliberately say nothing about it: a flag on every media would carry
 -- an admin only concept to every caller - null for nearly all of them - and every
 -- function returning media would have to remember to fill it in.  a client
@@ -19,7 +20,7 @@
 -- handed out paths it would then refuse is worse than one that does not.  to see
 -- such a photo, lift or widen its restriction.
 --
--- no rows for a caller who is not an admin.  one row per (category, media), like
+-- no rows for a caller without category:share.  one row per (category, media), like
 -- every other media listing, newest category first.
 -- 2026-12-27 - group_ids rather than role names
 DROP FUNCTION IF EXISTS media.get_restricted_media(UUID, UUID);
@@ -43,7 +44,7 @@ RETURNS TABLE
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
+    IF NOT media.has_permission(_user_id, 'category:share') THEN
         RETURN;
     END IF;
 
@@ -76,8 +77,16 @@ BEGIN
         ON um.media_id = cm.media_id
         AND um.category_id = cm.category_id
         AND um.user_id = _user_id
-    WHERE _category_id IS NULL
-        OR cm.category_id = _category_id
+    WHERE
+        (
+            _category_id IS NULL
+            OR cm.category_id = _category_id
+        )
+        AND
+        (
+            um.media_id IS NOT NULL
+            OR media.get_is_admin(_user_id)
+        )
     GROUP BY
         cm.media_id,
         cm.slug,

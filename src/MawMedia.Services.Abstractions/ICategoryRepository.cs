@@ -15,8 +15,8 @@ public interface ICategoryRepository
     Task<bool> SetIsFavorite(Guid userId, Guid categoryId, bool isFavorite, CancellationToken token = default);
     Task<CategoryTeaserOutcome> SetTeaserMedia(Guid userId, Guid categoryId, Guid mediaId, CancellationToken token = default);
 
-    // the groups a category is granted to - who may see it.  admin only; see
-    // media.set_category_groups for what is refused, and why.
+    // the groups a category is granted to - who may see it.  needs category:share;
+    // see media.set_category_groups for what is refused, and why.
     Task<CategoryGroupsLookup> GetCategoryGroups(Guid userId, Guid categoryId, CancellationToken token = default);
     Task<CategoryGroupsResult> SetCategoryGroups(Guid userId, Guid categoryId, Guid[] groupIds, CancellationToken token = default);
     Task<SearchResult<Category>> Search(Guid userId, string baseUrl, string searchTerm, int offset, int limit, bool favoritesOnly = false, string? mediaType = null, CancellationToken token = default);

@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace MawMedia.Routes;
 
-// the groups a category can be shared with and a media restricted to, for the admin
-// screen's picker.
+// the groups a category can be shared with and a media restricted to, for the
+// picker.
 //
 // the one place their names are: every other route takes and answers with ids, since
-// two people can each have a group of the same name.  admin only, which the database enforces, and under the
-// write scope because nothing but restriction editing needs it.
+// two people can each have a group of the same name.  needs
+// category:share, which the database enforces along with which groups somebody may choose,
+// and the write scope because nothing but restriction editing needs it.
 public static class GroupRoutes
 {
     public static RouteGroupBuilder MapGroupRoutes(this RouteGroupBuilder group)
@@ -20,7 +21,7 @@ public static class GroupRoutes
             .MapGet("/", GetGroups)
             .WithName("groups")
             .WithSummary("Groups")
-            .WithDescription("Every group a category can be shared with, or a media restricted to")
+            .WithDescription("Every group you can share a category with, or restrict a media to")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         return group;

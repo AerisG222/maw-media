@@ -12,7 +12,7 @@
 --
 -- return codes:
 --   0  cleared, or there was nothing to clear
---   1  caller is not an admin
+--   1  caller does not have place:edit
 -- 2026-09-01 - the file name is derived from place_id
 DROP FUNCTION IF EXISTS media.clear_place_cover;
 
@@ -24,8 +24,8 @@ CREATE OR REPLACE FUNCTION media.clear_place_cover
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         result := 1;
         RETURN;
     END IF;

@@ -19,7 +19,7 @@ public static class PlaceRoutes
     {
         // gated on MediaReader, not a location scope.  location:write is place
         // administration, and browsing is plain media browsing - reusing it would
-        // hand every browse client admin permissions.  (location:read, which let the
+        // hand every browse client the means to change it.  (location:read, which let the
         // ReverseGeocode tool list coordinates missing metadata, went with its
         // routes when reverse geocoding became a job - see MawMedia.Jobs.)
 
@@ -60,7 +60,7 @@ public static class PlaceRoutes
         // choosing a cover publishes a copy of the photograph to a directory
         // served with no authorization check.  that makes it a publication rather
         // than an edit, so it sits behind LocationWriter - the location
-        // administration scope - and media.set_place_cover checks admin again in
+        // administration scope - and media.set_place_cover asks for place:edit in
         // the database.  browsing for a candidate needs no new endpoint: the media
         // route above already lists exactly the photographs eligible to be chosen.
         group
@@ -78,8 +78,8 @@ public static class PlaceRoutes
             .RequireAuthorization(AuthorizationPolicies.LocationWriter);
 
         // reshaping the tree.  the derived hierarchy is only as good as the
-        // geocoder, and these are how an admin corrects it - behind
-        // LocationWriter, with the database checking admin again.
+        // geocoder, and these are how it is corrected - behind
+        // LocationWriter, with the database asking for place:edit.
         group
             .MapPost("/{id:guid}/merge", MergePlaces)
             .WithName("place-merge")
@@ -273,9 +273,9 @@ public static class PlaceRoutes
         {
             // Forbid rather than 404 here, unlike the read side.  the caller has
             // already proved they hold the location administration scope, so
-            // "you are not an admin" tells them nothing they could not learn by
-            // trying any other admin route.
-            PlaceCoverOutcome.NotAdmin => TypedResults.Forbid(),
+            // "you may not do this" tells them nothing they could not learn by
+            // trying any other of these routes.
+            PlaceCoverOutcome.NotAllowed => TypedResults.Forbid(),
             PlaceCoverOutcome.PlaceNotFound => TypedResults.NotFound(),
             PlaceCoverOutcome.MediaNotAtPlace =>
                 TypedResults.BadRequest("That media is not at this place, or is not one you can see."),
@@ -304,7 +304,7 @@ public static class PlaceRoutes
 
         var outcome = await repo.ClearPlaceCover(userId.Value, id, token);
 
-        return outcome == PlaceCoverOutcome.NotAdmin
+        return outcome == PlaceCoverOutcome.NotAllowed
             ? TypedResults.Forbid()
             : await Reread(repo, userId.Value, request, id, token);
     }
@@ -371,15 +371,15 @@ public static class PlaceRoutes
 
     // null means the operation succeeded and the caller should read the place back.
     // the refusals are shared because merge and re-parent fail in overlapping ways
-    // and an admin screen renders them identically.
+    // and a screen renders them identically.
     static Results<Ok<Place>, NotFound, BadRequest<string>, ForbidHttpResult>? Interpret(PlaceAdminOutcome outcome) =>
         outcome switch
         {
             PlaceAdminOutcome.Ok => null,
             // Forbid rather than 404, as on the cover routes: the caller already
             // proved they hold the location administration scope, so being told
-            // they are not an admin reveals nothing new
-            PlaceAdminOutcome.NotAdmin => TypedResults.Forbid(),
+            // they may not do this reveals nothing new
+            PlaceAdminOutcome.NotAllowed => TypedResults.Forbid(),
             PlaceAdminOutcome.NotFound => TypedResults.NotFound(),
             PlaceAdminOutcome.SamePlace =>
                 TypedResults.BadRequest("A place cannot be merged into itself."),

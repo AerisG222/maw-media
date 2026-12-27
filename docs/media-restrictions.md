@@ -1,9 +1,9 @@
 # Media Restrictions
 
 Status: **complete.** Known gaps are listed in section 5.
-Last updated: 2026-12-27 (roles renamed to groups, and identified by id)
+Last updated: 2026-12-27 (roles renamed to groups, and identified by id; `category:share` rather than admins only)
 
-Lets an admin hide individual photos in a category from some of the groups that
+Lets an admin, or anybody with the `category:share` permission, hide individual photos in a category from some of the groups that
 can see the category - "these few are for admin, not friend" - without moving them
 into a category of their own.
 
@@ -35,12 +35,21 @@ persons, and the `/assets` file check.
 
 ## 2. API
 
-All routes require the `media:write` scope, and only an admin may use them. A
-signed-in non-admin gets `403`.
+All routes require the `media:write` scope, and the `category:share` permission, which
+admins always have. Anybody else signed in gets `403`.
+
+Somebody who has the permission without being an admin is held to three more rules:
+
+- They can only change, or be told about, what they can see. Anything else is `not_found`
+  to them, and is left out of the lists.
+- They can only choose the site's own groups, not one somebody else made.
+- They cannot hide anything from the admins. The `admin` group stays on a category that has
+  it, and is added to a restriction on a photo in one, whatever they send. An admin sees
+  everything, so would have no way to notice.
 
 | | |
 |---|---|
-| `GET /api/v1/groups` | every group, for a picker: `[{"id": "0199…", "name": "admin", "ownerId": null}, ...]` |
+| `GET /api/v1/groups` | the groups you may choose from, for a picker: `[{"id": "0199…", "name": "admin", "ownerId": null}, ...]` |
 | `GET /api/v1/media/{id}/groups` | the media's restriction; `[]` when it has none |
 | `PUT /api/v1/media/{id}/groups` | `{"groups": ["0199…"]}` - restrict, replacing any existing list. Answers with the stored list |
 | `DELETE /api/v1/media/{id}/groups` | remove the restriction |
@@ -58,7 +67,7 @@ so a repeated call is harmless. An empty list is refused rather than read as
 ### Badging and filtering restricted photos
 
 Media payloads say nothing about restrictions - not even to admins. Restrictions
-are rare and admin-only, so a flag on every media would carry an admin concept to
+are rare and few people manage them, so a flag on every media would carry it to
 every client, `null` for nearly all of them, and every query returning media
 would have to remember to fill it in.
 
@@ -84,7 +93,7 @@ once - it is small - and match locally.
 
 Restrict a photo to groups you are not in - only `friend`, as an admin who is not a
 friend - and it drops out of every listing you can make, because visibility
-applies to admins too. Both restriction calls still list it: they read
+applies to admins too. Both restriction calls still list it for an admin: they read
 restrictions directly rather than through your own visibility, and
 `isVisibleToYou: false` marks it.
 
@@ -108,8 +117,8 @@ restricted, nothing changes, and the response is a `400` listing every problem:
 
 | reason | meaning |
 |---|---|
-| `unknown_group` | `detail` is the id of a group that does not exist |
-| `not_found` | no such media (a single-media `PUT` answers `404` instead) |
+| `unknown_group` | `detail` is the id of a group that does not exist, or is not yours to choose |
+| `not_found` | no such media, or none you can see (a single-media `PUT` answers `404` instead) |
 | `group_not_granted` | `detail` names a group the media's category does not grant - it could never see the photo |
 | `teaser` | the media is the teaser of the category named in `detail`; change the teaser first |
 | `place_cover` | the media is the cover of the place named in `detail`; change or clear the cover first |
@@ -124,9 +133,9 @@ Who may see a category at all - the level a photo restriction narrows.
 | `GET /api/v1/categories/{id}/groups` | the groups the category is granted to |
 | `PUT /api/v1/categories/{id}/groups` | `{"groups": ["0199…", "0199…"]}` - grant exactly these, replacing the rest. Answers with the stored list |
 
-Admin only, under `media:write`, like the rest of group management. Read and written
-directly rather than through your own visibility, so an admin can always see and
-fix a category's groups. Groups that stay keep their original grant date.
+`category:share`, under `media:write`, like the rest of group management, with the same
+three rules for anybody but an admin. An admin can always see and fix a category's groups,
+even one hidden from them. Groups that stay keep their original grant date.
 
 Changing groups bumps the category's `modified` time, so clients syncing through
 `/categories/updates/{date}` pick it up - without that, a user newly granted an
@@ -140,7 +149,7 @@ All or nothing, with every problem listed in a `400`, as for photos:
 
 | reason | meaning |
 |---|---|
-| `unknown_group` | `detail` is the id of a group that does not exist |
+| `unknown_group` | `detail` is the id of a group that does not exist, or is not yours to choose |
 | `restriction_depends` | `mediaId` is a restricted photo in this category whose restriction lists `detail`, a group being removed - change that photo's restriction first, or it would name a group that grants nothing |
 | `would_hide_from_you` | you are in none of the new groups, so the change would hide the category from you - and unlike a photo, there is no listing to find a hidden category again |
 | `no_groups` | an empty list; a category granted to nobody is hidden from everyone |

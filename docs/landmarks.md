@@ -1,7 +1,7 @@
 # Landmarks
 
 Status: **phases 1-4 of 6 done** (schema, worker, api, client); phase 5's api and screen are built, the review on dev still to do. Decisions in section 9
-Last updated: 2026-12-21
+Last updated: 2026-12-27 (`place:edit` rather than admins only for the types)
 
 Name the statues, monuments and buildings near where a photograph was taken, and
 let a reader open a short overview of each - the Where card's answer to "what is
@@ -207,7 +207,7 @@ Built in phase 1; tests in `tests/MawMedia.Services.Tests/LandmarkTests.cs`.
 | `media.point_of_interest` | unchanged - the geocode still writes it and search still indexes it; it is only no longer *shown* (section 7) |
 | `funcs/media.get_media_landmarks.sql` | the read - phase 3 (section 6) |
 
-Every writer is admin only and returns the usual integer status, like
+Every writer is admin only, but for `set_landmark_class_hidden`, which needs `place:edit`, and returns the usual integer status, like
 `media.set_point_of_interest`. The tables are their own area in `design.mmd`.
 
 ### The batch
@@ -300,8 +300,8 @@ live calls in tests.
 |---|---|---|
 | `GET /media/{id}/landmarks` | `MediaReader` | `[{ id, title, distanceMeters, bearingDegrees }]`, nearest first. Empty, not 404, for a media the caller cannot see, one with no location, and one whose cell is not looked up yet - the media route tells those apart. |
 | `GET /landmarks/{id}/summary` | `MediaReader` | the Wikipedia overview: `{ title, description, extract, thumbnailUrl, articleUrl }`. 404 unless the landmark is listed on a media the caller can see, or when Wikipedia has no such article; 502 when Wikipedia fails. |
-| `GET /landmarks/types` | `LocationWrite`, admin | every type a landmark carries, most common first: `{ id, label, landmarkCount, hidden, hiddenByRule, hiddenOverride, gone }`. 403 for a non-admin. |
-| `PUT /landmarks/types/{id}` | `LocationWrite`, admin | `{ hidden: true \| false \| null }` - hide, show whatever the deny list says, or hand back to it. 204; 404 for an unknown type; 403 for a non-admin. |
+| `GET /landmarks/types` | `LocationWrite`, `place:edit` | every type a landmark carries, most common first: `{ id, label, landmarkCount, hidden, hiddenByRule, hiddenOverride, gone }`. 403 without the permission. |
+| `PUT /landmarks/types/{id}` | `LocationWrite`, `place:edit` | `{ hidden: true \| false \| null }` - hide, show whatever the deny list says, or hand back to it. 204; 404 for an unknown type; 403 without the permission. |
 
 **One rule for what a media shows**: `views/media.media_landmark.sql` - the
 landmarks of the media's cell within 250 m of its own coordinate, not hidden by
@@ -365,7 +365,7 @@ later phases:
 | 2 | the worker and its config | replayed responses in tests, and a pass against the live api on dev (189 cells, 1,352 landmarks, no failures) - **done 2026-12-21** |
 | 3 | `/media/{id}/landmarks` and the summary proxy | route tests for access, override and the not-an-open-proxy rule - **done 2026-12-21** |
 | 4 | the Where card | component tests; seen in the browser on a Soho photo - **done 2026-12-21** (maw-photos-solid `landmark-data`) |
-| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden - routes, the gone rule and the screen (admin > Landmarks, admins only) **done 2026-12-21**; the review on dev next |
+| 5 | admin type decisions (routes, then a small screen) | the types on dev have been reviewed once and the noise hidden - routes, the gone rule and the screen (admin > Landmarks) **done 2026-12-21**; the review on dev next |
 | 6 | compass direction: rank what was in front of the camera first | see below |
 
 **Compass direction (phase 6).** 9,583 of 92,972 located media record

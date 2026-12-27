@@ -135,7 +135,7 @@ public sealed class CategoryRepository
         return row?.Result switch
         {
             0 => new CategoryGroupsLookup(CategoryGroupsOutcome.Ok, row.GroupIds ?? []),
-            1 => new CategoryGroupsLookup(CategoryGroupsOutcome.NotAdmin, []),
+            1 => new CategoryGroupsLookup(CategoryGroupsOutcome.NotAllowed, []),
             _ => new CategoryGroupsLookup(CategoryGroupsOutcome.NotFound, [])
         };
     }
@@ -155,7 +155,7 @@ public sealed class CategoryRepository
 
         if (rows.Any(r => r.Outcome == "not_admin"))
         {
-            return new CategoryGroupsResult(CategoryGroupsOutcome.NotAdmin, []);
+            return new CategoryGroupsResult(CategoryGroupsOutcome.NotAllowed, []);
         }
 
         if (rows.Any(r => r.Outcome == "not_found"))

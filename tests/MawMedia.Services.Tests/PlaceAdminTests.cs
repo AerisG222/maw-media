@@ -88,7 +88,7 @@ public class PlaceAdminTests
             await repo.MergePlaces(Constants.USER_ADMIN, scratch.Country, Guid.CreateVersion7(), token));
 
         // a reader may not reshape a tree everyone else browses
-        Assert.Equal(PlaceAdminOutcome.NotAdmin,
+        Assert.Equal(PlaceAdminOutcome.NotAllowed,
             await repo.MergePlaces(Constants.USER_JOHNDOE, scratch.KeepState, scratch.FoldState, token));
         Assert.Equal(1, await Scalar<int>("SELECT COUNT(*) FROM media.place WHERE id = @id", scratch.FoldState));
     }

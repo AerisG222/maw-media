@@ -9,7 +9,8 @@ public enum CategoryGroupsOutcome
 {
     Ok,
 
-    NotAdmin,
+    // the caller does not have category:share
+    NotAllowed,
 
     NotFound,
 

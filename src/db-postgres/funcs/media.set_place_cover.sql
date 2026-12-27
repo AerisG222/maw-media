@@ -1,4 +1,4 @@
--- records an admin's choice of cover photograph for a place.
+-- records somebody's choice of cover photograph for a place.
 --
 -- the database half of the operation only.  the caller copies the chosen rendition
 -- into the cover directory *before* calling this.  that order is deliberate: a row
@@ -10,22 +10,23 @@
 -- name - which is what removes the displaced-file bookkeeping this function used
 -- to return.
 --
--- admin gated like the other media.set_* functions.  this is the one place in the
+-- needs place:edit.  this is the one place in the
 -- system where a photograph escapes the per file access check: the copy it names
 -- is served to every signed in caller, including those who cannot reach the
 -- category the original sits in.  that is the intended behaviour - a place tile
 -- has to render for anyone browsing - but it makes the choice a publication of
--- sorts, and only an admin may make it.
+-- sorts, and why seeing the photograph is not enough to make it.
 --
 -- _media_id must sit at _place_id or somewhere beneath it.  a country may
 -- therefore be represented by a photograph from one of its cities, which is
--- usually what an admin wants, while an unrelated photograph is refused - the
+-- usually what is wanted, while an unrelated photograph is refused - the
 -- image is meant to represent the place, and the check makes a mis-click
 -- impossible rather than merely unlikely.
 --
 -- return codes:
 --   0  set
---   1  caller is not an admin
+--   1  caller does not have place:edit
+--      (4, a restricted media, is explained in the body)
 --   2  no such place
 --   3  the media does not sit at this place or beneath it
 --
@@ -44,8 +45,8 @@ CREATE OR REPLACE FUNCTION media.set_place_cover
 )
 AS $$
 BEGIN
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         result := 1;
         RETURN;
     END IF;
@@ -55,9 +56,9 @@ BEGIN
         RETURN;
     END IF;
 
-    -- the admin's own visibility is used rather than a global check, so the rule
-    -- is the same one every other read obeys.  in practice an admin holds every
-    -- group, but nothing here depends on that being true.
+    -- the caller's own visibility is used rather than a global check, so the rule
+    -- is the same one every other read obeys, and nobody publishes a photograph
+    -- they cannot see.
     IF NOT EXISTS (
         SELECT 1
         FROM media.user_location ul

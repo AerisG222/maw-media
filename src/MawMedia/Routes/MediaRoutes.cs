@@ -139,12 +139,12 @@ public static class MediaRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         // restrictions - media visible to fewer groups than their category grants.
-        // admin only, which the database enforces; these routes ask for the write
-        // scope as every media change does, and answer 403 for a non admin.
+        // they need category:share, which the database enforces; these routes ask for the
+        // write scope as every media change does, and answer 403 without the permission.
         //
-        // the GET is under the write scope as well: it exists for the admin screen
+        // the GET is under the write scope as well: it exists for the screen
         // that edits restrictions, and a reader has no use for it.
-        // every restricted media in the library, including any hidden from the
+        // every restricted media in the library, including any hidden from an
         // admin asking - for finding a photo restricted to groups you do not hold,
         // which drops out of every other listing, when you do not know its
         // category.  GET /categories/{id}/restrictions is the same for one
@@ -580,7 +580,7 @@ public static class MediaRoutes
         return result.Outcome switch
         {
             MediaRestrictionOutcome.Ok => TypedResults.Ok(result.Groups),
-            MediaRestrictionOutcome.NotAdmin => TypedResults.Forbid(),
+            MediaRestrictionOutcome.NotAllowed => TypedResults.Forbid(),
             _ => TypedResults.NotFound()
         };
     }
@@ -604,7 +604,7 @@ public static class MediaRoutes
 
         switch (result.Outcome)
         {
-            case MediaRestrictionOutcome.NotAdmin:
+            case MediaRestrictionOutcome.NotAllowed:
                 return TypedResults.Forbid();
 
             // a single media that does not exist is a 404, not a list of one
@@ -657,12 +657,12 @@ public static class MediaRoutes
         var result = await repo.SetMediaGroups(userId.Value, request.MediaIds ?? [], request.Groups ?? [], token);
 
         // an id that names no media is reported among the problems here rather
-        // than as a 404: the request as a whole exists, and an admin screen marks
+        // than as a 404: the request as a whole exists, and the screen marks
         // each photo it could not restrict
         return result.Outcome switch
         {
             MediaRestrictionOutcome.Ok => TypedResults.Ok(),
-            MediaRestrictionOutcome.NotAdmin => TypedResults.Forbid(),
+            MediaRestrictionOutcome.NotAllowed => TypedResults.Forbid(),
             _ => TypedResults.BadRequest(result.Problems)
         };
     }

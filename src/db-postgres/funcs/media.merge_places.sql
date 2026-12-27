@@ -30,7 +30,7 @@
 --
 -- return codes:
 --   0  merged
---   1  caller is not an admin
+--   1  caller does not have place:edit
 --   2  no such winner
 --   3  no such loser
 --   4  they are the same place
@@ -58,8 +58,8 @@ BEGIN
     moved_locations := 0;
     moved_children := 0;
 
-    IF NOT (SELECT * FROM media.get_is_admin(_user_id)) THEN
-        RAISE NOTICE 'not authorized - user % is not an admin!', _user_id;
+    IF NOT media.has_permission(_user_id, 'place:edit') THEN
+        RAISE NOTICE 'not authorized - user % does not have place:edit', _user_id;
         result := 1;
         RETURN;
     END IF;

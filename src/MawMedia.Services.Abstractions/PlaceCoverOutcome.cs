@@ -12,9 +12,9 @@ public enum PlaceCoverOutcome
 {
     Ok,
 
-    // the caller is not an admin.  choosing a cover publishes a photograph
+    // the caller does not have place:edit.  choosing a cover publishes a photograph
     // outside the authorization boundary, so it is not a thing a reader may do.
-    NotAdmin,
+    NotAllowed,
 
     // no such place
     PlaceNotFound,
