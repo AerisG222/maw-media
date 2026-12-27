@@ -4,6 +4,13 @@
 --
 -- email_user_id is another user with the same address as one that is waiting.  it is a
 -- warning that the two need telling apart, not a suggestion that they are the same person.
+--
+-- is_confirmed is false for one added to somebody who already had another, until they say
+-- it was them: see tables/media.external_identity.sql.
+
+-- 2026-12-27 - add is_confirmed
+DROP FUNCTION IF EXISTS media.get_sign_ins(UUID);
+
 CREATE OR REPLACE FUNCTION media.get_sign_ins
 (
     _user_id UUID
@@ -18,7 +25,8 @@ RETURNS TABLE
     picture_url TEXT,
     created TIMESTAMPTZ,
     rejected_at TIMESTAMPTZ,
-    email_user_id UUID
+    email_user_id UUID,
+    is_confirmed BOOLEAN
 )
 AS $$
 BEGIN
@@ -36,7 +44,8 @@ BEGIN
         ei.picture,
         ei.created,
         ei.rejected_at,
-        u.id
+        u.id,
+        NOT ei.unconfirmed
     FROM media.external_identity ei
     LEFT OUTER JOIN media.user u
         ON ei.user_id IS NULL

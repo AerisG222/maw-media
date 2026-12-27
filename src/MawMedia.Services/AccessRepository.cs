@@ -43,7 +43,7 @@ public sealed class AccessRepository
                 u.GroupIds,
                 u.RoleIds,
                 signIns[u.Id]
-                    .Select(s => new SignIn(s.ExternalId, s.Name, s.Email, s.EmailVerified, s.PictureUrl, s.Created))
+                    .Select(s => new SignIn(s.ExternalId, s.Name, s.Email, s.EmailVerified, s.PictureUrl, s.Created, s.IsConfirmed))
                     .ToList()
             ))
             .ToList();

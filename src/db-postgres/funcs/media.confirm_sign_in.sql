@@ -13,6 +13,7 @@ AS $$
 DECLARE
     _user_id UUID;
     _unconfirmed BOOLEAN;
+    _email TEXT;
 BEGIN
     SELECT u.id, ei.unconfirmed
     INTO _user_id, _unconfirmed
@@ -37,7 +38,8 @@ BEGIN
     SET unconfirmed = FALSE
     WHERE ei.external_id = _target_external_id
         AND ei.user_id = _user_id
-        AND ei.unconfirmed;
+        AND ei.unconfirmed
+    RETURNING ei.email INTO _email;
 
     IF NOT FOUND THEN
         RAISE NOTICE 'user % has no sign-in % to confirm', _user_id, _target_external_id;
@@ -45,7 +47,15 @@ BEGIN
     END IF;
 
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
-    VALUES (_user_id, 'user.confirm_sign_in', 'user', _user_id, JSONB_BUILD_OBJECT('externalId', _target_external_id));
+    VALUES
+    (
+        _user_id,
+        'user.confirm_sign_in',
+        'user',
+        _user_id,
+        -- 'using' is the sign-in they said it with
+        JSONB_BUILD_OBJECT('externalId', _target_external_id, 'email', _email, 'using', _external_id)
+    );
 
     RETURN 0;
 END;

@@ -29,6 +29,7 @@ sealed class SignInRecord
     public Instant Created { get; set; }
     public Instant? RejectedAt { get; set; }
     public Guid? EmailUserId { get; set; }
+    public bool IsConfirmed { get; set; }
 }
 
 sealed class RoleRecord

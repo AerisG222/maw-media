@@ -130,7 +130,21 @@ public class SignInTests
         var seen = Assert.Single(await Repo().GetSignIns(u.FriendExternalId, Token), s => !s.IsCurrent);
 
         Assert.Equal((second, false), (seen.ExternalId, seen.IsConfirmed));
+
+        // whoever manages users is told as well
+        Assert.Equal([(u.FriendExternalId, true), (second, false)], await Managed());
         Assert.Equal(AccessOutcome.Applied, await Repo().Confirm(u.FriendExternalId, second, Token));
+        Assert.Equal([(u.FriendExternalId, true), (second, true)], await Managed());
+
+        // which one, and how they said so, for whoever reads about it later
+        var confirmed = (await Access().GetAuditEvents(u.Admin, u.Friend, 0, 10, Token)).Results.First(e => e.Action == "user.confirm_sign_in");
+
+        Assert.Equal(second, confirmed.Detail.GetProperty("externalId").GetString());
+        Assert.False(string.IsNullOrEmpty(confirmed.Detail.GetProperty("email").GetString()));
+        Assert.Equal(u.FriendExternalId, confirmed.Detail.GetProperty("using").GetString());
+
+        async Task<IEnumerable<(string, bool)>> Managed() =>
+            (await Access().GetUsers(u.Admin, Token)).Single(x => x.Id == u.Friend).SignIns.Select(s => (s.ExternalId, s.IsConfirmed));
 
         // and now is as good as the first
         Assert.Equal(AccessOutcome.Applied, await Repo().Remove(second, u.FriendExternalId, Token));

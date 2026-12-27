@@ -27,7 +27,9 @@ public sealed record SignIn(
     string Email,
     bool EmailVerified,
     string? PictureUrl,
-    Instant Created
+    Instant Created,
+    // false for one added since they had another, until they say that it is theirs
+    bool IsConfirmed
 );
 
 // somebody who signed in and has not been let in.  EmailUserId is a user with the same
