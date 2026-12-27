@@ -405,7 +405,7 @@ public class CategoryRepositoryTests
             new FakeLogger<CategoryRepository>(),
             _fixture.DataSource.CreateConnection(),
             new FakeHybridCache(),
-            new AssetPathBuilder()
+            new AssetPathBuilder(), new FakeSearchRefresher()
         );
     }
 }

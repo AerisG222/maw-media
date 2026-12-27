@@ -1,6 +1,6 @@
 -- every restricted media, to find and manage - for an admin including the ones they
 -- cannot see themselves.  anybody else gets those they could change and can see: the
--- library's with category:share, and their own.
+-- library's with category:share, their own, and those in categories of theirs.
 --
 -- the one place anybody learns which media are restricted.  the ordinary media
 -- listings deliberately say nothing about it: a flag on every media would carry
@@ -94,7 +94,21 @@ BEGIN
             OR
             (
                 um.media_id IS NOT NULL
-                AND (m.owner_id = _user_id OR (m.owner_id IS NULL AND _has_permission))
+                -- in step with media.get_changeable_media
+                AND
+                (
+                    m.owner_id = _user_id
+                    OR (m.owner_id IS NULL AND _has_permission)
+                    OR NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM media.category_media ocm
+                        INNER JOIN media.category oc
+                            ON oc.id = ocm.category_id
+                        WHERE ocm.media_id = m.id
+                            AND oc.owner_id IS DISTINCT FROM _user_id
+                    )
+                )
             )
         )
     GROUP BY

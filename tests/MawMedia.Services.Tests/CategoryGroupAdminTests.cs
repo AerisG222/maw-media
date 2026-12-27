@@ -164,7 +164,7 @@ public class CategoryGroupAdminTests
     }
 
     CategoryRepository Repo() =>
-        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());
+        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder(), new FakeSearchRefresher());
 
     MediaRepository Media() =>
         new(new FakeLogger<MediaRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());

@@ -81,7 +81,7 @@ public class AuditTests
         [.. detail.RootElement.GetProperty(property).EnumerateArray().Select(g => g.GetProperty("name").GetString()!)];
 
     CategoryRepository Categories() =>
-        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());
+        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder(), new FakeSearchRefresher());
 
     MediaRepository Media() =>
         new(new FakeLogger<MediaRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());

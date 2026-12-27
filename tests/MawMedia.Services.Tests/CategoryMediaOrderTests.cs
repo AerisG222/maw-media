@@ -32,7 +32,7 @@ public class CategoryMediaOrderTests
                 new FakeLogger<CategoryRepository>(),
                 _fixture.DataSource.CreateConnection(),
                 new FakeHybridCache(),
-                new AssetPathBuilder())
+                new AssetPathBuilder(), new FakeSearchRefresher())
             .GetCategoryMedia(user, BASE_URL, category, TestContext.Current.CancellationToken);
 
         Assert.Equal(["dsc-0001", "dsc-0002", "dsc-0003", "dsc-0004"], media.Select(m => m.Slug));

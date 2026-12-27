@@ -65,7 +65,7 @@ var api = app
 
 api.MapGroup("/access").MapAccessRoutes();
 api.MapGroup("/auth").MapAuthRoutes();
-api.MapGroup("/categories").MapCategoryRoutes().MapCategorySharingRoutes();
+api.MapGroup("/categories").MapCategoryRoutes().MapCategorySharingRoutes().MapCategorySubmissionRoutes();
 api.MapGroup("/clans").MapClanRoutes();
 api.MapGroup("/config").MapConfigRoutes();
 api.MapGroup("/faces").MapFaceRoutes();
@@ -76,6 +76,7 @@ api.MapGroup("/places").MapPlaceRoutes();
 api.MapGroup("/groups").MapGroupRoutes();
 api.MapGroup("/invitations").MapInvitationRoutes();
 api.MapGroup("/stats").MapStatRoutes();
+api.MapGroup("/submissions").MapSubmissionRoutes();
 api.MapGroup("/upload").MapUploadRoutes();
 
 await app.RunAsync();

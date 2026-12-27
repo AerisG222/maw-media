@@ -41,7 +41,7 @@
 -- category has it, so that nobody hides a photo from the admins.
 --
 -- likewise a personal group the photo's category has, whoever is asking: nobody can hide a
--- photo from the person it belongs to.
+-- photo from the person it belongs to, nor from whoever owns the category it is in.
 --
 -- the output column is affected_media_id rather than media_id: a plpgsql output
 -- column is also a variable in the body, and one named like a table column would
@@ -197,6 +197,8 @@ BEGIN
         FROM media.category_media cm
         INNER JOIN media.media m
             ON m.id = cm.media_id
+        INNER JOIN media.category c
+            ON c.id = cm.category_id
         INNER JOIN media.category_group cg
             ON cg.category_id = cm.category_id
         INNER JOIN media.group g
@@ -204,7 +206,7 @@ BEGIN
         WHERE cm.media_id = ANY(_media_ids)
             AND
             (
-                (g.kind = 'personal' AND g.owner_id = m.owner_id)
+                (g.kind = 'personal' AND g.owner_id IN (m.owner_id, c.owner_id))
                 OR (g.id = media.get_admin_group_id() AND NOT media.get_is_admin(_user_id))
             )
     ) kept;

@@ -30,6 +30,18 @@ erDiagram
         UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
+        BOOLEAN can_contribute "its people may add photos"
+    }
+
+    %% photos added to a category that nobody has approved, or that were declined
+    category_submission {
+        UUID category_id PK, FK
+        UUID media_id PK, FK
+        UUID submitted_by FK
+        TIMESTAMPTZ created
+        TIMESTAMPTZ declined_at "nullable"
+        UUID declined_by FK "nullable"
+        TEXT reason "nullable"
     }
 
     %% asking to share with a site group, which an admin decides
@@ -73,6 +85,10 @@ erDiagram
     user |o--o{ share_request : "decided_by"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
+    category ||--o{ category_submission : "category_id"
+    media ||--o{ category_submission : "media_id"
+    user ||--o{ category_submission : "submitted_by"
+    user |o--o{ category_submission : "declined_by"
     category ||--o{ category_media : "category_id"
     media ||--o{ category_media : "media_id"
     user ||--o{ category_media : "created_by"
@@ -81,6 +97,6 @@ erDiagram
     classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
     classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
-    class category,category_group,share_request,category_favorite,category_media category
+    class category,category_group,category_submission,share_request,category_favorite,category_media category
     class group,user access_ref
     class media media_ref

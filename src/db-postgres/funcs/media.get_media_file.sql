@@ -70,6 +70,30 @@ BEGIN
                 um.media_id = md.media_id
                 AND um.user_id = _user_id
         );
+
+    -- 2026-12-27 - or it is not published, and they are one of the few who may see it anyway.
+    -- a second query, only when the first finds nothing: as an OR in that one, the planner
+    -- can no longer start from the file
+    IF NOT FOUND THEN
+        RETURN QUERY
+        SELECT
+            md.file_id,
+            md.file_path,
+            md.file_type,
+            md.file_scale
+        FROM media.media_detail md
+        WHERE
+            (
+                _exclude_src_files = FALSE
+                OR
+                md.file_scale <> 'src'
+            )
+            AND
+            (_file_id IS NULL OR md.file_id = _file_id)
+            AND
+            (_path IS NULL OR md.file_path = _path)
+            AND media.can_see_unpublished_media(_user_id, md.media_id);
+    END IF;
 END;
 $$ LANGUAGE plpgsql;
 

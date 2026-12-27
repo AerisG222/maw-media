@@ -127,6 +127,11 @@ CREATE INDEX IF NOT EXISTS idx_media_category_search$search_vector
 ON media.category_search
 USING GIN (search_vector);
 
-GRANT SELECT
+-- what refreshing it without making searches wait needs
+CREATE UNIQUE INDEX IF NOT EXISTS uq_media_category_search$category_id
+ON media.category_search (category_id);
+
+-- MAINTAIN is what lets the api refresh it, which otherwise only its owner may
+GRANT SELECT, MAINTAIN
 ON media.category_search
 TO maw_media;

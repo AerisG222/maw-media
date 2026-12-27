@@ -23,5 +23,7 @@ public enum AccessOutcome
     LastSignIn = 16,
     SignInUnconfirmed = 17,
     InvitationForSomebodyElse = 18,
-    TooManyInvitations = 19
+    TooManyInvitations = 19,
+    DeclinedBefore = 20,
+    TooManySubmissions = 21
 }

@@ -85,8 +85,11 @@ public class WriteAccessTests
         // letting people in: InvitationTests
         "accept_invitation", "create_invitation", "revoke_invitation",
 
+        // adding photos to a category, and approving them: SubmissionTests
+        "add_category_media", "approve_category_media", "decline_category_media", "remove_category_media", "set_category_contribute",
+
         // called only by other functions
-        "assign_location_place", "close_group_invitations", "ensure_personal_group", "mark_access_changed", "resolve_place", "use_sign_in_token"
+        "assign_location_place", "close_group_invitations", "ensure_category_teaser", "ensure_personal_group", "mark_access_changed", "publish_media", "resolve_place", "use_sign_in_token"
     ];
 
     public static TheoryData<string> Functions => [.. _rules.Keys];

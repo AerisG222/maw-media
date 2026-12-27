@@ -58,6 +58,50 @@ BEGIN
         um.media_id = _media_id
         AND
         um.user_id = _user_id;
+
+    -- one that is waiting for a category, or was declined, for whoever may see it.  as if it
+    -- were in the category it was last added to
+    IF NOT FOUND THEN
+        RETURN QUERY
+        SELECT
+            c.id,
+            c.year,
+            c.slug,
+            md.media_id,
+            media.build_media_slug(md.media_id),
+            md.media_type,
+            FALSE,
+            md.file_id,
+            md.file_path,
+            md.file_type,
+            md.file_scale
+        FROM
+        (
+            SELECT s.category_id
+            FROM media.category_submission s
+            INNER JOIN media.media m
+                ON m.id = s.media_id
+            WHERE s.media_id = _media_id
+                AND media.can_see_unpublished_media(_user_id, _media_id)
+                -- in step with media.get_submissions: not in a category that is no business of
+                -- theirs, if it was added to several
+                AND
+                (
+                    s.submitted_by = _user_id
+                    OR m.owner_id = _user_id
+                    OR media.can_approve_media(_user_id, s.category_id)
+                )
+            ORDER BY
+                s.created DESC,
+                s.category_id
+            LIMIT 1
+        ) latest
+        INNER JOIN media.category c
+            ON c.id = latest.category_id
+        INNER JOIN media.media_detail md
+            ON md.media_id = _media_id
+            AND (NOT _exclude_src_files OR md.file_scale <> 'src');
+    END IF;
 END;
 $$ LANGUAGE plpgsql;
 

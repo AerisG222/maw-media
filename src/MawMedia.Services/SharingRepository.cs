@@ -60,11 +60,16 @@ public sealed class SharingRepository
 
         var hideLocations = await ExecuteScalar<bool>("SELECT hide_locations FROM media.category WHERE id = @categoryId;", new { categoryId }, token);
 
-        return new CategorySharing(groups.ToList(), people.ToList(), hideLocations);
+        var contributing = (await Query<Guid>("SELECT group_id FROM media.category_group WHERE category_id = @categoryId AND can_contribute;", new { categoryId }, token)).ToHashSet();
+
+        return new CategorySharing(groups.Select(g => g with { CanContribute = contributing.Contains(g.Id) }).ToList(), people.ToList(), hideLocations);
     }
 
     public async Task<AccessOutcome> SetHideLocations(Guid userId, Guid categoryId, bool hide, CancellationToken token = default) =>
         await Run("SELECT media.set_category_hide_locations(@userId, @categoryId, @hide);", new { userId, categoryId, hide }, token);
+
+    public async Task<AccessOutcome> SetCanContribute(Guid userId, Guid categoryId, Guid groupId, bool canContribute, CancellationToken token = default) =>
+        await Run("SELECT media.set_category_contribute(@userId, @categoryId, @groupId, @canContribute);", new { userId, categoryId, groupId, canContribute }, token);
 
     public async Task<AccessOutcome> SetCategoryPerson(Guid userId, Guid categoryId, Guid personId, bool shared, CancellationToken token = default) =>
         await Run("SELECT media.set_category_person(@userId, @categoryId, @personId, @shared);", new { userId, categoryId, personId, shared }, token);

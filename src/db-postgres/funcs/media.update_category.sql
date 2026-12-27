@@ -9,7 +9,7 @@
 -- people have links to it.  the year is part of those links too, so moving a category to
 -- another year does break them, and may need another slug if that year has the same one.
 --
--- search finds it by the old name until media.category_search is next refreshed.
+-- search finds it by the old name until media.refresh_category_search, which the api calls.
 CREATE OR REPLACE FUNCTION media.update_category
 (
     _user_id UUID,

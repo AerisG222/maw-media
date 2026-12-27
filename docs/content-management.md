@@ -4,7 +4,7 @@ Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions,
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
 (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers are let in
-(4.6, 4.8), and invitations (4.3), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
+(4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -66,8 +66,9 @@ Found by reading code and config. Only number 0 has been reproduced.
    this is minor, but it would also apply to disabled users.
 5. *Fixed.* `media.user.email` was not unique, and the match at sign-in was case sensitive.
    No reason for it was found in the history.
-6. **Search goes stale.** Only the publisher's import, the schema deploy and the nightly
-   maintenance timer refresh `media.category_search`; the app's own role is not able to.
+6. *Fixed.* **Search went stale.** Only the publisher's import, the schema deploy and the nightly
+   maintenance timer refreshed `media.category_search`; the app's own role was not able to. Now the
+   api does (5.3).
 
 ---
 
@@ -263,7 +264,7 @@ the permission that kind of change needs, and never let one reach what somebody 
   This part of 4.4 and 4.5 is needed as soon as anybody else can share.
 - The place tree has no such limit: `place:edit` reaches every place, whether or not you have
   photos there you can see, as the tree is everybody's and holds nobody's content.
-- Nothing asks for `category:contribute`, `category:delete` or `comment:moderate` yet: what they allow is not built.
+- Nothing asks for `category:delete` or `comment:moderate` yet: what they allow is not built.
 
 `has_permission` raises an error for a permission that does not exist, as a misspelt one
 would otherwise work for admins and refuse everybody else.
@@ -579,7 +580,8 @@ the column, so what it adds is in the library.
 An admin chooses, when making a category here, whether it is theirs or the library's.
 Everybody else's is their own.
 
-**A media may only be added to a category by someone who can edit that media.** Without
+**A media may only be added to a category by whoever owns it, or by an admin.** That goes for the
+library's too: `category:edit` is for correcting what is there, not for showing it to more people. Without
 this, adding a friend's photo to your own category would let you share it with your own
 audience, because `user_media` shows a media through *any* category holding it.
 
@@ -890,6 +892,9 @@ Sharing a few chosen photos rather than a whole category is left out at first.
 
 ### 4.10 Adding to somebody else's category
 
+**Done**, in the database and api. There is no uploading yet, so what can be added is media
+that exists already.
+
 A cousin was on the same trip and has photos to add. They can, but nobody else sees them
 until the owner or an admin approves. So a category can hold published and unpublished
 photos at once.
@@ -908,6 +913,8 @@ photos at once.
   not let anybody add to Anna's categories.
 - Photos added by the owner or an admin are published at once. They may choose to add them
   unpublished, to sort through first.
+- Approving is for the owner and admins alone (`media.can_approve_media`), also in the
+  library: not for whoever has `category:edit`.
 - Adding is all it allows: not editing the category, its teaser, or anyone else's photos.
 
 **Unpublished photos are kept apart**, in `media.category_submission`, and get their
@@ -918,7 +925,7 @@ that forgot would show an unapproved photo to everybody. Apart, forgetting shows
 little rather than too much, and `user_media` does not change.
 
 ```sql
-media.category_submission  (category_id, media_id, slug, submitted_by, created,
+media.category_submission  (category_id, media_id, submitted_by, created,
                             declined_at, declined_by, reason)   -- PK is the first two
 media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
 ```
@@ -929,8 +936,9 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   request that the page adds to the normal one. Everybody else gets the same answer as
   today, with no count or hint of what is waiting.
 - `get_media_file` and the details of a single photo are the two reads that must learn
-  about it, through one function, `media.can_see_submission`. The file check runs per
-  thumbnail, so this is only tried after `user_media` says no.
+  about it, through one function, `media.can_see_unpublished_media`. The file check runs per
+  thumbnail, so this is only tried after `user_media` says no. The same function lets
+  everybody see their own photos wherever they are, or are not.
 - It has no comments or favorites, and never appears through a link.
 
 **Approving**
@@ -941,22 +949,41 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   clients fetch it, and has search refreshed. A name already used in the category gets a
   suffix.
 - A photo can be restricted while approving it, in one transaction, so it is never briefly
-  visible to the whole category.
+  visible to the whole category. Not one that is in a category of somebody else's as well,
+  as a restriction belongs to the photo and would hide it there too.
 - Declining keeps the photo for the person who added it, with the reason if one was given.
   It is not deleted: it is their photo, and may be the only copy here. They can add it
-  elsewhere or bin it. Adding it again to the same category needs the approver to allow it.
+  elsewhere or bin it. They cannot add it again to the same category, but the approver can
+  still approve it.
 - Approving and declining are written to the audit.
 
 **Whose photo is it?** Still the person's who added it.
 
 - The category's owner can take it out of the category, restrict it or make it the teaser,
-  but not edit or delete the photo itself, or put it in another category (section 4.1).
+  but not edit or delete the photo itself, or put it in another category (section 4.1). One
+  they take out is left as declined, so that whoever added it is told.
+- Taking out the teaser puts the earliest unrestricted photo in its place, and the first
+  photo in a category becomes its teaser, as a category without one is in no listing.
+- A library photo cannot be taken out of its last category: nobody could find it again.
+  That waits for the trash (section 6).
 - Whoever added it can withdraw it at any time, approved or not, and always sees their own
   photos in their tray, even after losing access to the category.
 - Once approved it is seen by whoever the category is shared with, **including groups and
   links added later**. The add screen says so, as they are trusting the owner with that.
 - It counts towards the quota of the person who added it. There is also a limit on how many
-  each person can have waiting, so that nobody can flood a queue.
+  each person can have waiting, 500, so that nobody can flood a queue.
+
+| | |
+|---|---|
+| `PUT /categories/{id}/groups/{groupId}/can-contribute` | let a group add photos, or stop |
+| `GET /categories/{id}/submissions` | whether you may add, and what is waiting there as far as you may know |
+| `POST /categories/{id}/media`, `POST /categories/{id}/media/remove` | add photos, or take them out or withdraw them |
+| `POST /categories/{id}/submissions/approve`, `/decline` | decide, for some groups only or with a reason |
+| `GET /submissions` | everything waiting for you, and what you added |
+| `GET /submissions/unfiled` | your own photos that are in no category: the beginning of the tray |
+
+Each change is to all the photos named or none, so a screen never has to work out which
+half went through.
 
 ---
 
@@ -1004,9 +1031,11 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 
 ### 5.3 Afterwards
 
-- **Search**: give `maw_media` the `MAINTAIN` privilege on `media.category_search`, add
-  the unique index a concurrent refresh needs, and let the job refresh it when content
-  has changed.
+- **Search**: **done** for the api, and the job is to call the same function.
+  `media.refresh_category_search` rebuilds without making searches wait, and `SearchRefresher`
+  calls it some seconds after a category is renamed or its photos change, once for however
+  many changes. One still pending when the api stops is left to the nightly timer. So are
+  comments, names of people and places, as before.
 - **Locations** need nothing: the existing jobs pick up new media.
 - **Archiving does need work, and faces later.** Both run on the desktop from the local asset tree,
   including the originals, which the publisher never sends to the server. Uploaded
@@ -1154,9 +1183,8 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 3. **done** - what changes once strangers are let in (4.6), which has to come before the next; and
    telling syncing clients that what they may see has changed (4.8). Android has yet to listen
 4. **done** - invitations (4.3). The page for opening one is among the screens
-5. adding photos to a category, one's own or somebody else's, with approval (4.10). Search has
-   to be refreshed from here on (section 1, problem 6): until then a renamed category is found
-   by its old name
+5. **done** - adding photos to a category, one's own or somebody else's, with approval (4.10),
+   and refreshing search when a category or its photos change (5.3)
 6. the screens, and the story in 4.7 as a test
 
 ### Phase 3

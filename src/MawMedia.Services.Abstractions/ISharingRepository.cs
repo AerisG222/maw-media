@@ -27,6 +27,9 @@ public interface ISharingRepository
     // from those it is shared with.  InUse if one of its photos is the cover of a place
     Task<AccessOutcome> SetHideLocations(Guid userId, Guid categoryId, bool hide, CancellationToken token = default);
 
+    // whether the people in a group may add photos to a category it is shared with
+    Task<AccessOutcome> SetCanContribute(Guid userId, Guid categoryId, Guid groupId, bool canContribute, CancellationToken token = default);
+
     // asking an admin to let a site group see it, and their answer
     Task<AccessOutcome> RequestShare(Guid userId, Guid categoryId, Guid groupId, CancellationToken token = default);
     Task<AccessOutcome> CancelShareRequest(Guid userId, Guid categoryId, Guid groupId, CancellationToken token = default);

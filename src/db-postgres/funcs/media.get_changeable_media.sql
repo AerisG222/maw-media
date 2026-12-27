@@ -7,7 +7,9 @@
 --   whoever has _permission  the library's, that they can see
 --
 -- owning a category does not reach the photos in it that belong to somebody else, or to the
--- library.  a permission does not reach a photo somebody owns, in whichever category.
+-- library, but for category:share: its owner may restrict any photo in it to some of the groups
+-- it is shared with.  not one that is in a category of somebody else's as well, where the
+-- restriction would apply too.  a permission does not reach a photo somebody owns, in whichever category.
 --
 -- an id that names nothing is left out, and so cannot be told from one the caller may not
 -- change.  nothing at all for anybody disabled.
@@ -45,7 +47,24 @@ BEGIN
             ON m.id = um.media_id
         WHERE um.user_id = _user_id
             AND um.media_id = ANY(_media_ids)
-            AND (m.owner_id = _user_id OR (m.owner_id IS NULL AND _has_permission))
+            AND
+            (
+                m.owner_id = _user_id
+                OR (m.owner_id IS NULL AND _has_permission)
+                OR
+                (
+                    _permission = 'category:share'
+                    AND NOT EXISTS
+                    (
+                        SELECT 1
+                        FROM media.category_media cm
+                        INNER JOIN media.category c
+                            ON c.id = cm.category_id
+                        WHERE cm.media_id = m.id
+                            AND c.owner_id IS DISTINCT FROM _user_id
+                    )
+                )
+            )
             AND
             (
                 m.owner_id IS NOT NULL

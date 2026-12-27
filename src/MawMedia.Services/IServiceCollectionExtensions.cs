@@ -36,11 +36,16 @@ public static class IServiceCollectionExtensions
             .AddScoped<ISharingRepository, SharingRepository>()
             .AddScoped<ISignInRepository, SignInRepository>()
             .AddScoped<IStatRepository, StatRepository>()
+            .AddScoped<ISubmissionRepository, SubmissionRepository>()
             .AddSingleton<IAssetPathBuilder, AssetPathBuilder>()
             .AddSingleton<IFaceImageStore, FaceImageStore>()
             .AddSingleton<IPlaceCoverStore, PlaceCoverStore>()
             .AddSingleton<IZipFileWriter, CategoryZipFileWriter>()
             .AddSingleton<IUploadService, UploadService>()
+            .AddSingleton<SearchRefresher>()
+            // the one that is asked has to be the one that runs
+            .AddSingleton<ISearchRefresher>(services => services.GetRequiredService<SearchRefresher>())
+            .AddHostedService(services => services.GetRequiredService<SearchRefresher>())
             .AddHostedService<CategoryDownloadCleaner>();
 
         return services;

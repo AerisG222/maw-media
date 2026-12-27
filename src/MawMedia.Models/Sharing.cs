@@ -62,7 +62,11 @@ public sealed record SharingGroup(
 
     // waiting or declined, or null if nobody has asked
     string? Request
-);
+)
+{
+    // whether the people in it may add photos, for the category's owner to approve
+    public bool CanContribute { get; init; }
+}
 
 public sealed record ShareRequest(
     Guid CategoryId,

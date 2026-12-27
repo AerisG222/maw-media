@@ -15,19 +15,23 @@ public sealed class CategoryRepository
 
     readonly HybridCache _cache;
     readonly IAssetPathBuilder _assetPathBuilder;
+    readonly ISearchRefresher _search;
 
     public CategoryRepository(
         ILogger<CategoryRepository> log,
         NpgsqlConnection conn,
         HybridCache cache,
-        IAssetPathBuilder assetPathBuilder
+        IAssetPathBuilder assetPathBuilder,
+        ISearchRefresher search
     ) : base(log, conn)
     {
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(assetPathBuilder);
+        ArgumentNullException.ThrowIfNull(search);
 
         _cache = cache;
         _assetPathBuilder = assetPathBuilder;
+        _search = search;
     }
 
     public async Task<IEnumerable<short>> GetCategoryYears(Guid userId, CancellationToken token = default)
@@ -113,6 +117,8 @@ public sealed class CategoryRepository
 
         if (result == 0)
         {
+            _search.Request();
+
             return true;
         }
 

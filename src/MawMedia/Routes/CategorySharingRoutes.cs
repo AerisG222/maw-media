@@ -44,6 +44,13 @@ public static class CategorySharingRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
+            .MapPut("/{id:guid}/groups/{groupId:guid}/can-contribute", SetCanContribute)
+            .WithName("category-can-contribute")
+            .WithSummary("Let a Group Add Photos")
+            .WithDescription("Says whether the people in a group may add photos to a category of yours, which you then approve")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
             .MapPut("/{id:guid}/share-requests/{groupId:guid}", RequestShare)
             .WithName("category-request-share")
             .WithSummary("Ask to Share")
@@ -100,6 +107,22 @@ public static class CategorySharingRoutes
             ? TypedResults.Problem(
                 "One of these photos is the cover of a place, which shows everybody where it was taken. Choose another cover first.",
                 statusCode: StatusCodes.Status409Conflict)
+            : SharingAnswer(outcome);
+    }
+
+    static async Task<Results<NoContent, ProblemHttpResult>> SetCanContribute(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromRoute] Guid groupId,
+        [FromBody] CanContributeRequest request,
+        CancellationToken token
+    )
+    {
+        var outcome = await repo.SetCanContribute(Caller(user), id, groupId, request.CanContribute, token);
+
+        return outcome == AccessOutcome.UnknownGroup
+            ? Invalid("Share the category with this group first.")
             : SharingAnswer(outcome);
     }
 

@@ -254,7 +254,7 @@ public class MediaRestrictionTests
         new(new FakeLogger<MediaRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());
 
     CategoryRepository Categories() =>
-        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder());
+        new(new FakeLogger<CategoryRepository>(), _fixture.DataSource.CreateConnection(), new FakeHybridCache(), new AssetPathBuilder(), new FakeSearchRefresher());
 
     FaceRepository Faces(FakeHybridCache? cache = null) =>
         new(new FakeLogger<FaceRepository>(), _fixture.DataSource.CreateConnection(), new AssetPathBuilder(), cache ?? new FakeHybridCache());

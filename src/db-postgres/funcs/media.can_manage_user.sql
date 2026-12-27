@@ -39,6 +39,8 @@
 --   17  the sign-in used has not been confirmed by the user - see media.external_identity
 --   18  the invitation is for another email address
 --   19  too many invitations are waiting
+--   20  the photo was declined for this category before
+--   21  too many photos are waiting to be approved
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

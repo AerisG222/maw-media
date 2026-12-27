@@ -55,6 +55,28 @@ static class AccessAnswers
         return TypedResults.Problem(detail, statusCode: status);
     }
 
+    // told to whoever adds photos to a category, or decides about them
+    public static Results<NoContent, ProblemHttpResult> SubmissionAnswer(AccessOutcome outcome)
+    {
+        if (outcome == AccessOutcome.Applied)
+        {
+            return TypedResults.NoContent();
+        }
+
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You can not add photos to this category."),
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "Some of this no longer exists, has been dealt with already, or is not yours to change."),
+            AccessOutcome.Protected => (StatusCodes.Status409Conflict, "Some of these photos are in a category of somebody else's too, so you can not choose which groups see them."),
+            AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "Choose from the groups this category is shared with."),
+            AccessOutcome.DeclinedBefore => (StatusCodes.Status409Conflict, "Some of these photos were declined for this category before. Whoever runs it can still approve them."),
+            AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too many photos waiting for approval. Wait until some of those have been looked at."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+
     // the detail is written to be shown to whoever tried
     public static ProblemHttpResult Refuse(AccessOutcome outcome)
     {

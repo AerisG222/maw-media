@@ -86,6 +86,7 @@ erDiagram
 
     %% relationships
     user |o--o{ media : "owner_id"
+    media ||--o{ category_submission : "media_id"
     media ||--o{ category_media : "media_id"
     type ||--o{ media : "type_id"
     location |o--o{ media : "location_id"
@@ -112,6 +113,6 @@ erDiagram
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
     class type,scale,media,file,media_group,comment,favorite media
     class group,user access_ref
-    class category_media category_ref
+    class category_media,category_submission category_ref
     class face people_ref
     class location,place place_ref

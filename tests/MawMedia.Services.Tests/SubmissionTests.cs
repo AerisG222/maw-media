@@ -1,0 +1,614 @@
+using System.Data;
+using Dapper;
+using MawMedia.Models;
+using MawMedia.Services.Abstractions;
+using Npgsql;
+
+namespace MawMedia.Services.Tests;
+
+// adding photos to a category, and approving what others add: docs/content-management.md,
+// section 4.10.
+//
+// as the api's own account, in transactions that are rolled back.  Friend owns a category, and
+// shares it with a group of theirs that Both and Outsider are in and may add photos to.  so
+// Outsider is the guest here, and Both is everybody else who sees it.
+public class SubmissionTests
+{
+    readonly TestFixture _fixture;
+
+    public SubmissionTests(TestFixture fixture)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+
+        _fixture = fixture;
+    }
+
+    // ------------------------------------------------------------------ waiting
+
+    // every function that reads something for a user, asked before and after.  a new one is
+    // asked too, and has to be given what it needs below
+    [Fact]
+    public async Task AnUnapprovedPhotoIsInNoReadByAnybodyElse() => await Run(async (conn, u, category, group) =>
+    {
+        var photo = await Photo(conn, u.Outsider, person: u.Person);
+        var functions = await ReadFunctions(conn);
+
+        Assert.Contains(functions, f => f.Name == "get_category_media");
+
+        var before = await ReadAll();
+
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photo));
+        Assert.Equal([], Changed(before, await ReadAll()));
+
+        // still not, once declined
+        await Decline(conn, u.Friend, category, photo);
+        Assert.Equal([], Changed(before, await ReadAll()));
+
+        // and this would have noticed
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, null, photo));
+
+        var changed = Changed(before, await ReadAll());
+
+        Assert.Superset(
+            new HashSet<string> { "get_category_media", "get_media", "get_media_file", "get_categories", "get_stats", "get_media_gps", "get_metadata", "get_media_faces", "get_person_media" },
+            changed.ToHashSet());
+
+        async Task<Dictionary<string, string>> ReadAll()
+        {
+            var results = new Dictionary<string, string>();
+
+            foreach (var (name, required, optional) in functions)
+            {
+                // these two insist on being told which
+                string[][] calls = name is "get_media_file" or "get_media_gps"
+                    ? [[.. required, .. optional]]
+                    : [required, [.. required, .. optional]];
+
+                foreach (var args in calls)
+                {
+                    results[$"{name}({string.Join(',', args)})"] = await conn.ExecuteScalarAsync<string>(
+                        $"SELECT COALESCE(STRING_AGG(r::TEXT, E'\\n' ORDER BY r::TEXT), '') FROM media.{name}({string.Join(", ", args.Select(a => $"{a} => {Argument(a)}"))}) r;",
+                        new { user = u.Both, category, media = photo, person = u.Person, place = u.Place, face = u.OpenFace, group }) ?? "";
+                }
+            }
+
+            return results;
+        }
+
+        List<string> Changed(Dictionary<string, string> was, Dictionary<string, string> now) =>
+            now
+                .Where(r => r.Key.StartsWith("get_random_media", StringComparison.Ordinal)
+                    ? r.Value.Contains(photo.ToString(), StringComparison.Ordinal)
+                    : r.Value != was[r.Key])
+                .Select(r => r.Key[..r.Key.IndexOf('(', StringComparison.Ordinal)])
+                .Distinct()
+                .ToList();
+    });
+
+    [Fact]
+    public async Task AWaitingPhotoIsSeenByItsOwnerAndWhoeverDecides() => await Run(async (conn, u, category, _) =>
+    {
+        var photo = await Photo(conn, u.Outsider);
+        await Add(conn, u.Outsider, category, photo);
+
+        Assert.True(await SeesFile(conn, u.Outsider, photo));
+        Assert.True(await SeesFile(conn, u.Friend, photo));
+        Assert.True(await SeesFile(conn, u.Admin, photo));
+        Assert.False(await SeesFile(conn, u.Both, photo));
+
+        // (can decide, is theirs)
+        Assert.Equal([(photo, false, true)], await Submissions(conn, u.Outsider));
+        Assert.Equal([(photo, true, false)], await Submissions(conn, u.Friend));
+        Assert.Contains((photo, true, false), await Submissions(conn, u.Admin));
+        Assert.Empty(await Submissions(conn, u.Both));
+
+        Assert.Equal(category, await conn.ExecuteScalarAsync<Guid>("SELECT DISTINCT category_id FROM media.get_media(@user, @photo);", new { user = u.Friend, photo }));
+
+        // asking twice is asking once
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photo));
+        Assert.Single(await Submissions(conn, u.Outsider));
+    });
+
+    [Fact]
+    public async Task WhoeverRunsItCanHavePhotosWaitWhileTheySortThem() => await Run(async (conn, u, category, _) =>
+    {
+        var photo = await Photo(conn, u.Friend);
+
+        Assert.Equal(AccessOutcome.Applied, await conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.add_category_media(@user, @category, @ids, TRUE);", new { user = u.Friend, category, ids = new[] { photo } }));
+        Assert.False(await SeesPhoto(conn, u.Both, photo));
+
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Friend, category, photo));
+        Assert.True(await SeesPhoto(conn, u.Both, photo));
+        Assert.Empty(await Submissions(conn, u.Friend));
+    });
+
+    // ------------------------------------------------------------------ who may add
+
+    [Fact]
+    public async Task OnlyThoseTheOwnerLetsAddDo() => await Run(async (conn, u, category, group) =>
+    {
+        var theirs = await Photo(conn, u.Outsider);
+        var owners = await Photo(conn, u.Friend);
+
+        Assert.Equal("publish", await Mode(conn, u.Friend, category));
+        Assert.Equal("publish", await Mode(conn, u.Admin, category));
+        Assert.Equal("submit", await Mode(conn, u.Outsider, category));
+
+        Assert.Equal(AccessOutcome.Applied, await SetContribute(conn, u.Friend, category, group, false));
+        Assert.Null(await Mode(conn, u.Outsider, category));
+        Assert.Equal(AccessOutcome.NotAllowed, await Add(conn, u.Outsider, category, theirs));
+
+        // what an admin hands out is for the library, not for what somebody owns
+        await Permit(conn, u.Outsider, Permissions.CategoryContribute, Permissions.CategoryEdit, Permissions.CategoryShare);
+        Assert.Equal(AccessOutcome.NotAllowed, await Add(conn, u.Outsider, category, theirs));
+
+        // which they cannot see, so are not told of
+        Assert.Equal(AccessOutcome.NotFound, await Add(conn, u.Outsider, u.Category, theirs));
+
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Friend, category, owners));
+        Assert.True(await SeesPhoto(conn, u.Both, owners));
+    });
+
+    [Fact]
+    public async Task AddingToTheLibraryTakesPermissionAndAnAdminApproves() => await Run(async (conn, u, _, _) =>
+    {
+        var photo = await Photo(conn, u.Both);
+
+        Assert.Equal(AccessOutcome.NotAllowed, await Add(conn, u.Both, u.Category, photo));
+
+        await Permit(conn, u.Both, Permissions.CategoryContribute);
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Both, u.Category, photo));
+        Assert.False(await SeesPhoto(conn, u.Friend, photo));
+
+        // correcting what is there is not deciding what others see
+        await Permit(conn, u.Friend, Permissions.CategoryEdit, Permissions.CategoryShare);
+        Assert.Equal(AccessOutcome.NotFound, await Approve(conn, u.Friend, u.Category, null, photo));
+        Assert.Equal(AccessOutcome.NotFound, await Approve(conn, u.Both, u.Category, null, photo));
+
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Admin, u.Category, null, photo));
+        Assert.True(await SeesPhoto(conn, u.Friend, photo));
+    });
+
+    // or a friend's photo could be carried off to people the friend did not choose
+    [Fact]
+    public async Task NobodyAddsAPhotoThatIsNotTheirs() => await Run(async (conn, u, category, _) =>
+    {
+        var guests = await Photo(conn, u.Outsider);
+        var own = await Photo(conn, u.Friend);
+        await Add(conn, u.Outsider, category, guests);
+        await Approve(conn, u.Friend, category, null, guests);
+
+        var second = Guid.CreateVersion7();
+        await conn.ExecuteAsync("SELECT media.create_category(@user, @second, 'another', '2027-07-04');", new { user = u.Friend, second });
+        await Permit(conn, u.Friend, Permissions.CategoryEdit, Permissions.CategoryShare);
+
+        Assert.Equal(AccessOutcome.NotFound, await Add(conn, u.Friend, second, guests));
+        Assert.Equal(AccessOutcome.NotFound, await Add(conn, u.Friend, second, u.Spare.Id));
+        Assert.Equal(AccessOutcome.NotFound, await Add(conn, u.Friend, second, own, Guid.CreateVersion7()));
+
+        // all or nothing
+        Assert.False(await SeesPhoto(conn, u.Friend, own));
+
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Admin, second, u.Spare.Id));
+    });
+
+    [Fact]
+    public async Task OnlySoManyCanWait() => await Run(async (conn, u, category, _) =>
+    {
+        var photos = await Photos(conn, u.Outsider, 501);
+
+        Assert.Equal(AccessOutcome.TooManySubmissions, await Add(conn, u.Outsider, category, photos));
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photos[1..]));
+        Assert.Equal(AccessOutcome.TooManySubmissions, await Add(conn, u.Outsider, category, photos[0]));
+
+        // one that was looked at no longer counts
+        await Decline(conn, u.Friend, category, photos[1]);
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photos[0]));
+    });
+
+    [Fact]
+    public async Task AGroupHasToBeSharedWithBeforeItsPeopleAdd() => await Run(async (conn, u, category, group) =>
+    {
+        Assert.Equal(AccessOutcome.UnknownGroup, await SetContribute(conn, u.Friend, category, u.FriendGroup, true));
+        Assert.Equal(AccessOutcome.UnknownGroup, await SetContribute(conn, u.Friend, category, Constants.GROUP_ADMIN, true));
+        Assert.Equal(AccessOutcome.NotFound, await SetContribute(conn, u.Outsider, category, group, true));
+
+        // there category:contribute decides
+        Assert.Equal(AccessOutcome.NotFound, await SetContribute(conn, u.Admin, u.Category, u.FriendGroup, true));
+
+        // changing the others leaves it, and sharing again starts over
+        await Share(conn, u.Friend, category, group);
+        Assert.Equal("submit", await Mode(conn, u.Outsider, category));
+
+        await Share(conn, u.Friend, category);
+        await Share(conn, u.Friend, category, group);
+        Assert.Null(await Mode(conn, u.Outsider, category));
+    });
+
+    // ------------------------------------------------------------------ deciding
+
+    [Fact]
+    public async Task ApprovingShowsItToEverybodyWhoSeesTheCategory() => await Run(async (conn, u, category, _) =>
+    {
+        // named alike, as two cameras do
+        var first = await Photo(conn, u.Friend, "IMG_0001");
+        var second = await Photo(conn, u.Outsider, "IMG_0001");
+
+        await Add(conn, u.Friend, category, first);
+        await Add(conn, u.Outsider, category, second);
+        await conn.ExecuteAsync("UPDATE media.category SET modified = '2020-01-01' WHERE id = @category;", new { category });
+
+        Assert.Equal(AccessOutcome.NotFound, await Approve(conn, u.Outsider, category, null, second));
+        Assert.Equal(AccessOutcome.NotFound, await Approve(conn, u.Both, category, null, second));
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, null, second));
+
+        Assert.True(await SeesPhoto(conn, u.Both, second));
+        Assert.Equal([(first, "img-0001", true), (second, "img-0001-2", false)], await InCategory(conn, category));
+        Assert.Empty(await Submissions(conn, u.Friend));
+        Assert.True(await conn.ExecuteScalarAsync<bool>("SELECT modified > '2020-01-01' FROM media.category WHERE id = @category;", new { category }));
+
+        // somebody else got there first
+        Assert.Equal(AccessOutcome.NotFound, await Approve(conn, u.Admin, category, null, second));
+
+        Assert.Equal(
+            ["category.add_media", "category.submit_media", "category.approve_media"],
+            await conn.QueryAsync<string>("SELECT action FROM media.audit_event WHERE subject_id = @category AND action LIKE '%\\_media' ORDER BY id;", new { category }));
+    });
+
+    [Fact]
+    public async Task APhotoCanBeRestrictedAsItIsApproved() => await Run(async (conn, u, category, group) =>
+    {
+        var other = await Group(conn, u.Friend, "other", u.Admin);
+        await Share(conn, u.Friend, category, group, other);
+        var photo = await Photo(conn, u.Outsider);
+        await Add(conn, u.Outsider, category, photo);
+
+        // could be meant either way
+        Assert.Equal(AccessOutcome.UnknownGroup, await Approve(conn, u.Friend, category, [], photo));
+        Assert.Equal(AccessOutcome.UnknownGroup, await Approve(conn, u.Friend, category, [u.FriendGroup], photo));
+
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, [other], photo));
+
+        Assert.False(await SeesPhoto(conn, u.Both, photo));
+        Assert.True(await SeesPhoto(conn, u.Friend, photo));
+        Assert.True(await SeesPhoto(conn, u.Admin, photo));
+
+        // it is theirs, whoever else it is hidden from
+        Assert.True(await SeesFile(conn, u.Outsider, photo));
+
+        // a tile is shown to everybody
+        Assert.Equal([(photo, false)], (await InCategory(conn, category)).Select(m => (m.Id, m.IsTeaser)));
+
+        // and the category's owner can undo it
+        Assert.Contains(photo, await conn.QueryAsync<Guid>("SELECT media_id FROM media.get_restricted_media(@user);", new { user = u.Friend }));
+        await conn.ExecuteAsync("SELECT media.clear_media_groups(@user, ARRAY[@photo]);", new { user = u.Friend, photo });
+        Assert.True(await SeesPhoto(conn, u.Both, photo));
+    });
+
+    // a restriction is of the photo, so it would hide it there as well
+    [Fact]
+    public async Task APhotoInSomebodyElsesCategoryIsNotRestricted() => await Run(async (conn, u, category, group) =>
+    {
+        var photo = await Photo(conn, u.Outsider);
+        var theirs = Guid.CreateVersion7();
+        await Permit(conn, u.Outsider, Permissions.CategoryCreate);
+        await conn.ExecuteAsync("SELECT media.create_category(@user, @theirs, 'theirs', '2027-07-04');", new { user = u.Outsider, theirs });
+        await Add(conn, u.Outsider, theirs, photo);
+        await Add(conn, u.Outsider, category, photo);
+
+        Assert.Equal(AccessOutcome.Protected, await Approve(conn, u.Friend, category, [group], photo));
+        Assert.Empty(await InCategory(conn, category));
+        Assert.Equal([(photo, true, false)], await Submissions(conn, u.Friend));
+
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, null, photo));
+        Assert.Equal(["not_admin"], await conn.QueryAsync<string>("SELECT outcome FROM media.set_media_groups(@user, ARRAY[@photo], ARRAY[@group]);", new { user = u.Friend, photo, group }));
+    });
+
+    // its list names groups of the category it came from
+    [Fact]
+    public async Task APhotoRestrictedElsewhereIsStillSeenByTheCategorysOwner() => await Run(async (conn, u, category, _) =>
+    {
+        var photo = await Photo(conn, u.Outsider);
+        await conn.ExecuteAsync("INSERT INTO media.media_group (media_id, group_id, created, created_by) VALUES (@photo, @group, NOW(), @user);", new { photo, group = u.OutsiderGroup, user = u.Outsider });
+
+        await Add(conn, u.Outsider, category, photo);
+        await Approve(conn, u.Friend, category, null, photo);
+
+        Assert.True(await SeesPhoto(conn, u.Friend, photo));
+        Assert.False(await SeesPhoto(conn, u.Both, photo));
+        Assert.False((await InCategory(conn, category)).Single().IsTeaser);
+    });
+
+    [Fact]
+    public async Task ADeclinedPhotoStaysTheirsAndIsNotSimplyAddedAgain() => await Run(async (conn, u, category, _) =>
+    {
+        var photo = await Photo(conn, u.Outsider);
+        await Add(conn, u.Outsider, category, photo);
+
+        Assert.Equal(AccessOutcome.NotFound, await Decline(conn, u.Both, category, photo));
+        Assert.Equal(AccessOutcome.NotFound, await Decline(conn, u.Outsider, category, photo));
+        Assert.Equal(AccessOutcome.Applied, await Decline(conn, u.Friend, category, photo));
+        Assert.Equal(AccessOutcome.NotFound, await Decline(conn, u.Friend, category, photo));
+
+        Assert.Equal("blurred", await conn.ExecuteScalarAsync<string>("SELECT DISTINCT reason FROM media.get_submissions(@user);", new { user = u.Outsider }));
+        Assert.True(await SeesFile(conn, u.Outsider, photo));
+
+        // nor by withdrawing it first
+        Assert.Equal(AccessOutcome.DeclinedBefore, await Add(conn, u.Outsider, category, photo));
+        Assert.Equal(AccessOutcome.NotFound, await Remove(conn, u.Outsider, category, photo));
+
+        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, null, photo));
+        Assert.True(await SeesPhoto(conn, u.Both, photo));
+    });
+
+    // ------------------------------------------------------------------ taking out
+
+    [Fact]
+    public async Task WhoeverAddedAPhotoCanWithdrawItAtAnyTime() => await Run(async (conn, u, category, group) =>
+    {
+        var approved = await Photo(conn, u.Outsider, "a");
+        var waiting = await Photo(conn, u.Outsider, "b");
+        var owners = await Photo(conn, u.Friend, "c");
+
+        await Add(conn, u.Outsider, category, approved);
+        await Approve(conn, u.Friend, category, null, approved);
+        await Add(conn, u.Friend, category, owners);
+        await Add(conn, u.Outsider, category, waiting);
+
+        Assert.True((await InCategory(conn, category)).Single(m => m.Id == approved).IsTeaser);
+        Assert.Equal(AccessOutcome.NotFound, await Remove(conn, u.Both, category, approved));
+        Assert.Equal(AccessOutcome.NotFound, await Remove(conn, u.Outsider, category, owners));
+
+        // even once they cannot see it any more
+        await conn.ExecuteAsync("SELECT media.remove_group_member(@friend, @group, @guest);", new { friend = u.Friend, group, guest = u.Outsider });
+        Assert.True(await SeesFile(conn, u.Outsider, approved));
+        Assert.Equal(AccessOutcome.Applied, await Remove(conn, u.Outsider, category, approved, waiting));
+
+        // another takes its place, or the category would be in no listing
+        Assert.Equal([(owners, "c", true)], await InCategory(conn, category));
+        Assert.Empty(await Submissions(conn, u.Friend));
+        Assert.Equal(new[] { approved, waiting }.Order(), (await Unfiled(conn, u.Outsider)).Order());
+        Assert.Empty(await Unfiled(conn, u.Friend));
+        Assert.False(await SeesFile(conn, u.Friend, approved));
+    });
+
+    [Fact]
+    public async Task WhoeverRunsACategoryCanTakeAnyPhotoOut() => await Run(async (conn, u, category, _) =>
+    {
+        var guests = await Photo(conn, u.Outsider);
+        var own = await Photo(conn, u.Friend);
+        await Add(conn, u.Outsider, category, guests);
+
+        // one that is waiting they decline, so that whoever added it is told
+        Assert.Equal(AccessOutcome.NotFound, await Remove(conn, u.Friend, category, guests));
+
+        await Approve(conn, u.Friend, category, null, guests);
+        await Add(conn, u.Friend, category, own);
+        await Add(conn, u.Admin, category, u.Spare.Id);
+
+        Assert.Equal(AccessOutcome.Applied, await Remove(conn, u.Friend, category, guests, own, u.Spare.Id));
+        Assert.Empty(await InCategory(conn, category));
+
+        Assert.Equal([(guests, false, true)], await Submissions(conn, u.Outsider));
+        Assert.Equal(AccessOutcome.DeclinedBefore, await Add(conn, u.Outsider, category, guests));
+        Assert.Equal([own], await Unfiled(conn, u.Friend));
+
+        // it is still in the library, where it was, and has to stay somewhere
+        Assert.True(await SeesPhoto(conn, u.Both, u.Spare.Id));
+        Assert.Equal(AccessOutcome.InUse, await Remove(conn, u.Admin, u.Category, u.Spare.Id));
+    });
+
+    // ------------------------------------------------------------------ the rest
+
+    [Fact]
+    public async Task ThePhotoOfAPlaceDoesNotGoWhereLocationsAreHidden() => await Run(async (conn, u, category, _) =>
+    {
+        await conn.ExecuteAsync("SELECT media.set_category_hide_locations(@user, @category, TRUE);", new { user = u.Friend, category });
+
+        Assert.Equal(AccessOutcome.InUse, await Add(conn, u.Admin, category, u.Covered.Id));
+        Assert.Empty(await InCategory(conn, category));
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Admin, category, u.Spare.Id));
+    });
+
+    [Fact]
+    public async Task SomebodyDisabledCanDoNoneOfIt() => await Run(async (conn, u, category, group) =>
+    {
+        var own = await Photo(conn, u.Friend);
+        var guests = await Photo(conn, u.Outsider);
+        var waiting = await Photo(conn, u.Outsider);
+        await Add(conn, u.Friend, category, own);
+        await Add(conn, u.Outsider, category, waiting);
+
+        await conn.ExecuteAsync("RESET ROLE; UPDATE media.user SET disabled_at = NOW() WHERE id = ANY(@users); SET LOCAL ROLE svc_maw_media;", new { users = new[] { u.Friend, u.Outsider } });
+
+        AccessOutcome[] outcomes =
+        [
+            await Add(conn, u.Outsider, category, guests),
+            await Remove(conn, u.Outsider, category, waiting),
+            await Approve(conn, u.Friend, category, null, waiting),
+            await Decline(conn, u.Friend, category, waiting),
+            await Remove(conn, u.Friend, category, own),
+            await SetContribute(conn, u.Friend, category, group, false)
+        ];
+
+        Assert.DoesNotContain(AccessOutcome.Applied, outcomes);
+        Assert.Empty(await Submissions(conn, u.Friend));
+        Assert.Empty(await Unfiled(conn, u.Outsider));
+        Assert.False(await SeesFile(conn, u.Outsider, waiting));
+        Assert.False(await SeesFile(conn, u.Friend, waiting));
+    });
+
+    // ------------------------------------------------------------------ helpers
+
+    static async Task<List<(string Name, string[] Required, string[] Optional)>> ReadFunctions(NpgsqlConnection conn)
+    {
+        var functions = await conn.QueryAsync<(string Name, string[] Args, int Defaults)>(
+            """
+            SELECT p.proname, p.proargnames[1:p.pronargs], p.pronargdefaults::INTEGER
+            FROM pg_proc p
+            WHERE p.pronamespace = 'media'::regnamespace
+                AND p.proname ~ '^(get|search)_'
+                AND p.proargnames[1] = '_user_id'
+            ORDER BY p.proname;
+            """);
+
+        // what may be left out, and is worth asking with as well
+        string[] narrowing = ["_category_id", "_media_id", "_person_id", "_place_id", "_path"];
+
+        return functions
+            .Select(f => (f.Name, f.Args[..^f.Defaults], f.Args[^f.Defaults..].Intersect(narrowing).ToArray()))
+            .ToList();
+    }
+
+    static string Argument(string name) => name switch
+    {
+        "_user_id" => "@user",
+        "_category_id" => "@category",
+        "_media_id" => "@media",
+        "_media_ids" => "ARRAY[@media]",
+        "_person_id" => "@person",
+        "_person_ids" => "ARRAY[@person]",
+        "_place_id" => "@place",
+        "_face_id" => "@face",
+        "_group_id" => "@group",
+        "_clan_id" => "NULL",
+        "_landmark_id" => "'Q0'",
+        "_comment_id" => "NULL",
+        "_permission" => "'category:share'",
+        "_path" => "(SELECT path FROM media.file WHERE media_id = @media)",
+        "_scale" => "'qvg-fill'",
+        "_search_term" => "'presidential'",
+        "_year" => "2027::SMALLINT",
+        "_limit" => "1000",
+        "_offset" => "0",
+        "_refresh_after" => "INTERVAL '1 day'",
+        "_kind" => "'country'",
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "say above what to ask with")
+    };
+
+    static Task<AccessOutcome> Add(NpgsqlConnection conn, Guid user, Guid category, params Guid[] ids) =>
+        conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.add_category_media(@user, @category, @ids);", new { user, category, ids });
+
+    static Task<AccessOutcome> Remove(NpgsqlConnection conn, Guid user, Guid category, params Guid[] ids) =>
+        conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.remove_category_media(@user, @category, @ids);", new { user, category, ids });
+
+    static Task<AccessOutcome> Approve(NpgsqlConnection conn, Guid user, Guid category, Guid[]? groups, params Guid[] ids) =>
+        conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.approve_category_media(@user, @category, @ids, @groups);", new { user, category, ids, groups });
+
+    static Task<AccessOutcome> Decline(NpgsqlConnection conn, Guid user, Guid category, params Guid[] ids) =>
+        conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.decline_category_media(@user, @category, @ids, ' blurred ');", new { user, category, ids });
+
+    static Task<AccessOutcome> SetContribute(NpgsqlConnection conn, Guid user, Guid category, Guid group, bool can) =>
+        conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.set_category_contribute(@user, @category, @group, @can);", new { user, category, group, can });
+
+    static Task<string?> Mode(NpgsqlConnection conn, Guid user, Guid category) =>
+        conn.ExecuteScalarAsync<string?>("SELECT media.get_add_media_mode(@user, @category);", new { user, category });
+
+    static async Task Share(NpgsqlConnection conn, Guid user, Guid category, params Guid[] groups) =>
+        Assert.Equal("applied", await conn.ExecuteScalarAsync<string>("SELECT outcome FROM media.set_category_groups(@user, @category, @groups);", new { user, category, groups }));
+
+    static async Task<List<(Guid, bool, bool)>> Submissions(NpgsqlConnection conn, Guid user) =>
+        (await conn.QueryAsync<(Guid, bool, bool)>("SELECT media_id, can_decide, is_yours FROM media.get_submissions(@user);", new { user })).ToList();
+
+    static async Task<List<Guid>> Unfiled(NpgsqlConnection conn, Guid user) =>
+        (await conn.QueryAsync<Guid>("SELECT media_id FROM media.get_unfiled_media(@user);", new { user })).ToList();
+
+    static async Task<List<(Guid Id, string Slug, bool IsTeaser)>> InCategory(NpgsqlConnection conn, Guid category) =>
+        (await conn.QueryAsync<(Guid, string, bool)>("SELECT media_id, slug, is_teaser FROM media.category_media WHERE category_id = @category ORDER BY slug;", new { category })).ToList();
+
+    static Task<bool> SeesPhoto(NpgsqlConnection conn, Guid user, Guid media) =>
+        conn.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM media.user_media WHERE user_id = @user AND media_id = @media);", new { user, media });
+
+    // what /assets asks
+    static Task<bool> SeesFile(NpgsqlConnection conn, Guid user, Guid media) =>
+        conn.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM media.file f CROSS JOIN LATERAL media.get_media_file(@user, NULL, f.path, TRUE) g WHERE f.media_id = @media);",
+            new { user, media });
+
+    static async Task<Guid> Photo(NpgsqlConnection conn, Guid owner, string name = "photo", Guid? person = null)
+    {
+        var id = (await Photos(conn, owner, 1, name))[0];
+
+        if (person != null)
+        {
+            await conn.ExecuteAsync(
+                "RESET ROLE; INSERT INTO media.face (id, media_id, person_id, box_x, box_y, box_width, box_height, detection_score, source_revision, published) VALUES (uuidv7(), @id, @person, 0.1, 0.1, 0.2, 0.2, 0.99, 1, NOW()); SET LOCAL ROLE svc_maw_media;",
+                new { id, person });
+        }
+
+        return id;
+    }
+
+    // uploaded, and in no category yet
+    static async Task<Guid[]> Photos(NpgsqlConnection conn, Guid owner, int count, string name = "photo")
+    {
+        var ids = Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7()).ToArray();
+
+        await conn.ExecuteAsync(
+            """
+            RESET ROLE;
+
+            INSERT INTO media.media (id, type_id, location_id, created, created_by, modified, modified_by, owner_id, metadata)
+            SELECT id, @photo, @location, CLOCK_TIMESTAMP(), @owner, NOW(), @owner, @owner, '{"EXIF": {"Model": "a camera"}}' FROM UNNEST(@ids) id;
+
+            INSERT INTO media.file (id, media_id, type_id, scale_id, width, height, bytes, path)
+            SELECT uuidv7(), id, @photo, @scale, 320, 240, 1, '/assets/m/' || id || '/qvg-fill/' || @name || '.avif' FROM UNNEST(@ids) id;
+
+            SET LOCAL ROLE svc_maw_media;
+            """,
+            new { ids, owner, name, photo = Constants.TYPE_PHOTO, scale = Constants.SCALE_QVG_FILL, location = Constants.LOCATION_MA.Id });
+
+        return ids;
+    }
+
+    static async Task Permit(NpgsqlConnection conn, Guid user, params string[] permissions) =>
+        await conn.ExecuteAsync(
+            """
+            RESET ROLE;
+            INSERT INTO media.role (id, name, description, created, created_by) VALUES (@role, 'test ' || @role, 'test', NOW(), @by);
+            INSERT INTO media.role_permission (role_id, permission_code, created, created_by) SELECT @role, p, NOW(), @by FROM UNNEST(@permissions) p;
+            INSERT INTO media.user_role (user_id, role_id, created, created_by) VALUES (@user, @role, NOW(), @by);
+            SET LOCAL ROLE svc_maw_media;
+            """,
+            new { role = Guid.CreateVersion7(), by = Constants.USER_ADMIN, user, permissions });
+
+    static async Task<Guid> Group(NpgsqlConnection conn, Guid owner, string name, params Guid[] members)
+    {
+        var id = Guid.CreateVersion7();
+
+        await conn.ExecuteAsync(
+            """
+            SELECT media.create_own_group(@owner, @id, @name);
+            INSERT INTO media.user_group (user_id, group_id, created, created_by) SELECT m, @id, NOW(), @owner FROM UNNEST(@members) m;
+            """,
+            new { owner, id, name, members });
+
+        return id;
+    }
+
+    async Task Run(Func<NpgsqlConnection, Universe, Guid, Guid, Task> run)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var u = await RestrictionUniverse.Create(_fixture);
+        var category = Guid.CreateVersion7();
+
+        await using var conn = await _fixture.SetupDataSource.OpenConnectionAsync(token);
+
+        // so that what the other tests are doing meanwhile is not mistaken for a change here
+        await using var tran = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+
+        await Permit(conn, u.Friend, Permissions.CategoryCreate);
+        await conn.ExecuteAsync("SELECT media.create_category(@friend, @category, 'Presidential Traverse', '2027-07-04');", new { friend = u.Friend, category });
+
+        var group = await Group(conn, u.Friend, "hiking friends", u.Both, u.Outsider);
+
+        await Share(conn, u.Friend, category, group);
+
+        // the site's own admin group is not one this admin is in, and an admin sees through it
+        await conn.ExecuteAsync("INSERT INTO media.user_group (user_id, group_id, created, created_by) VALUES (@admin, @admins, NOW(), @admin);", new { admin = u.Admin, admins = Constants.GROUP_ADMIN });
+
+        Assert.Equal(AccessOutcome.Applied, await SetContribute(conn, u.Friend, category, group, true));
+
+        await run(conn, u, category, group);
+    }
+}

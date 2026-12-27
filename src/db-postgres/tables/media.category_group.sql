@@ -20,6 +20,19 @@ CREATE TABLE IF NOT EXISTS media.category_group (
     REFERENCES media.user(id)
 );
 
+-- 2026-12-27 - begin - let a group add photos
+--
+-- whether the people in the group may add photos to the category, which whoever owns it then
+-- approves (docs/content-management.md, section 4.10).  means nothing for the library's
+-- categories, where category:contribute decides.
+ALTER TABLE media.category_group
+ADD COLUMN IF NOT EXISTS can_contribute BOOLEAN NOT NULL DEFAULT FALSE;
+-- 2026-12-27 - end - let a group add photos
+
 GRANT SELECT, INSERT, DELETE
+ON media.category_group
+TO maw_media;
+
+GRANT UPDATE (can_contribute)
 ON media.category_group
 TO maw_media;
