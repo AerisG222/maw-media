@@ -14,7 +14,7 @@
 -- the rule here went with it.
 --
 -- and the reason *not* to restate it arrived: a media can now be restricted to
--- fewer roles than its category grants.  that is decided per media, so it lives
+-- fewer groups than its category grants.  that is decided per media, so it lives
 -- in media.user_media, and a view composing category level access for itself
 -- would quietly file a photo under a place for a caller forbidden to see it.
 --
@@ -33,8 +33,8 @@
 -- presently no duplication to absorb.  the schema permits it, and media.user_face
 -- carries the same guard, so this holds the line for the day a media is filed in
 -- two places.  the other fan-out source - a category reachable through two of a
--- user's roles - is absorbed upstream by media.user_category's own DISTINCT,
--- which matters, because media.category_role averages two roles per category.
+-- user's groups - is absorbed upstream by media.user_category's own DISTINCT,
+-- which matters, because media.category_group averages two groups per category.
 --
 -- place_id is the *deepest* place the media's coordinate resolved to - a city
 -- where there was one, otherwise a state or a country.  a caller asking for a

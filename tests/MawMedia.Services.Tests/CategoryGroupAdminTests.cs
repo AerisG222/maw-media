@@ -5,17 +5,17 @@ using NodaTime;
 
 namespace MawMedia.Services.Tests;
 
-// changing who may see a category - media.set_category_roles - through the
+// changing who may see a category - media.set_category_groups - through the
 // repository.  every subject comes from RestrictionUniverse: its category is
-// granted to the private admin and friend roles, not to outsider, and holds a
+// granted to the private admin and friend groups, not to outsider, and holds a
 // media restricted to admin and one restricted to outsider.
-public class CategoryRoleAdminTests
+public class CategoryGroupAdminTests
 {
     const string BASE_URL = "https://example.test";
 
     readonly TestFixture _fixture;
 
-    public CategoryRoleAdminTests(TestFixture fixture)
+    public CategoryGroupAdminTests(TestFixture fixture)
     {
         ArgumentNullException.ThrowIfNull(fixture);
 
@@ -23,28 +23,28 @@ public class CategoryRoleAdminTests
     }
 
     [Fact]
-    public async Task AnAdminReadsTheRoles()
+    public async Task AnAdminReadsTheGroups()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        var result = await Repo().GetCategoryRoles(u.Admin, u.Category, token);
+        var result = await Repo().GetCategoryGroups(u.Admin, u.Category, token);
 
-        Assert.Equal(CategoryRolesOutcome.Ok, result.Outcome);
-        Assert.Equal([u.AdminRole, u.FriendRole], result.Roles);
+        Assert.Equal(CategoryGroupsOutcome.Ok, result.Outcome);
+        Assert.Equal([u.AdminGroup, u.FriendGroup], result.Groups);
     }
 
     [Fact]
-    public async Task GrantingARoleOpensTheCategoryToIt()
+    public async Task GrantingAGroupOpensTheCategoryToIt()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
         Assert.Null(await Media().GetMedia(u.Outsider, BASE_URL, u.Open.Id, token));
 
-        var result = await Repo().SetCategoryRoles(u.Admin, u.Category, [u.AdminRole, u.FriendRole, u.OutsiderRole], token);
+        var result = await Repo().SetCategoryGroups(u.Admin, u.Category, [u.AdminGroup, u.FriendGroup, u.OutsiderGroup], token);
 
-        Assert.Equal(CategoryRolesOutcome.Ok, result.Outcome);
+        Assert.Equal(CategoryGroupsOutcome.Ok, result.Outcome);
         Assert.NotNull(await Media().GetMedia(u.Outsider, BASE_URL, u.Open.Id, token));
 
         // and the restriction to outsider, which granted nothing while the
@@ -54,14 +54,14 @@ public class CategoryRoleAdminTests
     }
 
     [Fact]
-    public async Task RemovingARoleClosesTheCategoryToIt()
+    public async Task RemovingAGroupClosesTheCategoryToIt()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        var result = await Repo().SetCategoryRoles(u.Admin, u.Category, [u.AdminRole], token);
+        var result = await Repo().SetCategoryGroups(u.Admin, u.Category, [u.AdminGroup], token);
 
-        Assert.Equal(CategoryRolesOutcome.Ok, result.Outcome);
+        Assert.Equal(CategoryGroupsOutcome.Ok, result.Outcome);
         Assert.Null(await Media().GetMedia(u.Friend, BASE_URL, u.Open.Id, token));
         Assert.NotNull(await Media().GetMedia(u.Admin, BASE_URL, u.Open.Id, token));
     }
@@ -83,7 +83,7 @@ public class CategoryRoleAdminTests
 
         var lastSync = SystemClock.Instance.GetCurrentInstant() - Duration.FromMinutes(30);
 
-        await Repo().SetCategoryRoles(u.Admin, u.Category, [u.AdminRole, u.FriendRole, u.OutsiderRole], token);
+        await Repo().SetCategoryGroups(u.Admin, u.Category, [u.AdminGroup, u.FriendGroup, u.OutsiderGroup], token);
 
         // without the modified bump the category would predate the client's last
         // sync, and a user newly granted it would never be sent it
@@ -99,17 +99,18 @@ public class CategoryRoleAdminTests
         var u = await RestrictionUniverse.Create(_fixture);
 
         // dropping admin, which AdminOnly's restriction lists, and handing the
-        // category to a role the admin making the change does not hold
-        var result = await Repo().SetCategoryRoles(u.Admin, u.Category, [u.FriendRole, "no-such-role"], token);
+        // category to a group the admin making the change does not hold
+        var missing = Guid.CreateVersion7();
+        var result = await Repo().SetCategoryGroups(u.Admin, u.Category, [u.FriendGroup, missing], token);
 
-        Assert.Equal(CategoryRolesOutcome.Invalid, result.Outcome);
+        Assert.Equal(CategoryGroupsOutcome.Invalid, result.Outcome);
 
         var problems = result.Problems.Select(p => (p.MediaId, p.Reason, p.Detail)).ToList();
 
-        Assert.Contains((null, "unknown_role", "no-such-role"), problems);
-        Assert.Contains((u.AdminOnly.Id, "restriction_depends", u.AdminRole), problems);
+        Assert.Contains((null, "unknown_group", missing.ToString()), problems);
+        Assert.Contains((u.AdminOnly.Id, "restriction_depends", u.AdminGroupName), problems);
 
-        Assert.Equal([u.AdminRole, u.FriendRole], (await Repo().GetCategoryRoles(u.Admin, u.Category, token)).Roles);
+        Assert.Equal([u.AdminGroup, u.FriendGroup], (await Repo().GetCategoryGroups(u.Admin, u.Category, token)).Groups);
     }
 
     [Fact]
@@ -120,11 +121,11 @@ public class CategoryRoleAdminTests
 
         // clear the restriction that depends on admin first, so the only thing
         // left to object to is the admin hiding the category from themselves
-        await Media().ClearMediaRoles(u.Admin, [u.AdminOnly.Id], token);
+        await Media().ClearMediaGroups(u.Admin, [u.AdminOnly.Id], token);
 
-        var result = await Repo().SetCategoryRoles(u.Admin, u.Category, [u.FriendRole], token);
+        var result = await Repo().SetCategoryGroups(u.Admin, u.Category, [u.FriendGroup], token);
 
-        Assert.Equal(CategoryRolesOutcome.Invalid, result.Outcome);
+        Assert.Equal(CategoryGroupsOutcome.Invalid, result.Outcome);
         Assert.Equal("would_hide_from_you", Assert.Single(result.Problems).Reason);
         Assert.NotNull(await Media().GetMedia(u.Admin, BASE_URL, u.Open.Id, token));
     }
@@ -135,10 +136,10 @@ public class CategoryRoleAdminTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        var result = await Repo().SetCategoryRoles(u.Admin, u.Category, [], token);
+        var result = await Repo().SetCategoryGroups(u.Admin, u.Category, [], token);
 
-        Assert.Equal(CategoryRolesOutcome.Invalid, result.Outcome);
-        Assert.Equal("no_roles", Assert.Single(result.Problems).Reason);
+        Assert.Equal(CategoryGroupsOutcome.Invalid, result.Outcome);
+        Assert.Equal("no_groups", Assert.Single(result.Problems).Reason);
     }
 
     [Fact]
@@ -147,9 +148,9 @@ public class CategoryRoleAdminTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        Assert.Equal(CategoryRolesOutcome.NotAdmin, (await Repo().GetCategoryRoles(u.Friend, u.Category, token)).Outcome);
-        Assert.Equal(CategoryRolesOutcome.NotAdmin, (await Repo().SetCategoryRoles(u.Friend, u.Category, [u.FriendRole], token)).Outcome);
-        Assert.Equal([u.AdminRole, u.FriendRole], (await Repo().GetCategoryRoles(u.Admin, u.Category, token)).Roles);
+        Assert.Equal(CategoryGroupsOutcome.NotAdmin, (await Repo().GetCategoryGroups(u.Friend, u.Category, token)).Outcome);
+        Assert.Equal(CategoryGroupsOutcome.NotAdmin, (await Repo().SetCategoryGroups(u.Friend, u.Category, [u.FriendGroup], token)).Outcome);
+        Assert.Equal([u.AdminGroup, u.FriendGroup], (await Repo().GetCategoryGroups(u.Admin, u.Category, token)).Groups);
     }
 
     [Fact]
@@ -158,8 +159,8 @@ public class CategoryRoleAdminTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        Assert.Equal(CategoryRolesOutcome.NotFound, (await Repo().GetCategoryRoles(u.Admin, Guid.CreateVersion7(), token)).Outcome);
-        Assert.Equal(CategoryRolesOutcome.NotFound, (await Repo().SetCategoryRoles(u.Admin, Guid.CreateVersion7(), [u.AdminRole], token)).Outcome);
+        Assert.Equal(CategoryGroupsOutcome.NotFound, (await Repo().GetCategoryGroups(u.Admin, Guid.CreateVersion7(), token)).Outcome);
+        Assert.Equal(CategoryGroupsOutcome.NotFound, (await Repo().SetCategoryGroups(u.Admin, Guid.CreateVersion7(), [u.AdminGroup], token)).Outcome);
     }
 
     CategoryRepository Repo() =>

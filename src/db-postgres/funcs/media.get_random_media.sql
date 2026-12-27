@@ -65,7 +65,7 @@ BEGIN
     --
     -- it has to be media.user_media rather than media.user_category alone: the
     -- sample is drawn per (category, media) row, and a media may now be restricted
-    -- to fewer roles than its category grants, so a category level check would
+    -- to fewer groups than its category grants, so a category level check would
     -- hand a restricted photo to anybody who can see the category around it.
     --
     -- but asking media.user_media about the whole sample is what it cannot do
@@ -82,7 +82,7 @@ BEGIN
     -- second copy of it.
     --
     -- four times _count is headroom for restricted media, which are rare - a few
-    -- photos hidden from one role.  a caller who loses more than that to
+    -- photos hidden from one group.  a caller who loses more than that to
     -- restrictions comes back short, and the fallback below takes over, exactly as
     -- it does for a caller who can see too little of the library to sample.
     SELECT ARRAY_AGG(s.category_id), ARRAY_AGG(s.media_id)

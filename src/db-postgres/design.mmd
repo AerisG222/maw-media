@@ -40,16 +40,17 @@ erDiagram
         TEXT picture_url
     }
 
-    role {
+    group {
         UUID id PK
-        TEXT name UK
+        TEXT name UK "unique with owner_id"
         TIMESTAMPTZ created
         UUID created_by FK
+        UUID owner_id UK, FK "null = a site group"
     }
 
-    user_role {
+    user_group {
         UUID user_id PK, FK
-        UUID role_id PK, FK
+        UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
     }
@@ -68,9 +69,9 @@ erDiagram
         UUID modified_by FK
     }
 
-    category_role {
+    category_group {
         UUID category_id PK, FK
-        UUID role_id PK, FK
+        UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
     }
@@ -143,10 +144,10 @@ erDiagram
         TEXT path
     }
 
-    %% allow list narrowing the roles a category grants; no rows = follow category
-    media_role {
+    %% allow list narrowing the groups a category grants; no rows = follow category
+    media_group {
         UUID media_id PK, FK "on delete cascade"
-        UUID role_id PK, FK
+        UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
     }
@@ -346,17 +347,18 @@ erDiagram
 
     %% identity / access
     user |o--o{ external_identity : "user_id"
-    user ||--o{ role : "created_by"
-    user ||--o{ user_role : "user_id"
-    role ||--o{ user_role : "role_id"
-    user ||--o{ user_role : "created_by"
+    user ||--o{ group : "created_by"
+    user |o--o{ group : "owner_id"
+    user ||--o{ user_group : "user_id"
+    group ||--o{ user_group : "group_id"
+    user ||--o{ user_group : "created_by"
 
     %% categories
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
-    category ||--o{ category_role : "category_id"
-    role ||--o{ category_role : "role_id"
-    user ||--o{ category_role : "created_by"
+    category ||--o{ category_group : "category_id"
+    group ||--o{ category_group : "group_id"
+    user ||--o{ category_group : "created_by"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
     category ||--o{ category_media : "category_id"
@@ -373,9 +375,9 @@ erDiagram
     media ||--o{ file : "media_id"
     type ||--o{ file : "type_id"
     scale ||--o{ file : "scale_id"
-    media ||--o{ media_role : "media_id"
-    role ||--o{ media_role : "role_id"
-    user ||--o{ media_role : "created_by"
+    media ||--o{ media_group : "media_id"
+    group ||--o{ media_group : "group_id"
+    user ||--o{ media_group : "created_by"
     media ||--o{ comment : "media_id"
     user ||--o{ comment : "created_by"
     media ||--o{ favorite : "media_id"
@@ -418,9 +420,9 @@ erDiagram
     classDef people   fill:#4a2626,stroke:#bf616a,color:#eceff4
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
-    class external_identity,user,role,user_role access
-    class category,category_role,category_favorite,category_media category
-    class type,scale,media,file,media_role,comment,favorite media
+    class external_identity,user,group,user_group access
+    class category,category_group,category_favorite,category_media category
+    class type,scale,media,file,media_group,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place
     class person_status,person,face,person_favorite,clan,clan_person people
     class landmark,landmark_class,landmark_landmark_class,landmark_hidden_class,landmark_gone_class,landmark_cell,landmark_cell_landmark landmark

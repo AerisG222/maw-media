@@ -1,7 +1,7 @@
 -- which faces a user may see.
 --
 -- access is inherited: a face is visible when the media carrying it is, and
--- media visibility already lives in media.user_media (category_role -> user_role
+-- media visibility already lives in media.user_media (category_group -> user_group
 -- -> category_media).  this is the one definition of that rule for face data -
 -- every person and face read path goes through it rather than repeating the
 -- join and hoping each copy got it right.

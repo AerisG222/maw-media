@@ -16,8 +16,8 @@ public enum MediaRestrictionOutcome
     // no such media
     NotFound,
 
-    // the request was refused for the reasons in its problems - an unknown role, a
-    // role the category never grants, or a photo that is a teaser or place cover.
+    // the request was refused for the reasons in its problems - an unknown group, a
+    // group the category never grants, or a photo that is a teaser or place cover.
     // nothing was changed.
     Invalid
 }
@@ -27,9 +27,9 @@ public sealed record MediaRestrictionResult(
     IReadOnlyList<MediaRestrictionProblem> Problems
 );
 
-// the roles a media is restricted to.  Roles is empty when it has no restriction
+// the groups a media is restricted to.  Groups is empty when it has no restriction
 // and follows its category; it is only meaningful when Outcome is Ok.
-public sealed record MediaRolesResult(
+public sealed record MediaGroupsResult(
     MediaRestrictionOutcome Outcome,
-    IReadOnlyList<string> Roles
+    IReadOnlyList<Guid> Groups
 );

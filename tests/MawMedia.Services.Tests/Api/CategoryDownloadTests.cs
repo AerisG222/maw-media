@@ -15,7 +15,7 @@ namespace MawMedia.Services.Tests.Api;
 // to a category must not keep downloading the archive built while they had it.
 // these tests download, change what the caller may see, and download again.
 //
-// every subject is private - its own user, role, category and files - so nothing
+// every subject is private - its own user, group, category and files - so nothing
 // here is visible to the rest of the suite.
 public class CategoryDownloadTests
     : ApiTestBase
@@ -39,7 +39,7 @@ public class CategoryDownloadTests
         // built and cached while the caller has access
         Assert.Equal(["m0.avif", "m1.avif"], await Entries(await client.GetAsync(Download(s), token), token));
 
-        await Sql("DELETE FROM media.category_role WHERE category_id = @category", new { category = s.Category });
+        await Sql("DELETE FROM media.category_group WHERE category_id = @category", new { category = s.Category });
 
         // the archive is still on disk, but must not be served
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Download(s), token)).StatusCode);
@@ -113,7 +113,7 @@ public class CategoryDownloadTests
         Assert.Equal(new[] { $"m{limit - 1}.avif", $"m{limit}.avif" }.Order(StringComparer.Ordinal), await Entries(await client.GetAsync(Download(s), token), token));
     }
 
-    // a user, a role granted a private category, and `count` media in it, each
+    // a user, a group granted a private category, and `count` media in it, each
     // with a full rendition on disk
     async Task<Subject> CreateSubject(int count)
     {
@@ -132,16 +132,16 @@ public class CategoryDownloadTests
             INSERT INTO media.external_identity (external_id, user_id, created, modified, name, email, email_verified)
             VALUES (@externalId, @user, NOW(), NOW(), @tag, @tag || '@example.test', true);
 
-            INSERT INTO media.role (id, name, created, created_by) VALUES (@role, @tag, NOW(), @createdBy);
-            INSERT INTO media.user_role (user_id, role_id, created, created_by) VALUES (@user, @role, NOW(), @createdBy);
+            INSERT INTO media.group (id, name, created, created_by) VALUES (@group, @tag, NOW(), @createdBy);
+            INSERT INTO media.user_group (user_id, group_id, created, created_by) VALUES (@user, @group, NOW(), @createdBy);
 
             INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
             VALUES (@category, @tag, @tag, '2001-01-01', NOW(), @createdBy, NOW(), @createdBy);
 
-            INSERT INTO media.category_role (category_id, role_id, created, created_by)
-            VALUES (@category, @role, NOW(), @createdBy);
+            INSERT INTO media.category_group (category_id, group_id, created, created_by)
+            VALUES (@category, @group, NOW(), @createdBy);
             """,
-            new { tag, user = s.User, externalId = s.ExternalId, role = Guid.CreateVersion7(), category = s.Category, createdBy = Constants.USER_ADMIN });
+            new { tag, user = s.User, externalId = s.ExternalId, group = Guid.CreateVersion7(), category = s.Category, createdBy = Constants.USER_ADMIN });
 
         for (var i = 0; i < count; i++)
         {

@@ -103,32 +103,32 @@ public static class CategoryRoutes
         // to badge or filter restricted photos.  only restricted media are listed,
         // including any the caller cannot see themselves.
         //
-        // admin only, unlike gps - which photos are hidden from which roles is not
+        // admin only, unlike gps - which photos are hidden from which groups is not
         // a reader's to know - and under the write scope with the rest of
         // restriction management.  see docs/media-restrictions.md
-        // who may see a category - the first api over media.category_role.  admin
+        // who may see a category - the first api over media.category_group.  admin
         // only, which the database enforces, under the write scope with the rest
-        // of role management.  read and written directly rather than through the
+        // of group management.  read and written directly rather than through the
         // caller's own visibility, so an admin can always see and fix them.
         group
-            .MapGet("/{id}/roles", GetCategoryRoles)
-            .WithName("get-category-roles")
-            .WithSummary("Get Category Roles")
-            .WithDescription("The roles this category is granted to")
+            .MapGet("/{id}/groups", GetCategoryGroups)
+            .WithName("get-category-groups")
+            .WithSummary("Get Category Groups")
+            .WithDescription("The groups this category is granted to")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
-            .MapPut("/{id}/roles", SetCategoryRoles)
-            .WithName("set-category-roles")
-            .WithSummary("Set Category Roles")
-            .WithDescription("Grant this category to exactly the named roles, replacing the ones it had")
+            .MapPut("/{id}/groups", SetCategoryGroups)
+            .WithName("set-category-groups")
+            .WithSummary("Set Category Groups")
+            .WithDescription("Grant this category to exactly the given groups, replacing the ones it had")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
             .MapGet("/{id}/restrictions", GetCategoryRestrictions)
             .WithName("category-media-restrictions")
             .WithSummary("Category Media Restrictions")
-            .WithDescription("The restricted media in a category, with their roles and whether you can see each")
+            .WithDescription("The restricted media in a category, with their groups and whether you can see each")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
@@ -309,7 +309,7 @@ public static class CategoryRoutes
             CategoryTeaserOutcome.Ok =>
                 TypedResults.Ok(await repo.GetCategory(userId.Value, id, request.GetBaseUrl(), token)),
             CategoryTeaserOutcome.MediaRestricted =>
-                TypedResults.BadRequest("That photo is restricted to fewer roles than the category, so it cannot be the teaser everyone sees."),
+                TypedResults.BadRequest("That photo is restricted to fewer groups than the category, so it cannot be the teaser everyone sees."),
             _ => TypedResults.NotFound()
         };
     }
@@ -329,7 +329,7 @@ public static class CategoryRoutes
             : TypedResults.Ok(Array.Empty<Media>().AsEnumerable());
     }
 
-    static async Task<Results<Ok<IReadOnlyList<string>>, NotFound, ForbidHttpResult>> GetCategoryRoles(
+    static async Task<Results<Ok<IReadOnlyList<Guid>>, NotFound, ForbidHttpResult>> GetCategoryGroups(
         ICategoryRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
@@ -343,21 +343,21 @@ public static class CategoryRoutes
             return TypedResults.NotFound();
         }
 
-        var result = await repo.GetCategoryRoles(userId.Value, id, token);
+        var result = await repo.GetCategoryGroups(userId.Value, id, token);
 
         return result.Outcome switch
         {
-            CategoryRolesOutcome.Ok => TypedResults.Ok(result.Roles),
-            CategoryRolesOutcome.NotAdmin => TypedResults.Forbid(),
+            CategoryGroupsOutcome.Ok => TypedResults.Ok(result.Groups),
+            CategoryGroupsOutcome.NotAdmin => TypedResults.Forbid(),
             _ => TypedResults.NotFound()
         };
     }
 
-    static async Task<Results<Ok<IReadOnlyList<string>>, NotFound, BadRequest<IReadOnlyList<CategoryRolesProblem>>, ForbidHttpResult>> SetCategoryRoles(
+    static async Task<Results<Ok<IReadOnlyList<Guid>>, NotFound, BadRequest<IReadOnlyList<CategoryGroupsProblem>>, ForbidHttpResult>> SetCategoryGroups(
         ICategoryRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
-        [FromBody] CategoryRolesRequest request,
+        [FromBody] CategoryGroupsRequest request,
         CancellationToken token
     )
     {
@@ -368,23 +368,23 @@ public static class CategoryRoutes
             return TypedResults.NotFound();
         }
 
-        var result = await repo.SetCategoryRoles(userId.Value, id, request.Roles ?? [], token);
+        var result = await repo.SetCategoryGroups(userId.Value, id, request.Groups ?? [], token);
 
         switch (result.Outcome)
         {
-            case CategoryRolesOutcome.NotAdmin:
+            case CategoryGroupsOutcome.NotAdmin:
                 return TypedResults.Forbid();
 
-            case CategoryRolesOutcome.NotFound:
+            case CategoryGroupsOutcome.NotFound:
                 return TypedResults.NotFound();
 
-            case CategoryRolesOutcome.Invalid:
+            case CategoryGroupsOutcome.Invalid:
                 return TypedResults.BadRequest(result.Problems);
         }
 
-        // read back rather than echoing the request, so the client sees the roles
+        // read back rather than echoing the request, so the client sees the groups
         // as stored - names deduplicated and in a stable order
-        return TypedResults.Ok((await repo.GetCategoryRoles(userId.Value, id, token)).Roles);
+        return TypedResults.Ok((await repo.GetCategoryGroups(userId.Value, id, token)).Groups);
     }
 
     static async Task<Results<Ok<IReadOnlyList<RestrictedMedia>>, NotFound, ForbidHttpResult>> GetCategoryRestrictions(

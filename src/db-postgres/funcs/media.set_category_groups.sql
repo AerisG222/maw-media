@@ -1,32 +1,32 @@
--- sets the roles a category is granted to, replacing the ones it has.
+-- sets the groups a category is granted to, replacing the ones it has.
 --
--- the first writer of media.category_role this api has had - categories were
--- granted roles outside it until now.
+-- the first writer of media.category_group this api has had - categories were
+-- granted groups outside it until now.
 --
--- all or nothing, like media.set_media_roles: everything is checked first, and if
+-- all or nothing, like media.set_media_groups: everything is checked first, and if
 -- anything is wrong nothing changes and every problem is returned.  one row per
 -- problem, or a single 'applied' row:
 --
 --   not_admin            the caller is not an admin (alone)
 --   not_found            no such category (alone)
---   no_roles             no roles were named (alone).  a category granted to
+--   no_groups            no groups were named (alone).  a category granted to
 --                        nobody is hidden from everyone, admins included, with
 --                        nothing in the api to find it again
---   unknown_role         detail names a role that does not exist
---   would_hide_from_you  the caller holds none of the new roles, so the change
+--   unknown_group        detail is the id of a group that does not exist
+--   would_hide_from_you  the caller holds none of the new groups, so the change
 --                        would hide the category from the admin making it.  for
 --                        a media there is a listing to recover from that; for a
 --                        category there is not
 --   restriction_depends  affected_media_id is a restricted media in this
---                        category whose restriction lists detail, a role being
+--                        category whose restriction lists detail, a group being
 --                        removed.  removing it would leave that restriction
---                        naming a role the category no longer grants - exactly
---                        what media.set_media_roles refuses to create, since such
---                        a role grants nothing.  change the media's restriction
+--                        naming a group the category no longer grants - exactly
+--                        what media.set_media_groups refuses to create, since such
+--                        a group grants nothing.  change the media's restriction
 --                        first
 --   applied              done
 --
--- roles that stay are left untouched, so their created / created_by keep
+-- groups that stay are left untouched, so their created / created_by keep
 -- recording when they were first granted.
 --
 -- the category's modified time is bumped, because clients sync categories
@@ -35,11 +35,11 @@
 -- older than their last sync.  a user who *loses* the category simply stops
 -- receiving it - a client that cached it keeps showing it until it resyncs, which
 -- is a limit of incremental sync rather than something this can fix.
-CREATE OR REPLACE FUNCTION media.set_category_roles
+CREATE OR REPLACE FUNCTION media.set_category_groups
 (
     _user_id UUID,
     _category_id UUID,
-    _role_names TEXT[]
+    _group_ids UUID[]
 )
 RETURNS TABLE
 (
@@ -59,60 +59,61 @@ BEGIN
         RETURN;
     END IF;
 
-    IF COALESCE(ARRAY_LENGTH(_role_names, 1), 0) = 0 THEN
-        RETURN QUERY SELECT NULL::UUID, 'no_roles'::TEXT, NULL::TEXT;
+    IF COALESCE(ARRAY_LENGTH(_group_ids, 1), 0) = 0 THEN
+        RETURN QUERY SELECT NULL::UUID, 'no_groups'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
 
     RETURN QUERY
-    WITH requested_roles AS
+    WITH requested_groups AS
     (
-        SELECT DISTINCT rn.name, r.id
-        FROM UNNEST(_role_names) AS rn(name)
-        LEFT OUTER JOIN media.role r
-            ON r.name = rn.name
+        -- name is null when there is no such group: a real one always has a name
+        SELECT DISTINCT r.id, g.name
+        FROM UNNEST(_group_ids) AS r(id)
+        LEFT OUTER JOIN media.group g
+            ON g.id = r.id
     ),
-    removed_roles AS
+    removed_groups AS
     (
-        SELECT cr.role_id, r.name
-        FROM media.category_role cr
-        INNER JOIN media.role r
-            ON r.id = cr.role_id
-        WHERE cr.category_id = _category_id
-            AND cr.role_id NOT IN
+        SELECT cg.group_id, g.name
+        FROM media.category_group cg
+        INNER JOIN media.group g
+            ON g.id = cg.group_id
+        WHERE cg.category_id = _category_id
+            AND cg.group_id NOT IN
             (
                 SELECT rr.id
-                FROM requested_roles rr
-                WHERE rr.id IS NOT NULL
+                FROM requested_groups rr
+                WHERE rr.name IS NOT NULL
             )
     )
-    SELECT NULL::UUID, 'unknown_role'::TEXT, rr.name
-    FROM requested_roles rr
-    WHERE rr.id IS NULL
+    SELECT NULL::UUID, 'unknown_group'::TEXT, rr.id::TEXT
+    FROM requested_groups rr
+    WHERE rr.name IS NULL
 
     UNION ALL
 
-    -- only judged once every role is known: with an unknown name in the list, the
+    -- only judged once every group is known: with an unknown one in the list, the
     -- answer would be about a list that cannot be applied anyway
     SELECT NULL::UUID, 'would_hide_from_you'::TEXT, NULL::TEXT
-    WHERE NOT EXISTS (SELECT 1 FROM requested_roles rr WHERE rr.id IS NULL)
+    WHERE NOT EXISTS (SELECT 1 FROM requested_groups rr WHERE rr.name IS NULL)
         AND NOT EXISTS
         (
             SELECT 1
-            FROM requested_roles rr
-            INNER JOIN media.user_role ur
-                ON ur.role_id = rr.id
-            WHERE ur.user_id = _user_id
+            FROM requested_groups rr
+            INNER JOIN media.user_group ug
+                ON ug.group_id = rr.id
+            WHERE ug.user_id = _user_id
         )
 
     UNION ALL
 
-    SELECT mr.media_id, 'restriction_depends'::TEXT, rem.name
-    FROM removed_roles rem
-    INNER JOIN media.media_role mr
-        ON mr.role_id = rem.role_id
+    SELECT mg.media_id, 'restriction_depends'::TEXT, rem.name
+    FROM removed_groups rem
+    INNER JOIN media.media_group mg
+        ON mg.group_id = rem.group_id
     INNER JOIN media.category_media cm
-        ON cm.media_id = mr.media_id
+        ON cm.media_id = mg.media_id
         AND cm.category_id = _category_id;
 
     -- RETURN QUERY sets FOUND when it produced a row: any problem ends the call
@@ -121,35 +122,30 @@ BEGIN
         RETURN;
     END IF;
 
-    DELETE FROM media.category_role cr
-    WHERE cr.category_id = _category_id
-        AND cr.role_id NOT IN
-        (
-            SELECT r.id
-            FROM media.role r
-            WHERE r.name = ANY(_role_names)
-        );
+    DELETE FROM media.category_group cg
+    WHERE cg.category_id = _category_id
+        AND cg.group_id <> ALL(_group_ids);
 
-    INSERT INTO media.category_role
+    INSERT INTO media.category_group
     (
         category_id,
-        role_id,
+        group_id,
         created,
         created_by
     )
     SELECT
         _category_id,
-        r.id,
+        g.id,
         NOW(),
         _user_id
-    FROM media.role r
-    WHERE r.name = ANY(_role_names)
+    FROM media.group g
+    WHERE g.id = ANY(_group_ids)
         AND NOT EXISTS
         (
             SELECT 1
-            FROM media.category_role cr
-            WHERE cr.category_id = _category_id
-                AND cr.role_id = r.id
+            FROM media.category_group cg
+            WHERE cg.category_id = _category_id
+                AND cg.group_id = g.id
         );
 
     UPDATE media.category c
@@ -162,5 +158,5 @@ END;
 $$ LANGUAGE plpgsql;
 
 GRANT EXECUTE
-    ON FUNCTION media.set_category_roles
+    ON FUNCTION media.set_category_groups
     TO maw_media;

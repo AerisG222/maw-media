@@ -50,7 +50,7 @@ public class PersonRoutesTests
 
         Assert.Contains(forAdmin!, p => p.Id == Constants.PERSON_PRIVATE);
 
-        // the private person appears only in a category ROLE_FRIEND cannot reach
+        // the private person appears only in a category GROUP_FRIEND cannot reach
         Assert.DoesNotContain(forFriend!, p => p.Id == Constants.PERSON_PRIVATE);
         Assert.Contains(forFriend!, p => p.Id == Constants.PERSON_SHARED);
     }

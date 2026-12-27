@@ -242,7 +242,7 @@ public class FaceRoutesTests
 
         Assert.Equal(replacement, await again.Content.ReadAsByteArrayAsync(token));
 
-        // the face sits on a nature photo, which ROLE_FRIEND cannot reach.  404
+        // the face sits on a nature photo, which GROUP_FRIEND cannot reach.  404
         // rather than 403: answering "forbidden" would confirm the face exists.
         using var friend = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.FaceRecognitionRead);
 

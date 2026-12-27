@@ -45,8 +45,8 @@ BEGIN
         -- a person is listed because the caller can see *some* face of theirs,
         -- but preferred_face_id is a column on the person, published from
         -- maw-media-ai, and can name a face on any photo at all - including one
-        -- in a category the caller has no role for, or one restricted away from
-        -- every role they hold.  returning it anyway was a leak rather than a
+        -- in a category the caller has no group for, or one restricted away from
+        -- every group they hold.  returning it anyway was a leak rather than a
         -- broken image: FaceRepository primes the face access cache with these
         -- ids, which would have let the caller fetch that crop for as long as
         -- the entry lived.

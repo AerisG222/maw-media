@@ -21,13 +21,13 @@ public interface IMediaRepository
     Task<bool> ClearGpsOverride(Guid userId, Guid mediaId, CancellationToken token = default);
     Task<bool> BulkClearGpsOverride(Guid userId, Guid[] mediaIds, CancellationToken token = default);
 
-    // restrictions: media visible to fewer roles than their category grants.
-    // admin only - see media.set_media_roles.  GetRoles is null for a caller who
-    // is not an admin; ClearMediaRoles is false for one.
-    Task<IReadOnlyList<string>?> GetRoles(Guid userId, CancellationToken token = default);
-    Task<MediaRolesResult> GetMediaRoles(Guid userId, Guid mediaId, CancellationToken token = default);
-    Task<MediaRestrictionResult> SetMediaRoles(Guid userId, Guid[] mediaIds, string[] roleNames, CancellationToken token = default);
-    Task<bool> ClearMediaRoles(Guid userId, Guid[] mediaIds, CancellationToken token = default);
+    // restrictions: media visible to fewer groups than their category grants.
+    // admin only - see media.set_media_groups.  GetGroups is null for a caller who
+    // is not an admin; ClearMediaGroups is false for one.
+    Task<IReadOnlyList<Group>?> GetGroups(Guid userId, CancellationToken token = default);
+    Task<MediaGroupsResult> GetMediaGroups(Guid userId, Guid mediaId, CancellationToken token = default);
+    Task<MediaRestrictionResult> SetMediaGroups(Guid userId, Guid[] mediaIds, Guid[] groupIds, CancellationToken token = default);
+    Task<bool> ClearMediaGroups(Guid userId, Guid[] mediaIds, CancellationToken token = default);
 
     // every restricted media - including any the caller cannot see - optionally in
     // one category.  null for a caller who is not an admin.

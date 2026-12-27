@@ -1,13 +1,13 @@
 # Content Management
 
-Status: **proposed** - only the email match fix (3.10) is built. What is settled and what still needs deciding is in
-section 9
+Status: **proposed** - only the email match fix (3.10) and the rename of role to group (3.3) are built. What is
+settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
 have been given. Today all of that happens outside it, through maw-media-publisher and
-desktop review tools, and every privileged action is gated on one role named `admin`.
+desktop review tools, and every privileged action is gated on one group named `admin`.
 
 The test of the design is one person's story. Anna, in the family, adds photos of a trip,
 makes a group called "hiking friends", and sends each friend a link. They sign in and see
@@ -23,7 +23,7 @@ second (phases 4-8). Phases 1-3 are useful even if the rest is never built.
 
 ### What already helps
 
-- Users, roles and memberships exist (`media.user`, `media.role`, `media.user_role`).
+- Users, groups and memberships exist (`media.user`, `media.group`, `media.user_group`).
 - Sign-in already leaves unknown people pending: `media.create_external_identity` stores
   an identity with no `user_id`. (It also links by email, which is a problem: see below.)
 - Visibility is decided in one view, `media.user_media`, which every read path uses.
@@ -34,7 +34,7 @@ second (phases 4-8). Phases 1-3 are useful even if the rest is never built.
 
 | today | why it matters |
 |---|---|
-| `media.role` means "who may see this"; one of its names, `admin`, also means "may do anything" | no way to give one person one ability. Splitting the two is section 2 |
+| `media.group` means "who may see this"; one of its names, `admin`, also means "may do anything" | no way to give one person one ability. Splitting the two is section 2 |
 | 33 functions call `media.get_is_admin` | each needs a decision - section 3.4 |
 | ownership is `category.created_by`, and the publisher stamps every category with one hard coded admin id | nobody else can own anything |
 | nothing manages users or roles: activating somebody is hand written sql | needs an api and screens |
@@ -71,8 +71,8 @@ Found by reading code and config. Only number 0 has been reproduced.
 ## 2. Vocabulary
 
 - **Group** - people who may *see* the same things: `friend`, `family`. Categories are
-  granted to groups, and a restricted photo names groups. This is today's `media.role`,
-  renamed. A **site group** belongs to the site and is run by admins, as all are today. An
+  granted to groups, and a restricted photo names groups. This was `media.role`
+  until the rename in 3.3. A **site group** belongs to the site and is run by admins, as all are today. An
   **own group** belongs to the person who made it, and only they decide who is in it.
 - **Role** - a set of permissions, for what somebody may *do*: "gps editor",
   "contributor". A new table, taking over the name.
@@ -143,7 +143,7 @@ media.role             (id, name, description, is_system, created, created_by)
 media.role_permission  (role_id, permission_code, created, created_by) -- PK is the pair
 media.user_role        (user_id, role_id, created, created_by)         -- PK is the pair
 
--- today's tables, renamed with their rows                     column
+-- renamed with their rows (done, with owner_id)               column
 media.role          -> media.group            + description, owner_id, kind
 media.user_role     -> media.user_group       role_id -> group_id
 media.category_role -> media.category_group   role_id -> group_id
@@ -183,33 +183,30 @@ media.audit_event      (id, created, user_id, action, subject_type, subject_id, 
 
 ### 3.3 Renaming role to group
 
-The mechanics were tried on a throwaway postgres 19, with cut down tables: an existing
-database, a rerun, and an empty database all work. `media.group` needs no quoting when
-written with its schema, like `media.user`; only `RENAME TO "group"` does.
+**Done 2026-12-27**, in this repo, the web app and the publisher. The three have to be
+released together, schema first.
 
-- **The rename runs once, guarded by `media.group` not existing yet.** The deploy reruns
-  every script, and `media.role` exists afterwards too, as the new table. Without the
-  guard, the next deploy would try to rename that one.
-- It must come before the `CREATE TABLE IF NOT EXISTS` for either table, and rename the
-  constraints as well. Index names are unique in a schema, so the new `media.role` cannot
-  have `pk_media_role` while the old one still does.
-- `get_is_admin` reads the `admin` group until the new `media.role` exists. The deploy that
-  adds it seeds the `admin` role, gives it to everyone in that group, and switches
-  `get_is_admin` over, all in one transaction - so no admin loses access.
-- 19 schema files name these tables, plus eight test files and
-  `machine-to-machine-auth.sql`. `user_media` changes only in names, so its plan should
-  not; compare timings anyway.
-- **The publisher must be updated together with it.** `SqlWriter.WriteCategoryRoles`
-  inserts into `media.category_role`. An old publisher fails with an error, as that table
-  is gone, rather than writing something wrong.
-- **API**: `/categories/{id}/roles`, `/media/{id}/roles`, `/media/bulk-roles` and `/roles`
-  become `.../groups`, taking **ids rather than names**, since a name no longer
-  identifies one group: `{"groups": ["0199…"]}`. `GET /groups` answers with id, name and
-  owner. Only the web app calls them; Android does not. The old routes stay for one
-  release, for browsers still running the old web app.
-- The functions behind them are renamed too. A schema deploy goes out before the api, so
-  the old function names also stay for that release.
-- `media-restrictions.md` is rewritten in terms of groups.
+- The rename is at the top of `tables/media.group.sql`, and runs once: it is guarded by
+  `media.group` not existing yet. The deploy reruns every script, and `media.role` will
+  exist again, as the new table. Without the guard, the next deploy would try to rename
+  that one.
+- It renames constraints too. Index names are unique in a schema, so the new `media.role`
+  could not have `pk_media_role` while the old one still did.
+- Checked by migrating the previous schema with rows in it, twice: who sees what, who is
+  an admin and every row stayed the same, and the result matches a new database exactly.
+  `user_media` changed only in names, so its timings were not measured again.
+- `get_is_admin` reads the site group `admin`, and ignores one somebody owns, until the
+  new `media.role` exists. The deploy that adds it seeds the `admin` role, gives it to
+  everyone in that group, and switches `get_is_admin` over, all in one transaction - so no
+  admin loses access.
+- **An old publisher fails with an error**, as `media.category_role` is gone, rather than
+  writing something wrong. So does a `category.sql` it generated that has not been run.
+- **API**: `.../roles` became `.../groups`, taking **ids rather than names**, since a name
+  no longer identifies one group. `GET /groups` answers with id, name and owner.
+- **The old routes and functions were not kept for a release**, as first planned. Only the
+  web app's access screens call them, and only admins see those. Between deploying the
+  schema and the api, and in a browser still running the old web app, those screens fail;
+  nothing else does.
 
 ### 3.4 Enforcement
 
@@ -879,7 +876,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 
 ### Order within phase 1
 
-1. the rename in 3.3, on its own, with every existing test passing. `group.owner_id` and
+1. **done** - the rename in 3.3, on its own, with every existing test passing. `group.owner_id` and
    ids in the api are part of it, though nothing sets an owner until phase 4: adding them
    later would change the same api twice. Access does not change
 2. the new `role`, `user_role`, `permission`, `role_permission` and `audit_event` tables:

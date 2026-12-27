@@ -261,9 +261,16 @@ public sealed class MediaRepository
         return result == 0;
     }
 
-    public async Task<IReadOnlyList<string>?> GetRoles(Guid userId, CancellationToken token = default) =>
-        await ExecuteScalar<string[]?>(
-            "SELECT media.get_roles(@userId);",
+    public async Task<IReadOnlyList<Group>?> GetGroups(Guid userId, CancellationToken token = default)
+    {
+        // asked separately for the reason GetRestrictedMedia gives
+        if (!await ExecuteScalar<bool>("SELECT media.get_is_admin(@userId);", new { userId }, token))
+        {
+            return null;
+        }
+
+        var groups = await Query<Group>(
+            "SELECT * FROM media.get_groups(@userId);",
             new
             {
                 userId
@@ -271,10 +278,13 @@ public sealed class MediaRepository
             token
         );
 
-    public async Task<MediaRolesResult> GetMediaRoles(Guid userId, Guid mediaId, CancellationToken token = default)
+        return groups.ToList();
+    }
+
+    public async Task<MediaGroupsResult> GetMediaGroups(Guid userId, Guid mediaId, CancellationToken token = default)
     {
-        var row = await QuerySingle<MediaRolesRow>(
-            "SELECT * FROM media.get_media_roles(@userId, @mediaId);",
+        var row = await QuerySingle<MediaGroupsRow>(
+            "SELECT * FROM media.get_media_groups(@userId, @mediaId);",
             new
             {
                 userId,
@@ -285,21 +295,21 @@ public sealed class MediaRepository
 
         return row?.Result switch
         {
-            0 => new MediaRolesResult(MediaRestrictionOutcome.Ok, row.RoleNames ?? []),
-            1 => new MediaRolesResult(MediaRestrictionOutcome.NotAdmin, []),
-            _ => new MediaRolesResult(MediaRestrictionOutcome.NotFound, [])
+            0 => new MediaGroupsResult(MediaRestrictionOutcome.Ok, row.GroupIds ?? []),
+            1 => new MediaGroupsResult(MediaRestrictionOutcome.NotAdmin, []),
+            _ => new MediaGroupsResult(MediaRestrictionOutcome.NotFound, [])
         };
     }
 
-    public async Task<MediaRestrictionResult> SetMediaRoles(Guid userId, Guid[] mediaIds, string[] roleNames, CancellationToken token = default)
+    public async Task<MediaRestrictionResult> SetMediaGroups(Guid userId, Guid[] mediaIds, Guid[] groupIds, CancellationToken token = default)
     {
-        var rows = (await ExecuteQueryInTransaction<MediaRoleOutcomeRow>(
-            "SELECT * FROM media.set_media_roles(@userId, @mediaIds, @roleNames);",
+        var rows = (await ExecuteQueryInTransaction<MediaGroupOutcomeRow>(
+            "SELECT * FROM media.set_media_groups(@userId, @mediaIds, @groupIds);",
             new
             {
                 userId,
                 mediaIds,
-                roleNames
+                groupIds
             },
             token
         ))?.ToList() ?? [];
@@ -326,10 +336,10 @@ public sealed class MediaRepository
         return new MediaRestrictionResult(MediaRestrictionOutcome.Invalid, problems);
     }
 
-    public async Task<bool> ClearMediaRoles(Guid userId, Guid[] mediaIds, CancellationToken token = default)
+    public async Task<bool> ClearMediaGroups(Guid userId, Guid[] mediaIds, CancellationToken token = default)
     {
         var result = await ExecuteScalarInTransaction<int>(
-            "SELECT media.clear_media_roles(@userId, @mediaIds);",
+            "SELECT media.clear_media_groups(@userId, @mediaIds);",
             new
             {
                 userId,
@@ -370,7 +380,7 @@ public sealed class MediaRepository
                 r.CategoryName,
                 r.CategoryYear,
                 r.CategorySlug,
-                r.Roles,
+                r.GroupIds,
                 r.IsVisibleToYou
             ))
             .ToList();

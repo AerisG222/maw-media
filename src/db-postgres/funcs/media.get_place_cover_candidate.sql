@@ -39,7 +39,7 @@ RETURNS TABLE
     file_type TEXT,
     width INTEGER,
     height INTEGER,
-    -- 2026-10-06 - whether the media is restricted to fewer roles than its
+    -- 2026-10-06 - whether the media is restricted to fewer groups than its
     -- category grants.  returned rather than filtered on, so the caller can say
     -- *why* it may not be a cover: "restricted" and "has no rendition" are
     -- different things to fix.  a cover is copied to a directory served to every
@@ -58,8 +58,8 @@ AS $$
         s.height,
         EXISTS (
             SELECT 1
-            FROM media.media_role mr
-            WHERE mr.media_id = _media_id
+            FROM media.media_group mg
+            WHERE mg.media_id = _media_id
         ) AS is_restricted
     FROM media.media_detail md
     INNER JOIN media.scale s

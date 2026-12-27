@@ -23,9 +23,9 @@ erDiagram
         UUID modified_by FK
     }
 
-    category_role {
+    category_group {
         UUID category_id PK, FK
-        UUID role_id PK, FK
+        UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
     }
@@ -50,9 +50,9 @@ erDiagram
     %% relationships
     user ||--o{ category : "created_by"
     user ||--o{ category : "modified_by"
-    category ||--o{ category_role : "category_id"
-    role ||--o{ category_role : "role_id"
-    user ||--o{ category_role : "created_by"
+    category ||--o{ category_group : "category_id"
+    group ||--o{ category_group : "group_id"
+    user ||--o{ category_group : "created_by"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
     category ||--o{ category_media : "category_id"
@@ -63,6 +63,6 @@ erDiagram
     classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
     classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
-    class category,category_role,category_favorite,category_media category
-    class role,user access_ref
+    class category,category_group,category_favorite,category_media category
+    class group,user access_ref
     class media media_ref

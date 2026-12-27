@@ -191,7 +191,7 @@ public class StatRepositoryTests
     }
 
     // one category holding every kind of media there is to tell apart, and one the
-    // admin has no role in.  rolled back, so no other class sees either
+    // admin has no group in.  rolled back, so no other class sees either
     [Fact]
     public async Task GpsOverrideReviewCountsOnlyWhatAnOverrideMoved()
     {
@@ -208,8 +208,8 @@ public class StatRepositoryTests
                 (@category, 'Gps Review', 'gps-review', '1902-01-01', NOW(), @admin, NOW(), @admin),
                 (@hidden, 'Gps Review Hidden', 'gps-review-hidden', '1902-01-01', NOW(), @admin, NOW(), @admin);
 
-            INSERT INTO media.category_role (category_id, role_id, created, created_by)
-            SELECT @category, ur.role_id, NOW(), @admin FROM media.user_role ur WHERE ur.user_id = @admin;
+            INSERT INTO media.category_group (category_id, group_id, created, created_by)
+            SELECT @category, ur.group_id, NOW(), @admin FROM media.user_group ur WHERE ur.user_id = @admin;
 
             -- a degree of latitude is about 111,195m
             INSERT INTO media.location (id, latitude, longitude) VALUES

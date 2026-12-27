@@ -8,9 +8,9 @@
 -- wanting to badge or filter restricted photos fetches this beside the media,
 -- and joins on media_id, the way the gps call works.
 --
--- it is also the only way back to a photo restricted to roles you do not hold.
+-- it is also the only way back to a photo restricted to groups you do not hold.
 -- such a photo drops out of every listing you can make - media.user_media is the
--- rule for everybody, admins included - so this reads media.media_role directly
+-- rule for everybody, admins included - so this reads media.media_group directly
 -- rather than through media.user_media, and says per row whether the caller can
 -- see the media: is_visible_to_you.
 --
@@ -21,6 +21,9 @@
 --
 -- no rows for a caller who is not an admin.  one row per (category, media), like
 -- every other media listing, newest category first.
+-- 2026-12-27 - group_ids rather than role names
+DROP FUNCTION IF EXISTS media.get_restricted_media(UUID, UUID);
+
 CREATE OR REPLACE FUNCTION media.get_restricted_media
 (
     _user_id UUID,
@@ -35,7 +38,7 @@ RETURNS TABLE
     category_name TEXT,
     category_year SMALLINT,
     category_slug TEXT,
-    roles TEXT[],
+    group_ids UUID[],
     is_visible_to_you BOOLEAN
 )
 AS $$
@@ -55,16 +58,14 @@ BEGIN
         c.name,
         c.year,
         c.slug,
-        ARRAY_AGG(DISTINCT r.name ORDER BY r.name),
+        ARRAY_AGG(DISTINCT mg.group_id),
         -- through media.user_media, so whether the caller can see it is decided by
         -- the one definition of that rule rather than a second copy here.  one row
-        -- per (category, media, user), so the join cannot multiply the roles
+        -- per (category, media, user), so the join cannot multiply the groups
         BOOL_OR(um.media_id IS NOT NULL)
-    FROM media.media_role mr
-    INNER JOIN media.role r
-        ON r.id = mr.role_id
+    FROM media.media_group mg
     INNER JOIN media.category_media cm
-        ON cm.media_id = mr.media_id
+        ON cm.media_id = mg.media_id
     INNER JOIN media.category c
         ON c.id = cm.category_id
     INNER JOIN media.media m

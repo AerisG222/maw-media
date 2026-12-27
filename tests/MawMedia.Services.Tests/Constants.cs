@@ -92,8 +92,8 @@ public static class Constants
         null
     );
 
-    public static readonly Guid ROLE_ADMIN = Guid.CreateVersion7();
-    public static readonly Guid ROLE_FRIEND = Guid.CreateVersion7();
+    public static readonly Guid GROUP_ADMIN = Guid.CreateVersion7();
+    public static readonly Guid GROUP_FRIEND = Guid.CreateVersion7();
 
     public static readonly Guid USER_ADMIN = Guid.CreateVersion7();
     public static readonly Guid USER_JOHNDOE = Guid.CreateVersion7();
@@ -102,18 +102,18 @@ public static class Constants
     public static readonly string EXTERNAL_ID_USERADMIN = Guid.CreateVersion7().ToString();
     public static readonly string EXTERNAL_ID_JOHNDOE = Guid.CreateVersion7().ToString();
 
-    public static readonly IEnumerable<dynamic> UserRoles = [
+    public static readonly IEnumerable<dynamic> UserGroups = [
         new {
             user_id = USER_ADMIN,
-            role_id = ROLE_ADMIN
+            group_id = GROUP_ADMIN
         },
         new {
             user_id = USER_ADMIN,
-            role_id = ROLE_FRIEND
+            group_id = GROUP_FRIEND
         },
         new {
             user_id = USER_JOHNDOE,
-            role_id = ROLE_FRIEND
+            group_id = GROUP_FRIEND
         }
     ];
 
@@ -242,7 +242,7 @@ public static class Constants
     // foreign key violation during seeding.
     // browsing by location.  these reuse the existing categories rather than
     // adding new ones, which keeps them out of every test that counts categories,
-    // years or search hits: CATEGORY_TRAVEL is already shared with ROLE_FRIEND and
+    // years or search hits: CATEGORY_TRAVEL is already shared with GROUP_FRIEND and
     // CATEGORY_FOOD is already admin only, which is exactly the pair of visibility
     // rules these fixtures need.  they stay clear of CATEGORY_NATURE, which
     // CategoryRepositoryTests pins at two gps-bearing media.
@@ -365,7 +365,7 @@ public static class Constants
 
     // face recognition.  PERSON_SHARED appears in both a nature photo (admin only)
     // and the travel photo (admin + friend), while PERSON_PRIVATE appears only in
-    // nature - so johndoe, who holds ROLE_FRIEND, must see exactly one of them.
+    // nature - so johndoe, who holds GROUP_FRIEND, must see exactly one of them.
     public static readonly Guid PERSON_SHARED = Guid.CreateVersion7();
     public static readonly Guid PERSON_PRIVATE = Guid.CreateVersion7();
 

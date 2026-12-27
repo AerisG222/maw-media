@@ -27,12 +27,12 @@ BEGIN
     -- 2026-10-06 - a restricted media cannot be a teaser.  the teaser is the
     -- category's tile, shown to everyone who can see the category - which is
     -- exactly the audience a restriction exists to narrow.  refused rather than
-    -- silently allowed, so the caller learns why, and media.set_media_roles
+    -- silently allowed, so the caller learns why, and media.set_media_groups
     -- refuses the reverse: restricting a media that is already a teaser.
     IF EXISTS (
         SELECT 1
-        FROM media.media_role mr
-        WHERE mr.media_id = _media_id
+        FROM media.media_group mg
+        WHERE mg.media_id = _media_id
     ) THEN
         RAISE NOTICE 'not updating category teaser - media % is restricted', _media_id;
         RETURN 3;

@@ -40,10 +40,10 @@ VALUES
     'Application'
 );
 
-INSERT INTO media.user_role
+INSERT INTO media.user_group
 (
     user_id,
-    role_id,
+    group_id,
     created,
     created_by
 )

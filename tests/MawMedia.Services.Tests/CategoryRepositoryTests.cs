@@ -279,7 +279,7 @@ public class CategoryRepositoryTests
 
         // people are in the index too.  "Shared Person" appears in both
         // categories, so the admin finds both and the friend finds only the one
-        // ROLE_FRIEND reaches - the search vector is not user scoped, but
+        // GROUP_FRIEND reaches - the search vector is not user scoped, but
         // media.user_category still is.
         { Constants.USER_ADMIN,   "Shared",  [Constants.CATEGORY_NATURE.Id, Constants.CATEGORY_TRAVEL.Id] },
         { Constants.USER_JOHNDOE, "Shared",  [Constants.CATEGORY_TRAVEL.Id] },

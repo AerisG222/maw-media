@@ -17,7 +17,7 @@
 --
 -- returns no rows for a place the caller cannot see media at, which is the whole
 -- access rule: media.user_location inherits visibility from media.user_category,
--- so a place that exists only in categories the caller has no role for simply
+-- so a place that exists only in categories the caller has no group for simply
 -- returns nothing.  the caller cannot use this to confirm a place exists that
 -- media.get_places would not have shown them.
 --

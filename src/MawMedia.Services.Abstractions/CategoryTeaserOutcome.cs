@@ -12,10 +12,10 @@ public enum CategoryTeaserOutcome
 
     // the caller does not own the category, or the category does not exist, or
     // the media is not in it.  one answer, as it always was, so this cannot be
-    // used to probe for categories behind a role the caller lacks.
+    // used to probe for categories behind a group the caller lacks.
     NotFound,
 
-    // the media is restricted to fewer roles than the category grants.  the
+    // the media is restricted to fewer groups than the category grants.  the
     // teaser is the category's tile, shown to everyone who can see the category,
     // so a restricted media cannot be it.
     MediaRestricted

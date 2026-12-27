@@ -138,14 +138,14 @@ public static class MediaRoutes
             .WithDescription("Remove the GPS override from many media items at once")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
-        // restrictions - media visible to fewer roles than their category grants.
+        // restrictions - media visible to fewer groups than their category grants.
         // admin only, which the database enforces; these routes ask for the write
         // scope as every media change does, and answer 403 for a non admin.
         //
         // the GET is under the write scope as well: it exists for the admin screen
         // that edits restrictions, and a reader has no use for it.
         // every restricted media in the library, including any hidden from the
-        // admin asking - for finding a photo restricted to roles you do not hold,
+        // admin asking - for finding a photo restricted to groups you do not hold,
         // which drops out of every other listing, when you do not know its
         // category.  GET /categories/{id}/restrictions is the same for one
         // category.  a literal segment, so it is matched ahead of /{id}
@@ -157,22 +157,22 @@ public static class MediaRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
-            .MapGet("/{id}/roles", GetMediaRoles)
-            .WithName("get-media-roles")
+            .MapGet("/{id}/groups", GetMediaGroups)
+            .WithName("get-media-groups")
             .WithSummary("Get Media Restriction")
-            .WithDescription("The roles this media is restricted to - empty when it follows its category")
+            .WithDescription("The groups this media is restricted to - empty when it follows its category")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
-            .MapPut("/{id}/roles", SetMediaRoles)
-            .WithName("set-media-roles")
+            .MapPut("/{id}/groups", SetMediaGroups)
+            .WithName("set-media-groups")
             .WithSummary("Restrict Media")
-            .WithDescription("Restrict this media to the named roles, replacing any restriction it had")
+            .WithDescription("Restrict this media to the given groups, replacing any restriction it had")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
-            .MapDelete("/{id}/roles", ClearMediaRoles)
-            .WithName("clear-media-roles")
+            .MapDelete("/{id}/groups", ClearMediaGroups)
+            .WithName("clear-media-groups")
             .WithSummary("Unrestrict Media")
             .WithDescription("Remove this media's restriction, so it follows its category again")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
@@ -181,15 +181,15 @@ public static class MediaRoutes
         // gives: a DELETE body may be dropped on the way, and would arrive as a
         // request to clear nothing
         group
-            .MapPost("/bulk-roles", BulkSetMediaRoles)
-            .WithName("bulk-set-media-roles")
+            .MapPost("/bulk-groups", BulkSetMediaGroups)
+            .WithName("bulk-set-media-groups")
             .WithSummary("Bulk Restrict Media")
-            .WithDescription("Restrict many media to the named roles at once - all or nothing")
+            .WithDescription("Restrict many media to the given groups at once - all or nothing")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
-            .MapPost("/bulk-roles/clear", BulkClearMediaRoles)
-            .WithName("bulk-clear-media-roles")
+            .MapPost("/bulk-groups/clear", BulkClearMediaGroups)
+            .WithName("bulk-clear-media-groups")
             .WithSummary("Bulk Unrestrict Media")
             .WithDescription("Remove the restriction from many media at once")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
@@ -561,7 +561,7 @@ public static class MediaRoutes
             : TypedResults.NotFound();
     }
 
-    static async Task<Results<Ok<IReadOnlyList<string>>, NotFound, ForbidHttpResult>> GetMediaRoles(
+    static async Task<Results<Ok<IReadOnlyList<Guid>>, NotFound, ForbidHttpResult>> GetMediaGroups(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
@@ -575,21 +575,21 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        var result = await repo.GetMediaRoles(userId.Value, id, token);
+        var result = await repo.GetMediaGroups(userId.Value, id, token);
 
         return result.Outcome switch
         {
-            MediaRestrictionOutcome.Ok => TypedResults.Ok(result.Roles),
+            MediaRestrictionOutcome.Ok => TypedResults.Ok(result.Groups),
             MediaRestrictionOutcome.NotAdmin => TypedResults.Forbid(),
             _ => TypedResults.NotFound()
         };
     }
 
-    static async Task<Results<Ok<IReadOnlyList<string>>, NotFound, BadRequest<IReadOnlyList<MediaRestrictionProblem>>, ForbidHttpResult>> SetMediaRoles(
+    static async Task<Results<Ok<IReadOnlyList<Guid>>, NotFound, BadRequest<IReadOnlyList<MediaRestrictionProblem>>, ForbidHttpResult>> SetMediaGroups(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
-        [FromBody] MediaRolesRequest request,
+        [FromBody] MediaGroupsRequest request,
         CancellationToken token
     )
     {
@@ -600,7 +600,7 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        var result = await repo.SetMediaRoles(userId.Value, [id], request.Roles ?? [], token);
+        var result = await repo.SetMediaGroups(userId.Value, [id], request.Groups ?? [], token);
 
         switch (result.Outcome)
         {
@@ -618,10 +618,10 @@ public static class MediaRoutes
 
         // read back rather than echoing the request, so the client sees the
         // restriction as stored - names deduplicated and in a stable order
-        return TypedResults.Ok((await repo.GetMediaRoles(userId.Value, id, token)).Roles);
+        return TypedResults.Ok((await repo.GetMediaGroups(userId.Value, id, token)).Groups);
     }
 
-    static async Task<Results<Ok, NotFound, ForbidHttpResult>> ClearMediaRoles(
+    static async Task<Results<Ok, NotFound, ForbidHttpResult>> ClearMediaGroups(
         IMediaRepository repo,
         ClaimsPrincipal user,
         [FromRoute] Guid id,
@@ -635,15 +635,15 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        return await repo.ClearMediaRoles(userId.Value, [id], token)
+        return await repo.ClearMediaGroups(userId.Value, [id], token)
             ? TypedResults.Ok()
             : TypedResults.Forbid();
     }
 
-    static async Task<Results<Ok, NotFound, BadRequest<IReadOnlyList<MediaRestrictionProblem>>, ForbidHttpResult>> BulkSetMediaRoles(
+    static async Task<Results<Ok, NotFound, BadRequest<IReadOnlyList<MediaRestrictionProblem>>, ForbidHttpResult>> BulkSetMediaGroups(
         IMediaRepository repo,
         ClaimsPrincipal user,
-        [FromBody] BulkMediaRolesRequest request,
+        [FromBody] BulkMediaGroupsRequest request,
         CancellationToken token
     )
     {
@@ -654,7 +654,7 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        var result = await repo.SetMediaRoles(userId.Value, request.MediaIds ?? [], request.Roles ?? [], token);
+        var result = await repo.SetMediaGroups(userId.Value, request.MediaIds ?? [], request.Groups ?? [], token);
 
         // an id that names no media is reported among the problems here rather
         // than as a 404: the request as a whole exists, and an admin screen marks
@@ -667,10 +667,10 @@ public static class MediaRoutes
         };
     }
 
-    static async Task<Results<Ok, NotFound, ForbidHttpResult>> BulkClearMediaRoles(
+    static async Task<Results<Ok, NotFound, ForbidHttpResult>> BulkClearMediaGroups(
         IMediaRepository repo,
         ClaimsPrincipal user,
-        [FromBody] BulkClearMediaRolesRequest request,
+        [FromBody] BulkClearMediaGroupsRequest request,
         CancellationToken token
     )
     {
@@ -681,7 +681,7 @@ public static class MediaRoutes
             return TypedResults.NotFound();
         }
 
-        return await repo.ClearMediaRoles(userId.Value, request.MediaIds ?? [], token)
+        return await repo.ClearMediaGroups(userId.Value, request.MediaIds ?? [], token)
             ? TypedResults.Ok()
             : TypedResults.Forbid();
     }

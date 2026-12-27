@@ -14,7 +14,7 @@ namespace MawMedia.Services.Tests;
 // elsewhere can move while these run in parallel with the rest of the suite.
 //
 //   Mixed      a photo, a favourite photo and a video.  a favourite category.
-//   PhotosOnly a photo, and a video restricted to a role the user lacks - so it
+//   PhotosOnly a photo, and a video restricted to a group the user lacks - so it
 //              exists, but must not make this category answer to "videos".
 //
 // the person appears in, and the place holds, all of the media.
@@ -171,20 +171,20 @@ public class MediaTypeFilterTests
             INSERT INTO media.user (id, created, modified, name, email)
             VALUES (@user, NOW(), NOW(), @tag, @tag || '@example.test');
 
-            INSERT INTO media.role (id, name, created, created_by) VALUES
-                (@role, @tag || '-reader', NOW(), @createdBy),
-                (@otherRole, @tag || '-other', NOW(), @createdBy);
+            INSERT INTO media.group (id, name, created, created_by) VALUES
+                (@group, @tag || '-reader', NOW(), @createdBy),
+                (@otherGroup, @tag || '-other', NOW(), @createdBy);
 
-            INSERT INTO media.user_role (user_id, role_id, created, created_by)
-            VALUES (@user, @role, NOW(), @createdBy);
+            INSERT INTO media.user_group (user_id, group_id, created, created_by)
+            VALUES (@user, @group, NOW(), @createdBy);
 
             INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by) VALUES
                 (@mixed,      @tag || ' mixed',  @tag || '-mixed',  '2001-01-02', NOW(), @createdBy, NOW(), @createdBy),
                 (@photosOnly, @tag || ' photos', @tag || '-photos', '2001-01-01', NOW(), @createdBy, NOW(), @createdBy);
 
-            INSERT INTO media.category_role (category_id, role_id, created, created_by) VALUES
-                (@mixed,      @role, NOW(), @createdBy),
-                (@photosOnly, @role, NOW(), @createdBy);
+            INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES
+                (@mixed,      @group, NOW(), @createdBy),
+                (@photosOnly, @group, NOW(), @createdBy);
 
             INSERT INTO media.media (id, type_id, location_id, created, created_by, modified, modified_by) VALUES
                 (@photo,         @typePhoto, @location, NOW(), @createdBy, NOW(), @createdBy),
@@ -207,8 +207,8 @@ public class MediaTypeFilterTests
                 (gen_random_uuid(), @otherPhoto,    @typePhoto, @scale, 320, 240, 1, '/assets/' || @tag || '/other.avif'),
                 (gen_random_uuid(), @hiddenVideo,   @typeVideo, @scale, 320, 240, 1, '/assets/' || @tag || '/hidden.avif');
 
-            INSERT INTO media.media_role (media_id, role_id, created, created_by)
-            VALUES (@hiddenVideo, @otherRole, NOW(), @createdBy);
+            INSERT INTO media.media_group (media_id, group_id, created, created_by)
+            VALUES (@hiddenVideo, @otherGroup, NOW(), @createdBy);
 
             INSERT INTO media.favorite (media_id, created_by, created)
             VALUES (@favoritePhoto, @user, NOW());
@@ -235,8 +235,8 @@ public class MediaTypeFilterTests
                 video = u.Video,
                 otherPhoto = u.OtherPhoto,
                 hiddenVideo = u.HiddenVideo,
-                role = Guid.CreateVersion7(),
-                otherRole = Guid.CreateVersion7(),
+                group = Guid.CreateVersion7(),
+                otherGroup = Guid.CreateVersion7(),
                 createdBy = Constants.USER_ADMIN,
                 location = Constants.LOCATION_MA.Id,
                 typePhoto = Constants.TYPE_PHOTO,

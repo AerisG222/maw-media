@@ -21,7 +21,7 @@ public enum PlaceCoverOutcome
 
     // the media is not at this place or anywhere beneath it, or the caller cannot
     // see it.  the two are deliberately one answer - distinguishing them would let
-    // an admin screen probe for media behind a role the caller lacks.
+    // an admin screen probe for media behind a group the caller lacks.
     MediaNotAtPlace,
 
     // the media has no rendition at the cover scale.  covers are always published
@@ -30,7 +30,7 @@ public enum PlaceCoverOutcome
     // is never publishable - cannot be a cover.
     NoPublishableRendition,
 
-    // the media is restricted to fewer roles than its category grants.  a cover
+    // the media is restricted to fewer groups than its category grants.  a cover
     // is served to every signed in caller without a per file check, so it would
     // publish exactly what the restriction withholds.
     MediaRestricted

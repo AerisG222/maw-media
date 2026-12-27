@@ -7,7 +7,7 @@ namespace MawMedia.Services.Tests;
 //
 // its key is what this file is about.  it used to be the category's directory,
 // so one answer stood in for every file in a category - correct while access was
-// decided per category, and a leak once a media can be restricted to fewer roles
+// decided per category, and a leak once a media can be restricted to fewer groups
 // than its category grants: a caller who opened any visible photo could then
 // fetch every file beside it.  these tests pin the key to the file.
 public class AssetAccessCacheTests

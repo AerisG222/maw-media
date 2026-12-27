@@ -2,7 +2,7 @@
 --
 -- distinct from media.get_face_exists, which asks "is this face published" for
 -- the admin upload path.  this asks "may *this* caller see it", so the image of
--- a person in a category they have no role for cannot be fetched even if the
+-- a person in a category they have no group for cannot be fetched even if the
 -- face id is known.
 CREATE OR REPLACE FUNCTION media.get_user_can_view_face
 (
@@ -27,7 +27,7 @@ BEGIN
     --
     -- 2026-10-06 - joined to media.user_media rather than composing category
     -- access itself.  that one has no DISTINCT any more, so it costs nothing to go
-    -- through; and a media may now be restricted to fewer roles than its category
+    -- through; and a media may now be restricted to fewer groups than its category
     -- grants, which only media.user_media knows - a face cropped from a restricted
     -- photo must not be fetchable by a caller who cannot open the photo.
     --

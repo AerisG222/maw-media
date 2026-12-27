@@ -41,7 +41,7 @@ BEGIN
     --
     -- 2026-10-06 - the EXISTS asks media.user_media rather than composing
     -- category access itself.  it did that while media.user_media carried a
-    -- DISTINCT, which is gone; and a media may now be restricted to fewer roles
+    -- DISTINCT, which is gone; and a media may now be restricted to fewer groups
     -- than its category grants, which only media.user_media knows about.  this is
     -- the function that authorizes /assets, so it is the last place that rule
     -- could be allowed to go missing.

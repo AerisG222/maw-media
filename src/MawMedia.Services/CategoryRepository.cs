@@ -109,7 +109,7 @@ public sealed class CategoryRepository
                 return CategoryTeaserOutcome.Ok;
 
             case 3:
-                _log.LogWarning("Unable to set category teaser - media {MEDIA} is restricted to fewer roles than category {CATEGORY} grants", mediaId, categoryId);
+                _log.LogWarning("Unable to set category teaser - media {MEDIA} is restricted to fewer groups than category {CATEGORY} grants", mediaId, categoryId);
 
                 return CategoryTeaserOutcome.MediaRestricted;
 
@@ -120,10 +120,10 @@ public sealed class CategoryRepository
         }
     }
 
-    public async Task<CategoryRolesLookup> GetCategoryRoles(Guid userId, Guid categoryId, CancellationToken token = default)
+    public async Task<CategoryGroupsLookup> GetCategoryGroups(Guid userId, Guid categoryId, CancellationToken token = default)
     {
-        var row = await QuerySingle<MediaRolesRow>(
-            "SELECT * FROM media.get_category_roles(@userId, @categoryId);",
+        var row = await QuerySingle<MediaGroupsRow>(
+            "SELECT * FROM media.get_category_groups(@userId, @categoryId);",
             new
             {
                 userId,
@@ -134,48 +134,48 @@ public sealed class CategoryRepository
 
         return row?.Result switch
         {
-            0 => new CategoryRolesLookup(CategoryRolesOutcome.Ok, row.RoleNames ?? []),
-            1 => new CategoryRolesLookup(CategoryRolesOutcome.NotAdmin, []),
-            _ => new CategoryRolesLookup(CategoryRolesOutcome.NotFound, [])
+            0 => new CategoryGroupsLookup(CategoryGroupsOutcome.Ok, row.GroupIds ?? []),
+            1 => new CategoryGroupsLookup(CategoryGroupsOutcome.NotAdmin, []),
+            _ => new CategoryGroupsLookup(CategoryGroupsOutcome.NotFound, [])
         };
     }
 
-    public async Task<CategoryRolesResult> SetCategoryRoles(Guid userId, Guid categoryId, string[] roleNames, CancellationToken token = default)
+    public async Task<CategoryGroupsResult> SetCategoryGroups(Guid userId, Guid categoryId, Guid[] groupIds, CancellationToken token = default)
     {
-        var rows = (await ExecuteQueryInTransaction<CategoryRoleOutcomeRow>(
-            "SELECT * FROM media.set_category_roles(@userId, @categoryId, @roleNames);",
+        var rows = (await ExecuteQueryInTransaction<CategoryGroupOutcomeRow>(
+            "SELECT * FROM media.set_category_groups(@userId, @categoryId, @groupIds);",
             new
             {
                 userId,
                 categoryId,
-                roleNames
+                groupIds
             },
             token
         ))?.ToList() ?? [];
 
         if (rows.Any(r => r.Outcome == "not_admin"))
         {
-            return new CategoryRolesResult(CategoryRolesOutcome.NotAdmin, []);
+            return new CategoryGroupsResult(CategoryGroupsOutcome.NotAdmin, []);
         }
 
         if (rows.Any(r => r.Outcome == "not_found"))
         {
-            return new CategoryRolesResult(CategoryRolesOutcome.NotFound, []);
+            return new CategoryGroupsResult(CategoryGroupsOutcome.NotFound, []);
         }
 
         var problems = rows
             .Where(r => r.Outcome != "applied")
-            .Select(r => new CategoryRolesProblem(r.AffectedMediaId, r.Outcome, r.Detail))
+            .Select(r => new CategoryGroupsProblem(r.AffectedMediaId, r.Outcome, r.Detail))
             .ToList();
 
         if (problems.Count == 0)
         {
-            return new CategoryRolesResult(CategoryRolesOutcome.Ok, []);
+            return new CategoryGroupsResult(CategoryGroupsOutcome.Ok, []);
         }
 
-        _log.LogWarning("Unable to set roles for category {CATEGORY} - user {USER} was refused for {PROBLEMS}", categoryId, userId, string.Join(", ", problems.Select(p => p.Reason).Distinct()));
+        _log.LogWarning("Unable to set groups for category {CATEGORY} - user {USER} was refused for {PROBLEMS}", categoryId, userId, string.Join(", ", problems.Select(p => p.Reason).Distinct()));
 
-        return new CategoryRolesResult(CategoryRolesOutcome.Invalid, problems);
+        return new CategoryGroupsResult(CategoryGroupsOutcome.Invalid, problems);
     }
 
     public async Task<IEnumerable<Media>> GetCategoryMedia(Guid userId, string baseUrl, Guid categoryId, CancellationToken token = default) =>

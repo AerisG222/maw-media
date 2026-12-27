@@ -60,10 +60,10 @@ erDiagram
         TEXT path
     }
 
-    %% allow list narrowing the roles a category grants; no rows = follow category
-    media_role {
+    %% allow list narrowing the groups a category grants; no rows = follow category
+    media_group {
         UUID media_id PK, FK "on delete cascade"
-        UUID role_id PK, FK
+        UUID group_id PK, FK
         TIMESTAMPTZ created
         UUID created_by FK
     }
@@ -93,9 +93,9 @@ erDiagram
     media ||--o{ file : "media_id"
     type ||--o{ file : "type_id"
     scale ||--o{ file : "scale_id"
-    media ||--o{ media_role : "media_id"
-    role ||--o{ media_role : "role_id"
-    user ||--o{ media_role : "created_by"
+    media ||--o{ media_group : "media_id"
+    group ||--o{ media_group : "group_id"
+    user ||--o{ media_group : "created_by"
     media ||--o{ comment : "media_id"
     user ||--o{ comment : "created_by"
     media ||--o{ favorite : "media_id"
@@ -108,8 +108,8 @@ erDiagram
     classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class type,scale,media,file,media_role,comment,favorite media
-    class role,user access_ref
+    class type,scale,media,file,media_group,comment,favorite media
+    class group,user access_ref
     class category_media category_ref
     class face people_ref
     class location,place place_ref

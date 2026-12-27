@@ -61,7 +61,7 @@ public class ClanTests
         var repo = GetRepo();
         var name = UniqueName();
 
-        // the private person is only in a category ROLE_FRIEND cannot reach
+        // the private person is only in a category GROUP_FRIEND cannot reach
         var (clanId, outcome) = await repo.CreateClan(
             Constants.USER_JOHNDOE, name, [Constants.PERSON_PRIVATE], token);
 

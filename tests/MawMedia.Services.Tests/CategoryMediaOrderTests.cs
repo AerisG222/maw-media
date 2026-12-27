@@ -55,17 +55,17 @@ public class CategoryMediaOrderTests
             INSERT INTO media.user (id, created, modified, name, email)
             VALUES (@user, NOW(), NOW(), @tag, @tag || '@example.test');
 
-            INSERT INTO media.role (id, name, created, created_by)
-            VALUES (@role, @tag || '-reader', NOW(), @createdBy);
+            INSERT INTO media.group (id, name, created, created_by)
+            VALUES (@group, @tag || '-reader', NOW(), @createdBy);
 
-            INSERT INTO media.user_role (user_id, role_id, created, created_by)
-            VALUES (@user, @role, NOW(), @createdBy);
+            INSERT INTO media.user_group (user_id, group_id, created, created_by)
+            VALUES (@user, @group, NOW(), @createdBy);
 
             INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
             VALUES (@category, @tag, @tag, '2001-01-01', NOW(), @createdBy, NOW(), @createdBy);
 
-            INSERT INTO media.category_role (category_id, role_id, created, created_by)
-            VALUES (@category, @role, NOW(), @createdBy);
+            INSERT INTO media.category_group (category_id, group_id, created, created_by)
+            VALUES (@category, @group, NOW(), @createdBy);
 
             INSERT INTO media.media (id, type_id, location_id, created, created_by, modified, modified_by) VALUES
                 (@m4, @typePhoto, @location, '2026-12-08 02:21:00+00', @createdBy, NOW(), @createdBy),
@@ -94,7 +94,7 @@ public class CategoryMediaOrderTests
                 m2 = media[1],
                 m3 = media[2],
                 m4 = media[3],
-                role = Guid.CreateVersion7(),
+                group = Guid.CreateVersion7(),
                 createdBy = Constants.USER_ADMIN,
                 location = Constants.LOCATION_MA.Id,
                 typePhoto = Constants.TYPE_PHOTO,

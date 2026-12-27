@@ -8,7 +8,7 @@ public static class CacheKeyBuilder
     // /assets/2021/category/scale/file.avif back to /assets/2021/category, so one
     // entry answered for every file in a category's directory.  that was correct
     // while access was decided per category, and it stopped being correct when a
-    // media could be restricted to fewer roles than its category grants: a caller
+    // media could be restricted to fewer groups than its category grants: a caller
     // who opened any visible photo would have been handed every file beside it,
     // restricted ones included, for as long as the entry lived - and the paths are
     // predictable enough to ask for.

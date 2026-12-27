@@ -59,12 +59,12 @@ public class DatabaseSeeder
     {
         await PopulateUsers(conn);
         await PopulateExternalIdentities(conn);
-        await PopulateRoles(conn);
-        await PopulateUserRoles(conn);
+        await PopulateGroups(conn);
+        await PopulateUserGroups(conn);
 
         await PopulateLocations(conn);
         await PopulateCategories(conn);
-        await PopulateCategoryRoles(conn);
+        await PopulateCategoryGroups(conn);
         await PopulateMedia(conn);
         await PopulateCategoryMedia(conn);
         await PopulateFiles(conn);
@@ -82,17 +82,17 @@ public class DatabaseSeeder
         await RefreshMaterializedViews(conn);
     }
 
-    async Task PopulateRoles(NpgsqlConnection conn)
+    async Task PopulateGroups(NpgsqlConnection conn)
     {
-        List<object> roles = [
+        List<object> groups = [
             new {
-                id = Constants.ROLE_ADMIN,
+                id = Constants.GROUP_ADMIN,
                 name = "admin",
                 created = DateTime.Now,
                 created_by = Constants.USER_ADMIN
             },
             new {
-                id = Constants.ROLE_FRIEND,
+                id = Constants.GROUP_FRIEND,
                 name = "friend",
                 created = DateTime.Now,
                 created_by = Constants.USER_ADMIN
@@ -101,11 +101,11 @@ public class DatabaseSeeder
 
         await conn.ExecuteAsync(
             """
-            INSERT INTO media.role (id, name, created, created_by)
+            INSERT INTO media.group (id, name, created, created_by)
             VALUES
             (@id, @name, @created, @created_by);
             """,
-            roles
+            groups
         );
     }
 
@@ -186,24 +186,24 @@ public class DatabaseSeeder
         );
     }
 
-    async Task PopulateUserRoles(NpgsqlConnection conn)
+    async Task PopulateUserGroups(NpgsqlConnection conn)
     {
-        var userRoles = Constants.UserRoles
-            .Select(role => new
+        var userGroups = Constants.UserGroups
+            .Select(group => new
             {
-                role.user_id,
-                role.role_id,
+                group.user_id,
+                group.group_id,
                 created = DateTime.Now,
                 created_by = Constants.USER_ADMIN
             });
 
         await conn.ExecuteAsync(
             """
-            INSERT INTO media.user_role (user_id, role_id, created, created_by)
+            INSERT INTO media.user_group (user_id, group_id, created, created_by)
             VALUES
-            (@user_id, @role_id, @created, @created_by)
+            (@user_id, @group_id, @created, @created_by)
             """,
-            userRoles
+            userGroups
         );
     }
 
@@ -225,30 +225,30 @@ public class DatabaseSeeder
         );
     }
 
-    async Task PopulateCategoryRoles(NpgsqlConnection conn)
+    async Task PopulateCategoryGroups(NpgsqlConnection conn)
     {
-        List<object> categoryRoles = [
+        List<object> categoryGroups = [
             new {
                 category_id = Constants.CATEGORY_NATURE.Id,
-                role_id = Constants.ROLE_ADMIN,
+                group_id = Constants.GROUP_ADMIN,
                 created = DateTime.UtcNow,
                 created_by = Constants.USER_ADMIN
             },
             new {
                 category_id = Constants.CATEGORY_TRAVEL.Id,
-                role_id = Constants.ROLE_ADMIN,
+                group_id = Constants.GROUP_ADMIN,
                 created = DateTime.UtcNow,
                 created_by = Constants.USER_ADMIN
             },
             new {
                 category_id = Constants.CATEGORY_TRAVEL.Id,
-                role_id = Constants.ROLE_FRIEND,
+                group_id = Constants.GROUP_FRIEND,
                 created = DateTime.UtcNow,
                 created_by = Constants.USER_ADMIN
             },
             new {
                 category_id = Constants.CATEGORY_FOOD.Id,
-                role_id = Constants.ROLE_ADMIN,
+                group_id = Constants.GROUP_ADMIN,
                 created = DateTime.UtcNow,
                 created_by = Constants.USER_ADMIN
             }
@@ -256,11 +256,11 @@ public class DatabaseSeeder
 
         await conn.ExecuteAsync(
             """
-            INSERT INTO media.category_role (category_id, role_id, created, created_by)
+            INSERT INTO media.category_group (category_id, group_id, created, created_by)
             VALUES
-            (@category_id, @role_id, @created, @created_by);
+            (@category_id, @group_id, @created, @created_by);
             """,
-            categoryRoles
+            categoryGroups
         );
     }
 

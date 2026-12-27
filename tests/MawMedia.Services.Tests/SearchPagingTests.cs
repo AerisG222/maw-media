@@ -43,11 +43,11 @@ public class SearchPagingTests
                 INSERT INTO media.user (id, created, modified, name, email)
                 VALUES (@user, NOW(), NOW(), @tag, @tag || '@example.test');
 
-                INSERT INTO media.role (id, name, created, created_by)
-                VALUES (@role, @tag, NOW(), @createdBy);
+                INSERT INTO media.group (id, name, created, created_by)
+                VALUES (@group, @tag, NOW(), @createdBy);
 
-                INSERT INTO media.user_role (user_id, role_id, created, created_by)
-                VALUES (@user, @role, NOW(), @createdBy);
+                INSERT INTO media.user_group (user_id, group_id, created, created_by)
+                VALUES (@user, @group, NOW(), @createdBy);
 
                 WITH arranged AS
                 (
@@ -60,10 +60,10 @@ public class SearchPagingTests
                     SELECT category_id, @term, @tag || '-' || n, '2001-01-01', NOW(), @createdBy, NOW(), @createdBy
                     FROM arranged
                 ),
-                category_roles AS
+                category_groups AS
                 (
-                    INSERT INTO media.category_role (category_id, role_id, created, created_by)
-                    SELECT category_id, @role, NOW(), @createdBy
+                    INSERT INTO media.category_group (category_id, group_id, created, created_by)
+                    SELECT category_id, @group, NOW(), @createdBy
                     FROM arranged
                 ),
                 media_rows AS
@@ -90,7 +90,7 @@ public class SearchPagingTests
                     term,
                     user,
                     categoryCount,
-                    role = Guid.CreateVersion7(),
+                    group = Guid.CreateVersion7(),
                     createdBy = Constants.USER_ADMIN,
                     location = Constants.LOCATION_MA.Id,
                     typePhoto = Constants.TYPE_PHOTO,

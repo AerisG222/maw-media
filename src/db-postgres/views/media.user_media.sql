@@ -23,10 +23,10 @@
 -- not redundant in the same way: both project the category away, so a media
 -- filed in two categories a caller can see really would arrive twice.
 --
--- 2026-10-06 - honour media.media_role
+-- 2026-10-06 - honour media.media_group
 --
--- a media may now be restricted to fewer roles than its category grants; see
--- tables/media.media_role.sql for the semantics.  this view is the one place that
+-- a media may now be restricted to fewer groups than its category grants; see
+-- tables/media.media_group.sql for the semantics.  this view is the one place that
 -- rule is applied, and every read path - places, faces, random media, the asset
 -- check itself - reaches media through it.  a path that composed category level
 -- access for itself would quietly hand out restricted photos, which is why those
@@ -40,7 +40,7 @@
 --     cannot reach inside it: checking one file materialized 165,737 rows to find
 --     it, and a city page went from 26ms to 1.3s.
 --
---   * one branch filtered by `NOT IN (restricted) OR EXISTS (role grants it)`.
+--   * one branch filtered by `NOT IN (restricted) OR EXISTS (group grants it)`.
 --     correct, and fast in isolation - but a correlated subplan in a WHERE is
 --     parallel restricted, so any query reading this view lost its parallel
 --     workers.  the root place listing went from ~305ms to ~440ms with nothing
@@ -54,10 +54,10 @@
 --               row per media, and tiny - hashed once per query.
 --
 --   allowed     the (category, media, user) triples where one of the user's
---               roles is both on the media's list and granted the category.
---               DISTINCT, so a user holding two qualifying roles still matches
+--               groups is both on the media's list and granted the category.
+--               DISTINCT, so a user holding two qualifying groups still matches
 --               once, and small - restricted media times the users who hold a
---               qualifying role.  joined through category_media so a role only
+--               qualifying group.  joined through category_media so a group only
 --               counts where it is granted the media's own category: the
 --               restriction narrows the category, it never widens it.
 --
@@ -86,8 +86,8 @@ CREATE OR REPLACE VIEW media.user_media AS
         ON uc.category_id = cm.category_id
     LEFT OUTER JOIN
     (
-        SELECT DISTINCT mr.media_id
-        FROM media.media_role mr
+        SELECT DISTINCT mg.media_id
+        FROM media.media_group mg
     ) restricted
         ON restricted.media_id = cm.media_id
     LEFT OUTER JOIN
@@ -95,15 +95,15 @@ CREATE OR REPLACE VIEW media.user_media AS
         SELECT DISTINCT
             rcm.category_id,
             rcm.media_id,
-            ur.user_id
-        FROM media.media_role mr
+            ug.user_id
+        FROM media.media_group mg
         INNER JOIN media.category_media rcm
-            ON rcm.media_id = mr.media_id
-        INNER JOIN media.category_role cr
-            ON cr.category_id = rcm.category_id
-            AND cr.role_id = mr.role_id
-        INNER JOIN media.user_role ur
-            ON ur.role_id = mr.role_id
+            ON rcm.media_id = mg.media_id
+        INNER JOIN media.category_group cg
+            ON cg.category_id = rcm.category_id
+            AND cg.group_id = mg.group_id
+        INNER JOIN media.user_group ug
+            ON ug.group_id = mg.group_id
     ) allowed
         ON allowed.category_id = cm.category_id
         AND allowed.media_id = cm.media_id

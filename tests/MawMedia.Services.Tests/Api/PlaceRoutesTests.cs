@@ -277,7 +277,7 @@ public class PlaceRoutesTests
         using var friend = Client(Constants.EXTERNAL_ID_JOHNDOE, ApiScopes.MediaRead);
         var token = TestContext.Current.CancellationToken;
 
-        // LOCATION_UK is reachable only through CATEGORY_FOOD, which ROLE_FRIEND
+        // LOCATION_UK is reachable only through CATEGORY_FOOD, which GROUP_FRIEND
         // does not hold.  so the United Kingdom must not merely report zero for
         // johndoe - it must not be in his listing at all, or its existence leaks.
         var uk = await Country(admin, "united-kingdom");
@@ -599,7 +599,7 @@ public class PlaceRoutesTests
 
         var (_, _, city) = await Usa(admin, "ny", "new-york");
 
-        // MEDIA_NATURE_1 lives in CATEGORY_NATURE, which ROLE_FRIEND cannot reach.
+        // MEDIA_NATURE_1 lives in CATEGORY_NATURE, which GROUP_FRIEND cannot reach.
         // johndoe can see the place - MEDIA_TRAVEL_1 is there too - but not this
         // particular photograph.
         var set = await writer.PutAsJsonAsync(
@@ -939,7 +939,7 @@ public class PlaceRoutesTests
         var token = TestContext.Current.CancellationToken;
 
         // MEDIA_PLACE_UK is reachable only through CATEGORY_FOOD, which
-        // ROLE_FRIEND does not hold.  an empty chain rather than a 404, so this
+        // GROUP_FRIEND does not hold.  an empty chain rather than a 404, so this
         // cannot be used to confirm the media exists - and it is the same answer
         // a media with no location gives, which is the point
         var chain = await friend.GetFromJsonAsync<Place[]>(

@@ -1,5 +1,5 @@
 namespace MawMedia.ViewModels;
 
-public sealed record BulkClearMediaRolesRequest(
+public sealed record BulkClearMediaGroupsRequest(
     Guid[] MediaIds
 );

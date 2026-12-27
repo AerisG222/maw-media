@@ -2,22 +2,22 @@ using Dapper;
 
 namespace MawMedia.Services.Tests;
 
-// a private universe for testing media restrictions: its own roles, users,
+// a private universe for testing media restrictions: its own groups, users,
 // category, media, person and place, built per test.
 //
-// no seeded user holds these roles or can see this category, so nothing here is
+// no seeded user holds these groups or can see this category, so nothing here is
 // visible to the rest of the suite, and no count asserted anywhere else can move
 // while these tests run in parallel with it.  the one seeded thing it touches is
-// the role named 'admin', which the private admin also holds so media.get_is_admin
-// answers true for them - and that role is not granted this category, so it
+// the group named 'admin', which the private admin also holds so media.get_is_admin
+// answers true for them - and that group is not granted this category, so it
 // changes nothing about who can see what here.
 //
 // the cast:
 //
-//   roles     admin and friend, which the category grants; outsider, which it does
-//             not.  each named "{tag}-admin" and so on, since restrictions are
-//             set by name.
-//   users     Admin (admin, and the seeded admin role), Friend (friend), Both
+//   groups     admin and friend, which the category grants; outsider, which it does
+//             not.  each named "{tag}-admin" and so on, which is how a refusal
+//             names them.
+//   users     Admin (admin, and the seeded admin group), Friend (friend), Both
 //             (admin and friend), Outsider (outsider).  Admin and Friend can also
 //             sign in to the test api host, through AdminExternalId and
 //             FriendExternalId.
@@ -47,9 +47,9 @@ internal static class RestrictionUniverse
             Person: Guid.CreateVersion7(),
             OpenFace: Guid.CreateVersion7(),
             Place: Guid.CreateVersion7(),
-            AdminRole: $"{tag}-admin",
-            FriendRole: $"{tag}-friend",
-            OutsiderRole: $"{tag}-outsider",
+            AdminGroup: Guid.CreateVersion7(),
+            FriendGroup: Guid.CreateVersion7(),
+            OutsiderGroup: Guid.CreateVersion7(),
             Admin: Guid.CreateVersion7(),
             Friend: Guid.CreateVersion7(),
             Both: Guid.CreateVersion7(),
@@ -76,18 +76,18 @@ internal static class RestrictionUniverse
                 (@adminExternalId,  @admin,  NOW(), NOW(), @tag || ' admin',  @tag || '-admin@example.test',  true),
                 (@friendExternalId, @friend, NOW(), NOW(), @tag || ' friend', @tag || '-friend@example.test', true);
 
-            INSERT INTO media.role (id, name, created, created_by) VALUES
-                (@roleAdmin,    @adminRole,    NOW(), @createdBy),
-                (@roleFriend,   @friendRole,   NOW(), @createdBy),
-                (@roleOutsider, @outsiderRole, NOW(), @createdBy);
+            INSERT INTO media.group (id, name, created, created_by) VALUES
+                (@groupAdmin,    @adminGroupName,    NOW(), @createdBy),
+                (@groupFriend,   @friendGroupName,   NOW(), @createdBy),
+                (@groupOutsider, @outsiderGroupName, NOW(), @createdBy);
 
-            INSERT INTO media.user_role (user_id, role_id, created, created_by) VALUES
-                (@admin,    @roleAdmin,    NOW(), @createdBy),
+            INSERT INTO media.user_group (user_id, group_id, created, created_by) VALUES
+                (@admin,    @groupAdmin,    NOW(), @createdBy),
                 (@admin,    @seededAdmin,  NOW(), @createdBy),
-                (@friend,   @roleFriend,   NOW(), @createdBy),
-                (@both,     @roleAdmin,    NOW(), @createdBy),
-                (@both,     @roleFriend,   NOW(), @createdBy),
-                (@outsider, @roleOutsider, NOW(), @createdBy);
+                (@friend,   @groupFriend,   NOW(), @createdBy),
+                (@both,     @groupAdmin,    NOW(), @createdBy),
+                (@both,     @groupFriend,   NOW(), @createdBy),
+                (@outsider, @groupOutsider, NOW(), @createdBy);
 
             -- owned by the private admin, so the teaser rule - owner only - applies
             -- to them
@@ -95,9 +95,9 @@ internal static class RestrictionUniverse
             VALUES (@category, @tag || ' restricted', 'restrict-' || @tag, '2001-01-01', NOW(), @admin, NOW(), @admin);
 
             -- granted to admin and friend; outsider is deliberately left off
-            INSERT INTO media.category_role (category_id, role_id, created, created_by) VALUES
-                (@category, @roleAdmin,  NOW(), @createdBy),
-                (@category, @roleFriend, NOW(), @createdBy);
+            INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES
+                (@category, @groupAdmin,  NOW(), @createdBy),
+                (@category, @groupFriend, NOW(), @createdBy);
 
             INSERT INTO media.media (id, type_id, location_id, created, created_by, modified, modified_by) VALUES
                 (@open,         @photo, NULL,        NOW(), @createdBy, NOW(), @createdBy),
@@ -133,9 +133,9 @@ internal static class RestrictionUniverse
             VALUES (@place, NULL, 'country', @tag || ' place', 'restrict-place-' || @tag, NOW(), NOW(),
                     @covered, (SELECT id FROM media.file WHERE media_id = @covered), NOW(), @createdBy);
 
-            INSERT INTO media.media_role (media_id, role_id, created, created_by) VALUES
-                (@adminOnly,    @roleAdmin,    NOW(), @createdBy),
-                (@outsiderOnly, @roleOutsider, NOW(), @createdBy);
+            INSERT INTO media.media_group (media_id, group_id, created, created_by) VALUES
+                (@adminOnly,    @groupAdmin,    NOW(), @createdBy),
+                (@outsiderOnly, @groupOutsider, NOW(), @createdBy);
             """,
             new
             {
@@ -147,13 +147,13 @@ internal static class RestrictionUniverse
                 outsider = u.Outsider,
                 adminExternalId = u.AdminExternalId,
                 friendExternalId = u.FriendExternalId,
-                roleAdmin = Guid.CreateVersion7(),
-                roleFriend = Guid.CreateVersion7(),
-                roleOutsider = Guid.CreateVersion7(),
-                adminRole = u.AdminRole,
-                friendRole = u.FriendRole,
-                outsiderRole = u.OutsiderRole,
-                seededAdmin = Constants.ROLE_ADMIN,
+                groupAdmin = u.AdminGroup,
+                groupFriend = u.FriendGroup,
+                groupOutsider = u.OutsiderGroup,
+                adminGroupName = u.AdminGroupName,
+                friendGroupName = u.FriendGroupName,
+                outsiderGroupName = u.OutsiderGroupName,
+                seededAdmin = Constants.GROUP_ADMIN,
                 category = u.Category,
                 photo = Constants.TYPE_PHOTO,
                 video = Constants.TYPE_VIDEO,
@@ -187,9 +187,9 @@ internal sealed record Universe(
     Guid Person,
     Guid OpenFace,
     Guid Place,
-    string AdminRole,
-    string FriendRole,
-    string OutsiderRole,
+    Guid AdminGroup,
+    Guid FriendGroup,
+    Guid OutsiderGroup,
     Guid Admin,
     Guid Friend,
     Guid Both,
@@ -200,4 +200,9 @@ internal sealed record Universe(
     Subject Spare,
     Subject Covered,
     Subject AdminOnly,
-    Subject OutsiderOnly);
+    Subject OutsiderOnly)
+{
+    public string AdminGroupName => $"{Tag}-admin";
+    public string FriendGroupName => $"{Tag}-friend";
+    public string OutsiderGroupName => $"{Tag}-outsider";
+}

@@ -5,9 +5,10 @@ namespace MawMedia.Models;
 // in a selection at once.
 //
 // Reason is a stable, lowercase code a client can switch on; see
-// media.set_media_roles for the full list.  MediaId is null for problems that
-// belong to the request rather than to a photo - an unknown role name, say - and
-// Detail carries what the problem is about: the role, the category or the place.
+// media.set_media_groups for the full list.  MediaId is null for problems that
+// belong to the request rather than to a photo - an unknown group, say - and
+// Detail carries what the problem is about: the name of the
+// group, category or place - or the id, for a group that does not exist.
 public sealed record MediaRestrictionProblem(
     Guid? MediaId,
     string Reason,

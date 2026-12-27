@@ -1,28 +1,32 @@
 # Media Restrictions
 
 Status: **complete.** Known gaps are listed in section 5.
-Last updated: 2026-10-07 (category roles added)
+Last updated: 2026-12-27 (roles renamed to groups, and identified by id)
 
-Lets an admin hide individual photos in a category from some of the roles that
+Lets an admin hide individual photos in a category from some of the groups that
 can see the category - "these few are for admin, not friend" - without moving them
 into a category of their own.
+
+A group is people who may see the same things. Until 2026-12-27 groups were called roles;
+that word is now kept for what somebody may *do* - see section 2 of
+[content-management.md](content-management.md).
 
 ---
 
 ## 1. Semantics
 
-A restriction is a list of roles that may see a media, stored in
-`media.media_role`.
+A restriction is a list of groups that may see a media, stored in
+`media.media_group`.
 
 - **No rows: the media follows its category.** That is every media until someone
   restricts one.
-- **With rows: visible only through those roles**, and only where the role is
+- **With rows: visible only through those groups**, and only where the group is
   *also* granted the media's category. A restriction narrows a category; it can
   never widen it.
-- **Per role, not per user.** A user holding both `admin` and `friend` sees a photo
+- **Per group, not per user.** A user in both `admin` and `friend` sees a photo
   restricted to `admin`. A per-user deny list would have hidden it from them for
   also being a friend.
-- **An allow list, so it fails closed.** A role created later sees no restricted
+- **An allow list, so it fails closed.** A group created later sees no restricted
   photo until it is added.
 
 The rule is applied in exactly one place, `media.user_media`, and every read path
@@ -36,16 +40,18 @@ signed-in non-admin gets `403`.
 
 | | |
 |---|---|
-| `GET /api/v1/roles` | every role name, for a picker: `["admin", "demo", "friend"]` |
-| `GET /api/v1/media/{id}/roles` | the media's restriction; `[]` when it has none |
-| `PUT /api/v1/media/{id}/roles` | `{"roles": ["admin"]}` - restrict, replacing any existing list. Answers with the stored list |
-| `DELETE /api/v1/media/{id}/roles` | remove the restriction |
-| `POST /api/v1/media/bulk-roles` | `{"mediaIds": [...], "roles": [...]}` |
-| `POST /api/v1/media/bulk-roles/clear` | `{"mediaIds": [...]}` |
-| `GET /api/v1/categories/{id}/restrictions` | the restricted media in one category, with their roles and `isVisibleToYou` - see below |
+| `GET /api/v1/groups` | every group, for a picker: `[{"id": "0199…", "name": "admin", "ownerId": null}, ...]` |
+| `GET /api/v1/media/{id}/groups` | the media's restriction; `[]` when it has none |
+| `PUT /api/v1/media/{id}/groups` | `{"groups": ["0199…"]}` - restrict, replacing any existing list. Answers with the stored list |
+| `DELETE /api/v1/media/{id}/groups` | remove the restriction |
+| `POST /api/v1/media/bulk-groups` | `{"mediaIds": [...], "groups": [...]}` |
+| `POST /api/v1/media/bulk-groups/clear` | `{"mediaIds": [...]}` |
+| `GET /api/v1/categories/{id}/restrictions` | the restricted media in one category, with their groups and `isVisibleToYou` - see below |
 | `GET /api/v1/media/restricted` | the same across the whole library, optionally `?categoryId=` |
 
-Roles are identified by **name**. The list is the whole restriction, not a delta,
+Groups are identified by **id**, in requests and answers alike, because a name is only
+unique per owner: `ownerId` is null for a group of the site's own, which today is all of
+them. `GET /groups` is where the names are. The list is the whole restriction, not a delta,
 so a repeated call is harmless. An empty list is refused rather than read as
 "visible to nobody"; use `DELETE` to remove a restriction.
 
@@ -69,14 +75,14 @@ once - it is small - and match locally.
   {
     "mediaId": "0199…", "mediaSlug": "img-0042", "mediaType": "photo",
     "categoryId": "0199…", "categoryName": "November", "categoryYear": 2024,
-    "categorySlug": "november", "roles": ["friend"], "isVisibleToYou": false
+    "categorySlug": "november", "groups": ["0199…"], "isVisibleToYou": false
   }
 ]
 ```
 
 ### Photos an admin has hidden from themselves
 
-Restrict a photo to roles you do not hold - `["friend"]`, as an admin who is not a
+Restrict a photo to groups you are not in - only `friend`, as an admin who is not a
 friend - and it drops out of every listing you can make, because visibility
 applies to admins too. Both restriction calls still list it: they read
 restrictions directly rather than through your own visibility, and
@@ -84,7 +90,7 @@ restrictions directly rather than through your own visibility, and
 
 They return metadata only, no files: `/assets` refuses you the files of a photo
 you cannot see, so paths would only be refused. To view one, lift or widen its
-restriction - `DELETE /api/v1/media/{id}/roles` works on it whether or not you
+restriction - `DELETE /api/v1/media/{id}/groups` works on it whether or not you
 can see it.
 
 ### Refusals
@@ -95,34 +101,34 @@ restricted, nothing changes, and the response is a `400` listing every problem:
 ```json
 [
   { "mediaId": "0199…", "reason": "teaser",           "detail": "November" },
-  { "mediaId": "0199…", "reason": "role_not_granted", "detail": "demo" },
-  { "mediaId": null,    "reason": "unknown_role",     "detail": "nope" }
+  { "mediaId": "0199…", "reason": "group_not_granted", "detail": "demo" },
+  { "mediaId": null,    "reason": "unknown_group",     "detail": "0199…" }
 ]
 ```
 
 | reason | meaning |
 |---|---|
-| `unknown_role` | `detail` names a role that does not exist |
+| `unknown_group` | `detail` is the id of a group that does not exist |
 | `not_found` | no such media (a single-media `PUT` answers `404` instead) |
-| `role_not_granted` | `detail` names a role the media's category does not grant - it could never see the photo |
+| `group_not_granted` | `detail` names a group the media's category does not grant - it could never see the photo |
 | `teaser` | the media is the teaser of the category named in `detail`; change the teaser first |
 | `place_cover` | the media is the cover of the place named in `detail`; change or clear the cover first |
-| `no_roles` / `no_media` | the request named none |
+| `no_groups` / `no_media` | the request named none |
 
-## 2a. Category roles
+## 2a. Category groups
 
 Who may see a category at all - the level a photo restriction narrows.
 
 | | |
 |---|---|
-| `GET /api/v1/categories/{id}/roles` | the roles the category is granted to |
-| `PUT /api/v1/categories/{id}/roles` | `{"roles": ["admin", "friend"]}` - grant exactly these, replacing the rest. Answers with the stored list |
+| `GET /api/v1/categories/{id}/groups` | the groups the category is granted to |
+| `PUT /api/v1/categories/{id}/groups` | `{"groups": ["0199…", "0199…"]}` - grant exactly these, replacing the rest. Answers with the stored list |
 
-Admin only, under `media:write`, like the rest of role management. Read and written
+Admin only, under `media:write`, like the rest of group management. Read and written
 directly rather than through your own visibility, so an admin can always see and
-fix a category's roles. Roles that stay keep their original grant date.
+fix a category's groups. Groups that stay keep their original grant date.
 
-Changing roles bumps the category's `modified` time, so clients syncing through
+Changing groups bumps the category's `modified` time, so clients syncing through
 `/categories/updates/{date}` pick it up - without that, a user newly granted an
 older category would never receive it. A user who *loses* a category simply stops
 receiving it in updates; a client that already cached it keeps showing it until
@@ -134,10 +140,10 @@ All or nothing, with every problem listed in a `400`, as for photos:
 
 | reason | meaning |
 |---|---|
-| `unknown_role` | `detail` names a role that does not exist |
-| `restriction_depends` | `mediaId` is a restricted photo in this category whose restriction lists `detail`, a role being removed - change that photo's restriction first, or it would name a role that grants nothing |
-| `would_hide_from_you` | you hold none of the new roles, so the change would hide the category from you - and unlike a photo, there is no listing to find a hidden category again |
-| `no_roles` | an empty list; a category granted to nobody is hidden from everyone |
+| `unknown_group` | `detail` is the id of a group that does not exist |
+| `restriction_depends` | `mediaId` is a restricted photo in this category whose restriction lists `detail`, a group being removed - change that photo's restriction first, or it would name a group that grants nothing |
+| `would_hide_from_you` | you are in none of the new groups, so the change would hide the category from you - and unlike a photo, there is no listing to find a hidden category again |
+| `no_groups` | an empty list; a category granted to nobody is hidden from everyone |
 
 A missing category answers `404`.
 

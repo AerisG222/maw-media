@@ -178,7 +178,7 @@ cannot infer how much exists behind a permission they lack.
 A lookup table, not a `CHECK`. Two reasons:
 
 - Every closed set in this schema is a table (`media.type`, `media.scale`,
-  `media.person_status`, `media.role`). The only two `CHECK` constraints in
+  `media.person_status`, `media.group`). The only two `CHECK` constraints in
   `tables/` are a length check and a cross-column invariant - there is no
   CHECK-as-enum anywhere, and `media.person_status.sql` argues the point in its
   own header.
@@ -430,7 +430,7 @@ WHERE l.place_id IS NOT NULL;
 This is not a shortcut around the access rule. `media.user_media` *is* those same
 two relations with a `DISTINCT` over `(category_id, media_id, media_slug,
 user_id)`, and this view uses neither `category_id` nor `media_slug` -
-`media.user_category` remains the one home of `category_role -> user_role`.
+`media.user_category` remains the one home of `category_group -> user_group`.
 Going through `user_media` would buy a dedupe of columns that are then projected
 away, at the cost of an optimization barrier: that `DISTINCT` materializes all
 167,202 rows and spills ~7.5MB to disk before any place predicate can prune it.
@@ -453,9 +453,9 @@ The `DISTINCT` is **defensive, not currently load-bearing** - worth stating so
 nobody removes it after measuring that it changes nothing. Every media in the
 library belongs to exactly one category today (167,202 `category_media` rows over
 167,202 distinct media), so there is no duplication to absorb yet. The other
-fan-out source, a category reachable via two of a user's roles, is already
+fan-out source, a category reachable via two of a user's groups, is already
 absorbed by `media.user_category`'s own `DISTINCT` - which matters, because
-`media.category_role` averages two roles per category.
+`media.category_group` averages two groups per category.
 
 ---
 
@@ -656,7 +656,7 @@ United Kingdom  -> England -> London     (MEDIA_PLACE_UK, admin only)
   idempotent function the deploy calls, not a test-only path.
 - Three media, three files and `LOCATION_UK` added. They **reuse the existing
   categories** rather than adding new ones: `CATEGORY_TRAVEL` is already shared
-  with `ROLE_FRIEND` and `CATEGORY_FOOD` is already admin-only, which is exactly
+  with `GROUP_FRIEND` and `CATEGORY_FOOD` is already admin-only, which is exactly
   the pair of visibility rules these fixtures need. An earlier attempt added two
   new categories and broke nine unrelated assertions across `GetCategories`,
   `GetYears`, `SearchCategories` and `GetStats` - including one where a category
@@ -947,7 +947,7 @@ other read.
 ### Phase 8 results
 
 The defining test is `ACoverSkipsThePerFileCheckThatGovernsTheRestOfAssets`: an
-admin sets New York's cover from a photograph in a category `ROLE_FRIEND` cannot
+admin sets New York's cover from a photograph in a category `GROUP_FRIEND` cannot
 reach, and the restricted caller is then refused the original at
 `/assets/media/...` but served the cover at `/assets/covers/...`, and sees its url
 in the listing.

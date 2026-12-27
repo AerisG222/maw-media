@@ -19,13 +19,16 @@ BEGIN
         ei.user_id,
         u.modified AS user_last_updated,
         (SELECT COUNT(1) > 0
-            FROM media.user_role ur
-            INNER JOIN media.role r
-                ON r.id = ur.role_id
+            FROM media.user_group ug
+            INNER JOIN media.group g
+                ON g.id = ug.group_id
             WHERE
-                ur.user_id = ei.user_id
+                ug.user_id = ei.user_id
                 AND
-                r.name = 'admin'
+                g.name = 'admin'
+                AND
+                -- as in media.get_is_admin
+                g.owner_id IS NULL
         ) AS is_admin
     FROM media.external_identity ei
     LEFT OUTER JOIN media.user u

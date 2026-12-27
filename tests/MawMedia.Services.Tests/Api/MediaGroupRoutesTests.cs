@@ -7,38 +7,38 @@ using MawMedia.Models;
 namespace MawMedia.Services.Tests.Api;
 
 // the http contract over restrictions: the verbs, the scope, and how each refusal
-// answers.  the rules themselves are MediaRoleAdminTests' and MediaRestrictionTests'
+// answers.  the rules themselves are MediaGroupAdminTests' and MediaRestrictionTests'
 // job; subjects come from RestrictionUniverse, signed in through the external
 // identities it creates for its admin and friend.
-public class MediaRoleRoutesTests
+public class MediaGroupRoutesTests
     : ApiTestBase
 {
     readonly TestFixture _fixture;
 
-    public MediaRoleRoutesTests(TestFixture fixture)
+    public MediaGroupRoutesTests(TestFixture fixture)
         : base(fixture)
     {
         _fixture = fixture;
     }
 
     [Fact]
-    public async Task PutRestrictsAndAnswersWithTheStoredRoles()
+    public async Task PutRestrictsAndAnswersWithTheStoredGroups()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
-        var put = await admin.PutAsJsonAsync(Roles(u.Spare.Id), new { roles = new[] { u.AdminRole, u.AdminRole } }, JsonOptions, token);
+        var put = await admin.PutAsJsonAsync(Groups(u.Spare.Id), new { groups = new[] { u.AdminGroup, u.AdminGroup } }, JsonOptions, token);
 
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
         // read back as stored - the duplicate folded away
-        Assert.Equal([u.AdminRole], await ReadRoles(put, token));
+        Assert.Equal([u.AdminGroup], await ReadGroups(put, token));
 
-        var get = await admin.GetAsync(Roles(u.Spare.Id), token);
+        var get = await admin.GetAsync(Groups(u.Spare.Id), token);
 
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
-        Assert.Equal([u.AdminRole], await ReadRoles(get, token));
+        Assert.Equal([u.AdminGroup], await ReadGroups(get, token));
     }
 
     [Fact]
@@ -49,8 +49,8 @@ public class MediaRoleRoutesTests
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
-        // the teaser, restricted to a role the category never grants
-        var response = await admin.PutAsJsonAsync(Roles(u.Open.Id), new { roles = new[] { u.OutsiderRole } }, JsonOptions, token);
+        // the teaser, restricted to a group the category never grants
+        var response = await admin.PutAsJsonAsync(Groups(u.Open.Id), new { groups = new[] { u.OutsiderGroup } }, JsonOptions, token);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -58,7 +58,7 @@ public class MediaRoleRoutesTests
 
         Assert.NotNull(problems);
         Assert.Contains(problems, p => p.MediaId == u.Open.Id && p.Reason == "teaser");
-        Assert.Contains(problems, p => p.MediaId == u.Open.Id && p.Reason == "role_not_granted" && p.Detail == u.OutsiderRole);
+        Assert.Contains(problems, p => p.MediaId == u.Open.Id && p.Reason == "group_not_granted" && p.Detail == u.OutsiderGroupName);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class MediaRoleRoutesTests
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
-        var response = await admin.PutAsJsonAsync(Roles(Guid.CreateVersion7()), new { roles = new[] { u.AdminRole } }, JsonOptions, token);
+        var response = await admin.PutAsJsonAsync(Groups(Guid.CreateVersion7()), new { groups = new[] { u.AdminGroup } }, JsonOptions, token);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -82,10 +82,10 @@ public class MediaRoleRoutesTests
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
-        var delete = await admin.DeleteAsync(Roles(u.AdminOnly.Id), token);
+        var delete = await admin.DeleteAsync(Groups(u.AdminOnly.Id), token);
 
         Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
-        Assert.Empty(await ReadRoles(await admin.GetAsync(Roles(u.AdminOnly.Id), token), token));
+        Assert.Empty(await ReadGroups(await admin.GetAsync(Groups(u.AdminOnly.Id), token), token));
     }
 
     [Fact]
@@ -97,23 +97,23 @@ public class MediaRoleRoutesTests
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
         var set = await admin.PostAsJsonAsync(
-            "/api/v1/media/bulk-roles",
-            new { mediaIds = new[] { u.Spare.Id }, roles = new[] { u.FriendRole } },
+            "/api/v1/media/bulk-groups",
+            new { mediaIds = new[] { u.Spare.Id }, groups = new[] { u.FriendGroup } },
             JsonOptions,
             token);
 
         Assert.Equal(HttpStatusCode.OK, set.StatusCode);
-        Assert.Equal([u.FriendRole], await ReadRoles(await admin.GetAsync(Roles(u.Spare.Id), token), token));
+        Assert.Equal([u.FriendGroup], await ReadGroups(await admin.GetAsync(Groups(u.Spare.Id), token), token));
 
         var clear = await admin.PostAsJsonAsync(
-            "/api/v1/media/bulk-roles/clear",
+            "/api/v1/media/bulk-groups/clear",
             new { mediaIds = new[] { u.Spare.Id, u.AdminOnly.Id } },
             JsonOptions,
             token);
 
         Assert.Equal(HttpStatusCode.OK, clear.StatusCode);
-        Assert.Empty(await ReadRoles(await admin.GetAsync(Roles(u.Spare.Id), token), token));
-        Assert.Empty(await ReadRoles(await admin.GetAsync(Roles(u.AdminOnly.Id), token), token));
+        Assert.Empty(await ReadGroups(await admin.GetAsync(Groups(u.Spare.Id), token), token));
+        Assert.Empty(await ReadGroups(await admin.GetAsync(Groups(u.AdminOnly.Id), token), token));
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public class MediaRoleRoutesTests
 
         var missing = Guid.CreateVersion7();
         var response = await admin.PostAsJsonAsync(
-            "/api/v1/media/bulk-roles",
-            new { mediaIds = new[] { u.Spare.Id, u.Covered.Id, missing }, roles = new[] { u.AdminRole } },
+            "/api/v1/media/bulk-groups",
+            new { mediaIds = new[] { u.Spare.Id, u.Covered.Id, missing }, groups = new[] { u.AdminGroup } },
             JsonOptions,
             token);
 
@@ -139,7 +139,7 @@ public class MediaRoleRoutesTests
         Assert.NotNull(problems);
         Assert.Contains(problems, p => p.MediaId == u.Covered.Id && p.Reason == "place_cover");
         Assert.Contains(problems, p => p.MediaId == missing && p.Reason == "not_found");
-        Assert.Empty(await ReadRoles(await admin.GetAsync(Roles(u.Spare.Id), token), token));
+        Assert.Empty(await ReadGroups(await admin.GetAsync(Groups(u.Spare.Id), token), token));
     }
 
     [Fact]
@@ -150,11 +150,11 @@ public class MediaRoleRoutesTests
 
         using var friend = Client(u.FriendExternalId, ApiScopes.MediaWrite);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync("/api/v1/roles", token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync(Roles(u.AdminOnly.Id), token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PutAsJsonAsync(Roles(u.Spare.Id), new { roles = new[] { u.FriendRole } }, JsonOptions, token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.DeleteAsync(Roles(u.AdminOnly.Id), token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PostAsJsonAsync("/api/v1/media/bulk-roles/clear", new { mediaIds = new[] { u.AdminOnly.Id } }, JsonOptions, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync("/api/v1/groups", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync(Groups(u.AdminOnly.Id), token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PutAsJsonAsync(Groups(u.Spare.Id), new { groups = new[] { u.FriendGroup } }, JsonOptions, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.DeleteAsync(Groups(u.AdminOnly.Id), token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PostAsJsonAsync("/api/v1/media/bulk-groups/clear", new { mediaIds = new[] { u.AdminOnly.Id } }, JsonOptions, token)).StatusCode);
     }
 
     [Fact]
@@ -165,27 +165,27 @@ public class MediaRoleRoutesTests
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaRead);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync(Roles(u.Spare.Id), new { roles = new[] { u.AdminRole } }, JsonOptions, token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/v1/roles", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync(Groups(u.Spare.Id), new { groups = new[] { u.AdminGroup } }, JsonOptions, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/v1/groups", token)).StatusCode);
     }
 
     [Fact]
-    public async Task AnAdminCanListRoles()
+    public async Task AnAdminCanListGroups()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
         using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
 
-        var response = await admin.GetAsync("/api/v1/roles", token);
+        var response = await admin.GetAsync("/api/v1/groups", token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var roles = await response.Content.ReadFromJsonAsync<string[]>(JsonOptions, token);
+        var groups = await response.Content.ReadFromJsonAsync<Group[]>(JsonOptions, token);
 
-        Assert.NotNull(roles);
-        Assert.Contains(u.AdminRole, roles);
-        Assert.Contains("admin", roles);
+        Assert.NotNull(groups);
+        Assert.Contains(new Group(u.AdminGroup, u.AdminGroupName, null), groups);
+        Assert.Contains(new Group(Constants.GROUP_ADMIN, "admin", null), groups);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class MediaRoleRoutesTests
 
         Assert.NotNull(restricted);
         Assert.Contains(restricted, r => r.MediaId == u.AdminOnly.Id && r.IsVisibleToYou);
-        // OutsiderOnly is restricted to a role the admin does not hold
+        // OutsiderOnly is restricted to a group the admin does not hold
         Assert.Contains(restricted, r => r.MediaId == u.OutsiderOnly.Id && !r.IsVisibleToYou);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync("/api/v1/media/restricted", token)).StatusCode);
@@ -259,14 +259,14 @@ public class MediaRoleRoutesTests
         }
     }
 
-    static string Roles(Guid mediaId) => $"/api/v1/media/{mediaId}/roles";
+    static string Groups(Guid mediaId) => $"/api/v1/media/{mediaId}/groups";
 
-    static async Task<string[]> ReadRoles(HttpResponseMessage response, CancellationToken token)
+    static async Task<Guid[]> ReadGroups(HttpResponseMessage response, CancellationToken token)
     {
-        var roles = await response.Content.ReadFromJsonAsync<string[]>(JsonOptions, token);
+        var groups = await response.Content.ReadFromJsonAsync<Guid[]>(JsonOptions, token);
 
-        Assert.NotNull(roles);
+        Assert.NotNull(groups);
 
-        return roles;
+        return groups;
     }
 }

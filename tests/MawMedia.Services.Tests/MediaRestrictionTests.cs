@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace MawMedia.Services.Tests;
 
-// a media restricted to fewer roles than its category grants - media.media_role,
+// a media restricted to fewer groups than its category grants - media.media_group,
 // applied in media.user_media.
 //
 // the rule is applied in one place, but it has to hold on every path that hands
@@ -14,8 +14,8 @@ namespace MawMedia.Services.Tests;
 // this photo - through each of them: the media itself, its category page, the
 // asset check that guards the file, random media, faces and places.
 //
-// every subject here lives in a private universe built per test: its own roles,
-// its own users, its own category.  no seeded user holds these roles, so none of
+// every subject here lives in a private universe built per test: its own groups,
+// its own users, its own category.  no seeded user holds these groups, so none of
 // this is visible to the rest of the suite, and no count asserted anywhere else
 // can move while these run in parallel with it.
 public class MediaRestrictionTests
@@ -32,7 +32,7 @@ public class MediaRestrictionTests
     }
 
     [Fact]
-    public async Task ARestrictedMediaIsWithheldFromARoleItWasNotRestrictedTo()
+    public async Task ARestrictedMediaIsWithheldFromAGroupItWasNotRestrictedTo()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
@@ -46,7 +46,7 @@ public class MediaRestrictionTests
     }
 
     [Fact]
-    public async Task ARestrictedMediaIsShownToTheRoleItWasRestrictedTo()
+    public async Task ARestrictedMediaIsShownToTheGroupItWasRestrictedTo()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
@@ -60,13 +60,13 @@ public class MediaRestrictionTests
     }
 
     [Fact]
-    public async Task HoldingTheRoleAlongsideAnotherStillGrantsIt()
+    public async Task HoldingTheGroupAlongsideAnotherStillGrantsIt()
     {
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
         // the case a per user deny list gets wrong: this caller is also a friend,
-        // and must not lose the photo for it.  the rule is decided per role.
+        // and must not lose the photo for it.  the rule is decided per group.
         Assert.NotNull(await Media().GetMedia(u.Both, BASE_URL, u.AdminOnly.Id, token));
         Assert.True(await Media().AllowAccessToAsset(u.Both, u.AdminOnly.Path, token));
         Assert.Contains(u.AdminOnly.Id, await CategoryPage(u.Both, u.Category));
@@ -78,9 +78,9 @@ public class MediaRestrictionTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        // restricted to a role the category is never granted.  that grants
-        // nothing - not to the outsider, whose role cannot reach into a category
-        // it was never given, and not to the category's own roles either, which
+        // restricted to a group the category is never granted.  that grants
+        // nothing - not to the outsider, whose group cannot reach into a category
+        // it was never given, and not to the category's own groups either, which
         // are not on the list
         foreach (var caller in new[] { u.Admin, u.Friend, u.Both, u.Outsider })
         {
@@ -216,7 +216,7 @@ public class MediaRestrictionTests
         var token = TestContext.Current.CancellationToken;
         var u = await RestrictionUniverse.Create(_fixture);
 
-        // the only video in the category is restricted to a role nobody here
+        // the only video in the category is restricted to a group nobody here
         // holds.  naming "video" on the tile would say it exists
         foreach (var caller in new[] { u.Admin, u.Friend })
         {

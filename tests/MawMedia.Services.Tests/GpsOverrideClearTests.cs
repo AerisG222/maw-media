@@ -132,7 +132,7 @@ public class GpsOverrideClearTests
     // no endpoint that creates media - they arrive from the publisher - and through
     // the setup connection because the service account may not insert a category.
     //
-    // the category is given no roles, so no user can see it.  that is what keeps
+    // the category is given no groups, so no user can see it.  that is what keeps
     // these rows out of every count the rest of the suite asserts on: random media,
     // category listings and place totals all reach media through
     // media.user_category, and nothing reaches this one.

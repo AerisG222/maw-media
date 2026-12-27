@@ -30,7 +30,7 @@ public class PersonReadTests
     [Fact]
     public async Task AUserOnlySeesPeopleAppearingInMediaTheyCanAccess()
     {
-        // johndoe holds ROLE_FRIEND, which reaches CATEGORY_TRAVEL only.  the
+        // johndoe holds GROUP_FRIEND, which reaches CATEGORY_TRAVEL only.  the
         // private person appears solely in a nature photo, so must be invisible -
         // not merely hidden, but absent from the list entirely
         var people = await GetRepo().GetPersons(
@@ -196,7 +196,7 @@ public class PersonReadTests
         var token = TestContext.Current.CancellationToken;
         var repo = GetRepo();
 
-        // the private person appears only in a category ROLE_FRIEND cannot reach
+        // the private person appears only in a category GROUP_FRIEND cannot reach
         Assert.False(await repo.SetPersonIsFavorite(
             Constants.USER_JOHNDOE, Constants.PERSON_PRIVATE, true, token));
 
@@ -270,7 +270,7 @@ public class PersonReadTests
             forAdmin.Results.Select(m => m.Id).ToList()
         );
 
-        // the nature photo is behind a category ROLE_FRIEND cannot reach, so the
+        // the nature photo is behind a category GROUP_FRIEND cannot reach, so the
         // drill-in must drop it rather than merely hide the face within it
         Assert.Equal(
             [Constants.MEDIA_TRAVEL_1.Id],
@@ -377,7 +377,7 @@ public class PersonReadTests
     [Fact]
     public async Task PersonMediaFavoritesStillObeyAccess()
     {
-        // johndoe favourited the nature photo, which ROLE_FRIEND cannot reach.
+        // johndoe favourited the nature photo, which GROUP_FRIEND cannot reach.
         // the filter narrows what is already visible - it must not reach past the
         // access rule to find it.
         var result = await GetRepo().GetPersonMedia(
@@ -485,7 +485,7 @@ public class PersonReadTests
     [Fact]
     public async Task MediaFacesAreEmptyWhenTheCallerCannotSeeTheMedia()
     {
-        // johndoe holds ROLE_FRIEND, which does not reach the nature category
+        // johndoe holds GROUP_FRIEND, which does not reach the nature category
         var faces = await GetRepo().GetMediaFaces(
             Constants.USER_JOHNDOE, Constants.MEDIA_NATURE_1.Id, TestContext.Current.CancellationToken);
 

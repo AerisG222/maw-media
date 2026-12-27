@@ -57,7 +57,7 @@ BEGIN
 
     -- the admin's own visibility is used rather than a global check, so the rule
     -- is the same one every other read obeys.  in practice an admin holds every
-    -- role, but nothing here depends on that being true.
+    -- group, but nothing here depends on that being true.
     IF NOT EXISTS (
         SELECT 1
         FROM media.user_location ul
@@ -78,8 +78,8 @@ BEGIN
     -- database's own guarantee, for any caller that does not.
     IF EXISTS (
         SELECT 1
-        FROM media.media_role mr
-        WHERE mr.media_id = _media_id
+        FROM media.media_group mg
+        WHERE mg.media_id = _media_id
     ) THEN
         result := 4;
         RETURN;
