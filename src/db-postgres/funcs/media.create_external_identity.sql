@@ -50,10 +50,37 @@ BEGIN
             _picture
         );
 
-        SELECT id INTO _user_id
-            FROM media.user u
-            WHERE u.email = _email
-                AND _email_verified;
+        -- 2026-12-27 - an email only finds a user nobody has signed in as yet.
+        --
+        -- it used to find any user with the address, so an unknown sign-in was
+        -- attached to somebody who already had one - and became them, admin and
+        -- all.  a verified email says who controls the address today, not that they
+        -- are who controlled it before: a domain lapses, or another provider vouches
+        -- for the same address.  what identifies a person is the external id, which
+        -- is matched above and is never reused.
+        --
+        -- what is left is the first sign-in of somebody set up ahead of time.  anyone
+        -- else is left pending, including a person who starts using a second way of
+        -- signing in: an admin has to attach that one, having checked it is them.
+        -- see docs/content-management.md, section 3.10
+        IF _email_verified THEN
+            -- locked, and the check below made in a statement of its own, so that of two
+            -- sign-ins arriving together the second waits and then sees what the first
+            -- one did.  at most one row: uq_media_user$email
+            SELECT u.id INTO _user_id
+                FROM media.user u
+                WHERE LOWER(u.email) = LOWER(_email)
+                FOR UPDATE;
+
+            IF EXISTS (
+                SELECT 1
+                FROM media.external_identity ei
+                WHERE ei.user_id = _user_id
+            ) THEN
+                RAISE NOTICE 'not matching external identity % by email - user % already has a sign-in', _external_id, _user_id;
+                _user_id := NULL;
+            END IF;
+        END IF;
 
         IF _user_id IS NOT NULL
         THEN

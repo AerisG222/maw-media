@@ -1,6 +1,6 @@
 # Content Management
 
-Status: **proposed** - nothing built. What is settled and what still needs deciding is in
+Status: **proposed** - only the email match fix (3.10) is built. What is settled and what still needs deciding is in
 section 9
 Last updated: 2026-12-27
 
@@ -47,7 +47,7 @@ second (phases 4-8). Phases 1-3 are useful even if the rest is never built.
 
 Found by reading code and config. Only number 0 has been reproduced.
 
-0. **Whoever holds a user's email address can become that user.** Section 3.10. Fix first.
+0. *Fixed.* **Whoever holds a user's email address could become that user.** Section 3.10.
 1. **Uploads are capped far below the intended 2 GB.** maw-gateway raises
    `client_max_body_size` to `2g` only for `location /upload`. The versioned route is
    `/api/v1/upload`, which falls to `location /` and nginx's `1m`. Android posts to the
@@ -61,8 +61,8 @@ Found by reading code and config. Only number 0 has been reproduced.
 4. **Place covers are served to anyone with a valid token**, including pending users,
    because that policy never checks that the account is active. The names are guids, so
    this is minor, but it would also apply to disabled users.
-5. **`media.user.email` is not unique**, and the match at sign-in is case sensitive.
-   Harmless with hand made users, not once a screen creates them.
+5. *Fixed.* `media.user.email` was not unique, and the match at sign-in was case sensitive.
+   No reason for it was found in the history.
 6. **Search goes stale.** Only the publisher's import and the schema deploy refresh
    `media.category_search`; the app's own role is not able to.
 
@@ -159,7 +159,7 @@ media.share_request    (category_id, group_id, requested_by, created,
 
 media.user             + disabled_at, disabled_by
                        + is_primary_admin BOOLEAN   -- partial unique index: at most one
-                       + unique index on LOWER(email)
+                       + unique index on LOWER(email)   -- done
 
 media.external_identity + issuer, last_seen         -- unique on (issuer, external_id)
                         + rejected_at, rejected_by  -- keeps the pending list clean
@@ -269,6 +269,8 @@ not need it, such as Android, is useless here.
 | `POST /access/users` | create somebody with groups and roles, and answer with a link for them to claim it |
 | `POST /access/users/{id}/sign-in-link` | a link that adds a new sign-in to an existing user (section 3.10) |
 | `DELETE /access/users/{id}/identities` | remove one of their sign-ins |
+| `GET`, `DELETE /auth/sign-ins` | your own sign-ins |
+| `POST /auth/sign-ins/start`, `/complete` | add another to your own account (section 3.10) |
 | `POST /access/pending/approve` | activate as a new user with groups and roles, or link to an existing one |
 | `POST /access/pending/reject` | drop from the pending list |
 | `PUT /access/users/{id}/groups`, `/roles` | replace their groups, or their roles |
@@ -336,9 +338,9 @@ Worth borrowing from those guides:
 ### 3.10 Who a sign-in belongs to
 
 **The problem.** A known sign-in is recognized by its Auth0 id, which is right. An
-*unknown* one is matched by email: `media.create_external_identity` finds a `media.user`
-with the same verified address and attaches the new sign-in to it, whether or not that
-user already has one. "Verified" means only that they control the address today.
+*unknown* one was matched by email: `media.create_external_identity` found a `media.user`
+with the same verified address and attached the new sign-in to it, whether or not that
+user already had one. "Verified" means only that they control the address today.
 
 Reproduced on 2026-12-27 with the real functions on a throwaway database: an admin signs
 in, then a different account with the same address does. The second is attached to the
@@ -357,9 +359,10 @@ The standards are plain about it: OpenID Connect says issuer and subject togethe
 only identifier to rely on, and that email must not be used as one. Google says the same,
 and that its subject is never reused.
 
-**Now, on its own, before anything else here**: match by email only when the user has no
-sign-in yet. One extra condition; tried on the same database, the second account is left
-pending, the owner keeps access, and somebody set up ahead of time still gets in. The cost
+**Fixed on 2026-12-27, on its own, before anything else here** (not deployed until the
+schema is): email matches only when nobody with that address has a sign-in yet. A second
+account is left pending, the owner keeps access, and somebody set up ahead of time still
+gets in. The cost
 is that a person who starts using a second method lands in the pending list. Sign-ins
 already attached are not touched, so check for unexpected ones too:
 
@@ -370,22 +373,49 @@ INNER JOIN media.external_identity ei ON ei.user_id = u.id
 GROUP BY u.id HAVING COUNT(*) > 1;
 ```
 
-**In phase 2: never match by email.** A sign-in is attached to a user in only three ways:
+**In phase 2: never match by email.** A sign-in is attached to a user in only four ways:
 
 1. accepting an invitation or join link, which creates a new user
-2. opening a **sign-in link** for an existing user, which works once and for an hour
-   (`invitation.for_user_id`). An admin makes one for somebody who lost their account or
-   wants a second method, *after checking by some other means that it is them*. Letting
-   people make their own can come later, if anyone asks
-3. an admin attaching one from the pending list. If its address matches an existing user
+2. **the person adding it themselves**, by signing in to both accounts (below)
+3. opening a **sign-in link** for an existing user, which works once and for an hour
+   (`invitation.for_user_id`). An admin makes one for somebody who can no longer sign in at
+   all, *after checking by some other means that it is them*
+4. an admin attaching one from the pending list. If its address matches an existing user
    the screen says so, as a warning rather than a suggestion
+
+**Adding a second sign-in yourself.** Having several sign-ins for one user was the reason
+`external_identity` was made, and matching by email was a shortcut to it. The safe version
+asks for proof of both accounts, rather than taking the address as proof:
+
+1. Signed in as usual, the person chooses "add another way to sign in", and signs in
+   *again* with the account they have.
+2. The api issues a one time code for that user, good for 10 minutes and one use.
+3. The app sends them to sign in with the second account.
+4. It shows both - "add Google, anna@... to your account Anna?" - and on yes sends the
+   code, as the second account. The api attaches that sign-in to the code's user.
+
+The details that make it safe:
+
+- *Signing in again at the start* stops somebody at an unlocked computer from quietly
+  adding their own account, which would let them back in for good. The api checks when
+  the sign-in really happened (`auth_time`); a recently renewed token proves nothing.
+- *The code stays in that browser*, and is never a link. Otherwise Anna could be tricked
+  into attaching her account to somebody else's, and then uploading her photos to them.
+  Naming both accounts before confirming is the second guard.
+- A sign-in that already belongs to a user, or was rejected, is refused. Users are never
+  merged this way, and disabled ones cannot do it.
+- The addition is audited, and shown the next time the person signs in any other way.
+- People can remove their own sign-ins too, though never the last.
+
+It only works while the first account still does. So offer it early, on the settings
+page, and before anyone needs it; afterwards only an admin can help.
 
 After that, email is only something to display. Every change to sign-ins is audited, and
 shown to the user when they next sign in.
 
 Also:
 
-- **The primary admin should have two sign-ins**, since nobody else can recover them.
+- **The primary admin should add a second sign-in as soon as this exists**, since nobody else can recover them.
   Failing both, the way back is a documented statement run on the server.
 - Admins should have two step verification on the account they sign in with.
 - Auth0 can link accounts itself. It does not by default; check that no action or
@@ -831,9 +861,9 @@ Each one can be released on its own.
 
 | # | phase | contents | done when |
 |---|---|---|---|
-| 0 | groundwork | **the email match fix in 3.10, released first and alone**; section 9 decisions; reproduce the section 1 problems and fix 1, 4 and 5; check Auth0 and server capacity | a second account with a known address stays pending; an Android upload over 1 MB works in production |
+| 0 | groundwork | **the email match fix in 3.10, released first and alone**; section 9 decisions; reproduce the other section 1 problems and fix 1 and 4; check Auth0 and server capacity | a second account with a known address stays pending; an Android upload over 1 MB works in production |
 | 1 | permissions | rename role to group, in the api, web app and publisher too; schema of 3.2; `has_permission`; disabled users; `permissions` on account-status; audit | every test passes with nobody's access changed |
-| 2 | user management | no more matching by email, sign-in links; `/access` api, `users:manage` scope, Users, Site groups and Roles screens | you can approve, invite, disable and assign without sql |
+| 2 | user management | no more matching by email, adding a second sign-in, sign-in links; `/access` api, `users:manage` scope, Users, Site groups and Roles screens | you can approve, invite, disable and assign without sql |
 | 3 | delegated editing | convert the functions in 3.4; swap `isAdmin` checks in the web app | someone with only `gps:edit` can fix gps and nothing else |
 | 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads |
 | 5 | view only links | `media.share_link`, `/shared` routes, gateway limit, viewer page, joining, review list | someone signed out can view a category, join to keep access, and be moved to a group; a link stops when it is turned off or reaches its end date |
@@ -854,8 +884,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
    later would change the same api twice. Access does not change
 2. the new `role`, `user_role`, `permission`, `role_permission` and `audit_event` tables:
    seed, grants, `deploy.sh` queue, `design.mmd` and the diagrams
-3. new columns on `user` and `external_identity`. Before the email index, check
-   production for duplicates: the deploy is one transaction and would roll back on one
+3. new columns on `user` and `external_identity`
 4. `has_permission`, `get_is_admin`, `get_user_state`; mark the primary admin
 5. `UserState`, the claims transformation, `UserStatus`, and cache eviction
 6. an active user requirement on the place cover policy
@@ -868,6 +897,8 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
   of the permission, holder of a *different* one, plain viewer, pending, disabled. A write
   function missing from the matrix fails the test, so a new one cannot be forgotten.
 - One test each for the escalation rules in 3.6 and the sharing table in 4.4.
+- Adding a sign-in fails with an old sign-in, a used or expired code, or an account that
+  already has a user.
 - Taking over a user by email fails: by address, by a second provider, and when disabled.
 - The function check described in 3.9.
 - Links, with a clock the test controls: no end date, an end date passing, moving and
