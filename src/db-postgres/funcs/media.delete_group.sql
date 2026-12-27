@@ -45,6 +45,10 @@ BEGIN
         RETURN 10;
     END IF;
 
+    -- somebody asking to share with it, or who once did
+    DELETE FROM media.share_request sr
+    WHERE sr.group_id = _group_id;
+
     DELETE FROM media.user_group ug
     WHERE ug.group_id = _group_id;
 

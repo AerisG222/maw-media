@@ -45,12 +45,12 @@ public class WriteAccessTests
         ["update_category"] = new(Permissions.CategoryEdit, "media.update_category(@user, @category, 'renamed', '2001-01-02') = 0", OwnerMay: true),
         ["create_category"] = new(Permissions.CategoryCreate, "media.create_category(@user, uuidv7(), 'new', '2001-01-02') = 0", NeedsSight: false),
 
-        ["set_category_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_category_groups(@user, @category, @groups)) = 'applied'"),
-        ["get_category_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_category_groups(@user, @category)) = 0"),
-        ["set_media_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_media_groups(@user, ARRAY[@media], @groups)) = 'applied'"),
-        ["get_media_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_media_groups(@user, @media)) = 0"),
+        ["set_category_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_category_groups(@user, @category, @groups)) = 'applied'", OwnerMay: true),
+        ["get_category_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_category_groups(@user, @category)) = 0", OwnerMay: true),
+        ["set_media_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_media_groups(@user, ARRAY[@media], @groups)) = 'applied'", OwnerMay: true),
+        ["get_media_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_media_groups(@user, @media)) = 0", OwnerMay: true),
         // skips what the caller may not change rather than refusing: see ClearingARestriction below
-        ["clear_media_groups"] = new(Permissions.CategoryShare, "media.clear_media_groups(@user, ARRAY[@media]) = 0", NeedsSight: false),
+        ["clear_media_groups"] = new(Permissions.CategoryShare, "media.clear_media_groups(@user, ARRAY[@media]) = 0", NeedsSight: false, OwnerMay: true),
         ["get_groups"] = new(Permissions.CategoryShare, "EXISTS (SELECT 1 FROM media.get_groups(@user))", NeedsSight: false),
 
         ["set_place_cover"] = new(Permissions.PlaceEdit, "media.set_place_cover(@user, @place, @media, uuidv7()) <> 1", NeedsSight: false),
@@ -66,6 +66,10 @@ public class WriteAccessTests
         // admins and whoever manages users: AccessTests, SignInTests
         "approve_sign_in", "create_group", "create_role", "create_sign_in_link", "create_user", "delete_group", "delete_role",
         "reject_sign_in", "set_user_disabled", "set_user_groups", "set_user_roles", "update_group", "update_role",
+
+        // people's own groups, and sharing what is theirs: SharingTests
+        "add_group_member", "cancel_share_request", "create_own_group", "decide_share_request", "delete_own_group",
+        "remove_group_member", "request_category_share", "set_category_person", "update_own_group",
 
         // about the caller themselves, whoever they are, or somebody not yet signed in
         "add_comment", "attach_sign_in", "confirm_sign_in", "create_external_identity", "create_sign_in_code", "remove_sign_in",

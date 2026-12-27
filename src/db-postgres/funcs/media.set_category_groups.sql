@@ -7,15 +7,18 @@
 -- anything is wrong nothing changes and every problem is returned.  one row per
 -- problem, or a single 'applied' row:
 --
---   not_admin            the caller does not have category:share (alone).  named for
---                        what it once meant, and kept as the api before this one
---                        knows it
+--   not_admin            the caller neither owns the category nor has category:share
+--                        (alone).  named for what it once meant, and kept as the api
+--                        before this one knows it
 --   not_found            no such category, or none the caller can see (alone)
 --   no_groups            no groups were named (alone).  a category granted to
 --                        nobody is hidden from everyone, admins included, with
---                        nothing in the api to find it again
+--                        nothing in the api to find it again.  one that somebody owns can be
+--                        left with none, as they keep it: it is a draft again
 --   unknown_group        detail is the id of a group that does not exist, or is not
---                        the caller's to choose - see media.get_groups
+--                        the caller's to choose - see media.get_category_sharing
+--   needs_review         detail is the id of a site group that an admin has to agree to
+--                        first - see media.request_category_share
 --   would_hide_from_you  the caller holds none of the new groups, so the change
 --                        would hide the category from whoever is making it.  for
 --                        a media there is a listing to recover from that; for a
@@ -61,17 +64,20 @@ DECLARE
     _before UUID[];
     _personal UUID[];
 BEGIN
-    IF NOT media.has_permission(_user_id, 'category:share') THEN
-        RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
-        RETURN;
-    END IF;
-
     IF NOT media.can_change_category(_user_id, _category_id, 'category:share') THEN
-        RETURN QUERY SELECT NULL::UUID, 'not_found'::TEXT, NULL::TEXT;
+        RETURN QUERY
+        SELECT
+            NULL::UUID,
+            CASE WHEN media.has_permission(_user_id, 'category:share') THEN 'not_found' ELSE 'not_admin' END,
+            NULL::TEXT;
         RETURN;
     END IF;
 
-    IF COALESCE(ARRAY_LENGTH(_group_ids, 1), 0) = 0 THEN
+    _group_ids := COALESCE(_group_ids, ARRAY[]::UUID[]);
+
+    IF CARDINALITY(_group_ids) = 0
+        AND EXISTS (SELECT 1 FROM media.category c WHERE c.id = _category_id AND c.owner_id IS NULL)
+    THEN
         RETURN QUERY SELECT NULL::UUID, 'no_groups'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
@@ -107,16 +113,16 @@ BEGIN
     WITH requested_groups AS
     (
         -- name is null when there is no such group: a real one always has a name
-        SELECT DISTINCT r.id, g.name
+        SELECT DISTINCT r.id, g.name, g.needs_review
         FROM UNNEST(_group_ids) AS r(id)
         LEFT OUTER JOIN
         (
-            SELECT gg.id, gg.name
-            FROM media.get_groups(_user_id) gg
+            SELECT s.id, s.name, s.needs_review
+            FROM media.get_category_sharing(_user_id, _category_id) s
 
             UNION ALL
 
-            SELECT pg.id, pg.name
+            SELECT pg.id, pg.name, FALSE
             FROM media.group pg
             WHERE pg.id = ANY(_personal)
         ) g
@@ -139,6 +145,12 @@ BEGIN
     SELECT NULL::UUID, 'unknown_group'::TEXT, rr.id::TEXT
     FROM requested_groups rr
     WHERE rr.name IS NULL
+
+    UNION ALL
+
+    SELECT NULL::UUID, 'needs_review'::TEXT, rr.id::TEXT
+    FROM requested_groups rr
+    WHERE rr.needs_review
 
     UNION ALL
 

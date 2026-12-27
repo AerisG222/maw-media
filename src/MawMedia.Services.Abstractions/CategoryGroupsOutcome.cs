@@ -9,7 +9,7 @@ public enum CategoryGroupsOutcome
 {
     Ok,
 
-    // the caller does not have category:share
+    // the caller neither owns it nor has category:share
     NotAllowed,
 
     NotFound,

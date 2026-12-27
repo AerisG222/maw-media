@@ -139,6 +139,20 @@ public static class AccessRoutes
             .RequireAuthorization(AuthorizationPolicies.UserManager);
 
         group
+            .MapGet("/share-requests", GetShareRequests)
+            .WithName("access-share-requests")
+            .WithSummary("Share Requests")
+            .WithDescription("Categories people have asked to share with a site group. Empty for anybody but an admin")
+            .RequireAuthorization(AuthorizationPolicies.UserManager);
+
+        group
+            .MapPut("/share-requests/{categoryId:guid}/{groupId:guid}", DecideShareRequest)
+            .WithName("access-share-request-decide")
+            .WithSummary("Decide Share Request")
+            .WithDescription("Shares the category with the group, or turns the request down")
+            .RequireAuthorization(AuthorizationPolicies.UserManager);
+
+        group
             .MapGet("/roles", GetRoles)
             .WithName("access-roles")
             .WithSummary("Roles")
@@ -344,6 +358,21 @@ public static class AccessRoutes
         [FromRoute] Guid id,
         CancellationToken token
     ) => Answer(await repo.DeleteGroup(GetUserId(user), id, token));
+
+    static async Task<Ok<IReadOnlyList<ShareRequest>>> GetShareRequests(
+        ClaimsPrincipal user,
+        ISharingRepository repo,
+        CancellationToken token
+    ) => TypedResults.Ok(await repo.GetShareRequests(GetUserId(user), token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> DecideShareRequest(
+        ClaimsPrincipal user,
+        ISharingRepository repo,
+        [FromRoute] Guid categoryId,
+        [FromRoute] Guid groupId,
+        [FromBody] ShareDecisionRequest request,
+        CancellationToken token
+    ) => Answer(await repo.DecideShareRequest(GetUserId(user), categoryId, groupId, request.Approve, token));
 
     static async Task<Ok<IReadOnlyList<Role>>> GetRoles(
         ClaimsPrincipal user,

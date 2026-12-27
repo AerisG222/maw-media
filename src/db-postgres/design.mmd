@@ -138,6 +138,17 @@ erDiagram
         UUID created_by FK
     }
 
+    %% asking to share with a site group, which an admin decides
+    share_request {
+        UUID category_id PK, FK
+        UUID group_id PK, FK
+        UUID requested_by FK
+        TIMESTAMPTZ created
+        TIMESTAMPTZ decided_at "nullable"
+        UUID decided_by FK "nullable"
+        BOOLEAN approved "nullable"
+    }
+
     category_favorite {
         UUID created_by PK, FK
         UUID category_id PK, FK
@@ -436,6 +447,10 @@ erDiagram
     category ||--o{ category_group : "category_id"
     group ||--o{ category_group : "group_id"
     user ||--o{ category_group : "created_by"
+    category ||--o{ share_request : "category_id"
+    group ||--o{ share_request : "group_id"
+    user ||--o{ share_request : "requested_by"
+    user |o--o{ share_request : "decided_by"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
     category ||--o{ category_media : "category_id"
@@ -498,7 +513,7 @@ erDiagram
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
     class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event,sign_in_token access
-    class category,category_group,category_favorite,category_media category
+    class category,category_group,share_request,category_favorite,category_media category
     class type,scale,media,file,media_group,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place
     class person_status,person,face,person_favorite,clan,clan_person people

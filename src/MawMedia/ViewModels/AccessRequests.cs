@@ -33,6 +33,10 @@ public sealed record GroupRequest(
     string Name
 );
 
+public sealed record ShareDecisionRequest(
+    bool Approve
+);
+
 public sealed record RoleRequest(
     string Name,
     string? Description,

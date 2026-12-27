@@ -65,7 +65,7 @@ var api = app
 
 api.MapGroup("/access").MapAccessRoutes();
 api.MapGroup("/auth").MapAuthRoutes();
-api.MapGroup("/categories").MapCategoryRoutes();
+api.MapGroup("/categories").MapCategoryRoutes().MapCategorySharingRoutes();
 api.MapGroup("/clans").MapClanRoutes();
 api.MapGroup("/config").MapConfigRoutes();
 api.MapGroup("/faces").MapFaceRoutes();

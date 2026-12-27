@@ -2,7 +2,7 @@
 -- again.
 --
 --   0  done
---   1  the caller does not have category:share
+--   1  the caller neither has category:share nor owns any of these
 --
 -- nothing can block this.  every guard media.set_media_groups applies exists to
 -- stop a restricted media leaking through a wider audience, and lifting a
@@ -18,11 +18,11 @@ CREATE OR REPLACE FUNCTION media.clear_media_groups
 RETURNS INTEGER
 AS $$
 BEGIN
-    IF NOT media.has_permission(_user_id, 'category:share') THEN
+    _media_ids := media.get_changeable_media(_user_id, _media_ids, 'category:share');
+
+    IF NOT media.has_permission(_user_id, 'category:share') AND CARDINALITY(_media_ids) = 0 THEN
         RETURN 1;
     END IF;
-
-    _media_ids := media.get_changeable_media(_user_id, _media_ids, 'category:share');
 
     -- before the change, while what it replaces can still be read
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)

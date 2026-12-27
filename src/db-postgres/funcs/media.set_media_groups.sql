@@ -9,15 +9,18 @@
 --
 -- one row per problem, or one 'applied' row per media when it succeeds:
 --
---   not_admin          the caller does not have category:share (alone, with no media
---                      id).  named for what it once meant, and kept as the api
+--   not_admin          the caller neither has category:share nor owns any of these
+--                      (alone, with no media id).  named for what it once meant, and kept as the api
 --                      before this one knows it
 --   no_media           no media were named (alone)
 --   no_groups          no groups were named (alone).  an empty list would mean
 --                      "visible to nobody", which is never what an empty picker
---                      meant - removing a restriction is media.clear_media_groups
+--                      meant - removing a restriction is media.clear_media_groups.  not so for
+--                      somebody hiding only photos of their own: they keep seeing them,
+--                      so for them it means "only me", and the admins
 --   unknown_group      detail is the id of a group that does not exist, or is not
---                      the caller's to choose - see media.get_groups (no media id)
+--                      known to the caller: neither one they could choose nor one a
+--                      category holding the media is shared with (no media id)
 --   not_found          no such media, or none the caller can see
 --   group_not_granted  detail names a group that no category holding the media
 --                      grants.  a restriction narrows a category and cannot widen
@@ -62,7 +65,9 @@ DECLARE
     _kept_media UUID[];
     _kept_groups UUID[];
 BEGIN
-    IF NOT media.has_permission(_user_id, 'category:share') THEN
+    _changeable := media.get_changeable_media(_user_id, _media_ids, 'category:share');
+
+    IF NOT media.has_permission(_user_id, 'category:share') AND CARDINALITY(_changeable) = 0 THEN
         RETURN QUERY SELECT NULL::UUID, 'not_admin'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
@@ -72,12 +77,24 @@ BEGIN
         RETURN;
     END IF;
 
-    IF COALESCE(ARRAY_LENGTH(_group_ids, 1), 0) = 0 THEN
+    _group_ids := COALESCE(_group_ids, ARRAY[]::UUID[]);
+
+    IF CARDINALITY(_group_ids) = 0
+        AND
+        (
+            media.get_is_admin(_user_id)
+            OR EXISTS
+            (
+                SELECT 1
+                FROM media.media m
+                WHERE m.id = ANY(_media_ids)
+                    AND m.owner_id IS DISTINCT FROM _user_id
+            )
+        )
+    THEN
         RETURN QUERY SELECT NULL::UUID, 'no_groups'::TEXT, NULL::TEXT;
         RETURN;
     END IF;
-
-    _changeable := media.get_changeable_media(_user_id, _media_ids, 'category:share');
 
     RETURN QUERY
     WITH requested_media AS
@@ -90,7 +107,30 @@ BEGIN
         -- name is null when there is no such group: a real one always has a name
         SELECT DISTINCT r.id, g.name
         FROM UNNEST(_group_ids) AS r(id)
-        LEFT OUTER JOIN media.get_groups(_user_id) g
+        LEFT OUTER JOIN
+        (
+            SELECT gg.id, gg.name
+            FROM media.get_groups(_user_id) gg
+
+            UNION
+
+            SELECT og.id, og.name
+            FROM media.group og
+            WHERE og.kind = 'normal'
+                AND
+                (
+                    og.owner_id = _user_id
+                    OR EXISTS
+                    (
+                        SELECT 1
+                        FROM media.category_media cm
+                        INNER JOIN media.category_group cg
+                            ON cg.category_id = cm.category_id
+                        WHERE cm.media_id = ANY(_changeable)
+                            AND cg.group_id = og.id
+                    )
+                )
+        ) g
             ON g.id = r.id
     )
     SELECT NULL::UUID, 'unknown_group'::TEXT, rr.id::TEXT

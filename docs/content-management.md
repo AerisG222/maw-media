@@ -3,7 +3,7 @@
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
-(4.1, 4.2). The rest is proposed; what is settled and what still needs deciding is in section 9
+(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), but no screens for either. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -129,7 +129,7 @@ Three rules cover the rest:
    reach it: a gps editor cannot change Anna's photos, nor `category:share` her audience.
    Only she and an admin can. Owning a category
    also brings what sharing it takes: making groups, inviting people and making links.
-   These are not separate permissions. The test is one function, `media.can_share`: you
+   These are not separate permissions. The test is one function, `media.get_can_share`: you
    own a category, or could create one.
 3. **You can never change what you cannot see.** An admin is the exception, as
    somebody has to be able to bring back what was hidden by mistake.
@@ -160,7 +160,7 @@ media.share_link       (id, token_hash, token_encrypted, category_id, label, cre
                         created, expires NULL, revoked_at, last_used,
                         join_group_id NULL)
 media.share_request    (category_id, group_id, requested_by, created,
-                        decided_at, decided_by, approved)
+                        decided_at, decided_by, approved)   -- done. PK is the first two
 
 media.category_submission, and category_group + can_contribute   -- section 4.10
 
@@ -245,7 +245,7 @@ users. The 33 functions that called it split like this, **done** in phase 3:
 |---|---|
 | `bulk_set_` / `bulk_clear_media_gps_override`, `get_gps_override_review` | `gps:edit` |
 | `set_place_parent`, `merge_places`, `set_` / `clear_place_cover`, `set_landmark_class_hidden`, `get_landmark_classes` | `place:edit` |
-| `get_` / `set_category_groups`, `get_` / `set_` / `clear_media_groups`, `get_restricted_media`, `get_groups` | `category:share` for the library. The owner too in phase 4, with the rules in 4.4 |
+| `get_` / `set_category_groups`, `get_` / `set_` / `clear_media_groups`, `get_restricted_media`, `get_groups` | `category:share` for the library. The owner of what is owned, with the rules in 4.4 |
 | face and person sync (6), jobs' location and landmark functions (10), `get_admin_summary` | stay admin |
 
 The gps functions accept whoever owns the photo, and `set_category_teaser` (`category:edit`)
@@ -259,8 +259,7 @@ the permission that kind of change needs, and never let one reach what somebody 
   This part of 4.4 and 4.5 is needed as soon as anybody else can share.
 - The place tree has no such limit: `place:edit` reaches every place, whether or not you have
   photos there you can see, as the tree is everybody's and holds nobody's content.
-- Nothing asks for `category:contribute`, `category:publish`,
-  `category:delete` or `comment:moderate` yet: what they allow is not built.
+- Nothing asks for `category:contribute`, `category:delete` or `comment:moderate` yet: what they allow is not built.
 
 `has_permission` raises an error for a permission that does not exist, as a misspelt one
 would otherwise work for admins and refuse everybody else.
@@ -613,16 +612,20 @@ Anyone who owns a category can make groups and decide who is in them.
 
 | | |
 |---|---|
-| `GET /groups` | groups you may share with, and groups you are in |
+| `GET /groups/mine` | the groups you own, and those you are in |
 | `POST /groups`, `PUT`, `DELETE /groups/{id}` | create, rename, delete - yours only |
-| `GET /groups/{id}/members`, `DELETE /groups/{id}/members/{userId}` | see and remove members; removing yourself is leaving |
-| `POST /groups/{id}/members` | add somebody you invited, or already share a group with |
-| `GET`, `POST /invitations`, `DELETE /invitations/{id}` | list, create and revoke, with or without a group |
-| `GET /people` | who you may add: people you invited, and people in your groups, with the groups of yours they are in |
-| `GET /invitations/{token}`, `POST .../accept` | who is asking and to what, then join |
+| `GET /groups/{id}/members`, `PUT`, `DELETE /groups/{id}/members/{userId}` | see, add and remove members; removing yourself is leaving |
+| `GET /groups/people` | who you may add, with the groups of yours they are in |
+| `GET`, `POST /invitations`, `DELETE /invitations/{id}` | *not built.* List, create and revoke, with or without a group |
+| `GET /invitations/{token}`, `POST .../accept` | *not built.* Who is asking and to what, then join |
+
+`GET /groups` stays the list to choose from for the *library*, for `category:share`. What an
+owner may choose depends on the category, so it comes with it: `GET /categories/{id}/sharing`.
 
 - Members see a group's name and owner, not who else is in it. The people you can pick
-  are those you invited or share a group with, so nobody can browse everyone on the site.
+  are those you invited, share a *site* group with, have in a group of yours, or whose group
+  you are in, so nobody can browse everyone on the site. Two people in Anna's group are not
+  shown each other. An admin can pick anybody.
 - The owner sees members with name and verified email, to spot anyone unexpected.
 - Deleting a group takes its access with it. That is refused while a photo restriction
   names it, because removing the last group from a restriction would *unrestrict* the
@@ -667,6 +670,23 @@ bring someone else, they ask Anna.
 | a site group you are in | review by an admin, unless you hold `category:publish` |
 | a group somebody else owns | not possible |
 
+**Done**, in the database and api. One function decides it, `media.get_category_sharing`, which
+the sharing screen lists and `media.set_category_groups` accepts from:
+
+| | |
+|---|---|
+| `GET /categories/{id}/sharing` | the groups it is shared with or could be, which need review, and the people |
+| `PUT /categories/{id}/groups` | the whole list of groups. Refused with `needs_review` if one has to be asked for |
+| `PUT`, `DELETE /categories/{id}/people/{userId}` | share with one person, or stop |
+| `PUT`, `DELETE /categories/{id}/share-requests/{groupId}` | ask for a site group, or take that back |
+| `GET /access/share-requests`, `PUT /access/share-requests/{categoryId}/{groupId}` | what is waiting, and an admin's answer |
+
+- A group a category already has may stay, whoever put it there. Taking an approved site
+  group away means asking again to bring it back. One that was declined can be asked for again.
+- An owner may share with nobody, which makes it a draft again, and may hide a photo of theirs
+  from everybody but themselves and the admins. An empty list is refused from anybody else.
+- A photo restricted to some groups stays hidden from people the category is shared with by
+  themselves, as they are not seeing it through one of those groups.
 - **Review is per group, not per category.** Anna can share with her friends at once while
   her request to share with `family` waits in `media.share_request`.
 - Nobody can add to a group somebody else owns, because everyone in it would start getting
@@ -1083,8 +1103,9 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 
 1. **done** - owners, personal groups and drafts (4.1, 4.2); making a category, and changing
    its name and date. Nobody's access changed: everything there was is in the library
-2. groups people own, and who an owner may share with, review included (4.3, 4.4)
-3. what changes once strangers are let in (4.6), which has to come before the next
+2. **done** - groups people own, and who an owner may share with, review included (4.3, 4.4)
+3. what changes once strangers are let in (4.6), which has to come before the next; and telling
+   syncing clients that what they may see has changed (4.8), as being added to a group does not
 4. invitations (4.3)
 5. adding photos to a category, one's own or somebody else's, with approval (4.10). Search has
    to be refreshed from here on (section 1, problem 6): until then a renamed category is found

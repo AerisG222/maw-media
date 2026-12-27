@@ -1,0 +1,99 @@
+using System.Security.Claims;
+using MawMedia.Authorization.Claims;
+using MawMedia.Models;
+using MawMedia.Services.Abstractions;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using static MawMedia.Routes.AccessAnswers;
+
+namespace MawMedia.Routes;
+
+// what the sharing screen of a category needs beyond choosing its groups, which is
+// PUT /categories/{id}/groups.  see docs/content-management.md, section 4.4
+public static class CategorySharingRoutes
+{
+    public static RouteGroupBuilder MapCategorySharingRoutes(this RouteGroupBuilder group)
+    {
+        group
+            .MapGet("/{id:guid}/sharing", GetSharing)
+            .WithName("category-sharing")
+            .WithSummary("Category Sharing")
+            .WithDescription("Who a category is shared with, and the groups it could be")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapPut("/{id:guid}/people/{userId:guid}", AddPerson)
+            .WithName("category-add-person")
+            .WithSummary("Share With a Person")
+            .WithDescription("Shares a category of yours with somebody you know")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapDelete("/{id:guid}/people/{userId:guid}", RemovePerson)
+            .WithName("category-remove-person")
+            .WithSummary("Stop Sharing With a Person")
+            .WithDescription("Leaves what they see through a group as it is")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapPut("/{id:guid}/share-requests/{groupId:guid}", RequestShare)
+            .WithName("category-request-share")
+            .WithSummary("Ask to Share")
+            .WithDescription("Asks an admin to let a site group see a category of yours")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
+            .MapDelete("/{id:guid}/share-requests/{groupId:guid}", CancelRequest)
+            .WithName("category-cancel-share-request")
+            .WithSummary("Stop Asking to Share")
+            .WithDescription("Takes back a request nobody has decided yet")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        return group;
+    }
+
+    static async Task<Results<Ok<CategorySharing>, NotFound>> GetSharing(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        CancellationToken token
+    ) =>
+        await repo.GetCategorySharing(Caller(user), id, token) is { } sharing
+            ? TypedResults.Ok(sharing)
+            : TypedResults.NotFound();
+
+    static async Task<Results<NoContent, ProblemHttpResult>> AddPerson(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromRoute] Guid userId,
+        CancellationToken token
+    ) => SharingAnswer(await repo.SetCategoryPerson(Caller(user), id, userId, true, token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> RemovePerson(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromRoute] Guid userId,
+        CancellationToken token
+    ) => SharingAnswer(await repo.SetCategoryPerson(Caller(user), id, userId, false, token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> RequestShare(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromRoute] Guid groupId,
+        CancellationToken token
+    ) => SharingAnswer(await repo.RequestShare(Caller(user), id, groupId, token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> CancelRequest(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromRoute] Guid groupId,
+        CancellationToken token
+    ) => SharingAnswer(await repo.CancelShareRequest(Caller(user), id, groupId, token));
+
+    // nobody has the empty id, so somebody signed in and not let in yet is refused like a stranger
+    static Guid Caller(ClaimsPrincipal user) => user.GetMediaUserId() ?? Guid.Empty;
+}

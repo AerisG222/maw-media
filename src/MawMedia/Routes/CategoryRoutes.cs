@@ -130,7 +130,7 @@ public static class CategoryRoutes
         // a reader's to know - and under the write scope with the rest of
         // restriction management.  see docs/media-restrictions.md
         // who may see a category - the first api over media.category_group.
-        // needs category:share, which the database enforces, under the write scope with
+        // for its owner, or with category:share, which the database enforces, under the write scope with
         // the rest of group management.  an admin can always see and fix them, even for
         // a category hidden from them.
         group

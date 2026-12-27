@@ -138,6 +138,9 @@ erDiagram
     user ||--o{ category : "modified_by"
     group ||--o{ category_group : "group_id"
     user ||--o{ category_group : "created_by"
+    group ||--o{ share_request : "group_id"
+    user ||--o{ share_request : "requested_by"
+    user |o--o{ share_request : "decided_by"
     user ||--o{ category_favorite : "created_by"
     user ||--o{ category_media : "created_by"
     user ||--o{ category_media : "modified_by"
@@ -159,7 +162,7 @@ erDiagram
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
     class external_identity,sign_in_token,user,group,user_group,permission,role,role_permission,user_role,audit_event access
-    class category,category_favorite,category_group,category_media category_ref
+    class category,category_favorite,category_group,category_media,share_request category_ref
     class landmark_class landmark_ref
     class comment,favorite,media,media_group media_ref
     class clan,person_favorite people_ref

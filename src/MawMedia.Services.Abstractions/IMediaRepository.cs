@@ -22,15 +22,16 @@ public interface IMediaRepository
     Task<bool> BulkClearGpsOverride(Guid userId, Guid[] mediaIds, CancellationToken token = default);
 
     // restrictions: media visible to fewer groups than their category grants.
-    // needs category:share - see media.set_media_groups.  GetGroups is null for a caller
-    // without it; ClearMediaGroups is false for one.
+    // for the media's owner, or with category:share - see media.set_media_groups.  GetGroups,
+    // which is about the library, is null without the permission.
     Task<IReadOnlyList<Group>?> GetGroups(Guid userId, CancellationToken token = default);
     Task<MediaGroupsResult> GetMediaGroups(Guid userId, Guid mediaId, CancellationToken token = default);
     Task<MediaRestrictionResult> SetMediaGroups(Guid userId, Guid[] mediaIds, Guid[] groupIds, CancellationToken token = default);
     Task<bool> ClearMediaGroups(Guid userId, Guid[] mediaIds, CancellationToken token = default);
 
     // every restricted media - including any the caller cannot see - optionally in
-    // one category.  null for a caller without category:share.
+    // one category.  null for a caller with neither category:share nor a
+    // category of their own.
     Task<IReadOnlyList<RestrictedMedia>?> GetRestrictedMedia(Guid userId, Guid? categoryId, CancellationToken token = default);
 
     Task<IEnumerable<InaccurateLocation>> GetInaccurateLocations(Guid userId, CancellationToken token = default);

@@ -14,6 +14,28 @@ static class AccessAnswers
     public static ProblemHttpResult Invalid(string detail) =>
         TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest);
 
+    // the same outcomes, as told to somebody running their own groups and categories
+    public static Results<NoContent, ProblemHttpResult> SharingAnswer(AccessOutcome outcome) =>
+        outcome == AccessOutcome.Applied
+            ? TypedResults.NoContent()
+            : RefuseSharing(outcome);
+
+    public static ProblemHttpResult RefuseSharing(AccessOutcome outcome)
+    {
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You need a category of your own before you can do this."),
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, or is not yours to change."),
+            AccessOutcome.Self => (StatusCodes.Status400BadRequest, "It is theirs, so they can always see it."),
+            AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "Sharing with this group does not need to be asked for, or is not possible."),
+            AccessOutcome.DuplicateName => (StatusCodes.Status409Conflict, "You already have a group with that name."),
+            AccessOutcome.InUse => (StatusCodes.Status409Conflict, "Some photos are restricted to this group, and would no longer be. Change those first."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+
     // the detail is written to be shown to whoever tried
     public static ProblemHttpResult Refuse(AccessOutcome outcome)
     {

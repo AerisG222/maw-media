@@ -1,7 +1,7 @@
 # Media Restrictions
 
 Status: **complete.** Known gaps are listed in section 5.
-Last updated: 2026-12-27 (roles renamed to groups, and identified by id; `category:share` rather than admins only)
+Last updated: 2026-12-27 (roles renamed to groups, and identified by id; `category:share` rather than admins only; owners of a photo)
 
 Lets an admin, or anybody with the `category:share` permission, hide individual photos in a category from some of the groups that
 can see the category - "these few are for admin, not friend" - without moving them
@@ -36,13 +36,15 @@ persons, and the `/assets` file check.
 ## 2. API
 
 All routes require the `media:write` scope, and the `category:share` permission, which
-admins always have. Anybody else signed in gets `403`.
+admins always have. The permission is for the library. A photo that belongs to somebody is
+theirs and the admins' to restrict, with no permission needed. Anybody else signed in gets `403`.
 
 Somebody who has the permission without being an admin is held to three more rules:
 
 - They can only change, or be told about, what they can see. Anything else is `not_found`
   to them, and is left out of the lists.
-- They can only choose the site's own groups, not one somebody else made.
+- They can only choose the site's own groups, their own, and those a category holding the photo
+  is already shared with.
 - They cannot hide anything from the admins. The `admin` group stays on a category that has
   it, and is added to a restriction on a photo in one, whatever they send. An admin sees
   everything, so would have no way to notice.
@@ -59,12 +61,13 @@ Somebody who has the permission without being an admin is held to three more rul
 | `GET /api/v1/media/restricted` | the same across the whole library, optionally `?categoryId=` |
 
 Groups are identified by **id**, in requests and answers alike, because a name is only
-unique per owner: `ownerId` is null for a group of the site's own, which today is all of
-them. `GET /groups` is where the names are. Whoever owns a photo keeps seeing it whatever the
+unique per owner: `ownerId` is null for a group of the site's own, and
+otherwise is the person it belongs to. `GET /groups` is where the names are. Whoever owns a photo keeps seeing it whatever the
 list says, through a personal group that no answer mentions
 ([content-management.md](content-management.md), section 4.2). The list is the whole restriction, not a delta,
 so a repeated call is harmless. An empty list is refused rather than read as
-"visible to nobody"; use `DELETE` to remove a restriction.
+"visible to nobody"; use `DELETE` to remove a restriction. The exception is somebody hiding
+only photos of their own: they still see them, so it means "only me", and the admins.
 
 ### Badging and filtering restricted photos
 

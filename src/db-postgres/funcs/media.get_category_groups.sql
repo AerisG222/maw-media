@@ -3,7 +3,7 @@
 --
 --   result 0  ok - group_ids holds the groups, in name order.  a personal group is not among
 --             them: nobody chooses it, and media.set_category_groups leaves it alone
---   result 1  the caller does not have category:share
+--   result 1  the caller neither owns the category nor has category:share
 --   result 2  no such category, or none the caller can see
 --
 -- an admin can see this of any category, including one hidden from them.
@@ -17,13 +17,8 @@ CREATE OR REPLACE FUNCTION media.get_category_groups
 )
 AS $$
 BEGIN
-    IF NOT media.has_permission(_user_id, 'category:share') THEN
-        result := 1;
-        RETURN;
-    END IF;
-
     IF NOT media.can_change_category(_user_id, _category_id, 'category:share') THEN
-        result := 2;
+        result := CASE WHEN media.has_permission(_user_id, 'category:share') THEN 2 ELSE 1 END;
         RETURN;
     END IF;
 

@@ -4,7 +4,7 @@
 --   result 0  ok - group_ids holds the restriction, in name order; empty when there
 --             is none.  a personal group is not among them, as in
 --             media.get_category_groups
---   result 1  the caller does not have category:share
+--   result 1  the caller neither owns the media nor has category:share
 --   result 2  no such media, or none the caller can see
 --
 -- an empty array means "follows its category", which is the state of every
@@ -18,13 +18,8 @@ CREATE OR REPLACE FUNCTION media.get_media_groups
 )
 AS $$
 BEGIN
-    IF NOT media.has_permission(_user_id, 'category:share') THEN
-        result := 1;
-        RETURN;
-    END IF;
-
     IF CARDINALITY(media.get_changeable_media(_user_id, ARRAY[_media_id], 'category:share')) = 0 THEN
-        result := 2;
+        result := CASE WHEN media.has_permission(_user_id, 'category:share') THEN 2 ELSE 1 END;
         RETURN;
     END IF;
 

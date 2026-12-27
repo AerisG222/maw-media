@@ -5,8 +5,8 @@ using Npgsql;
 
 namespace MawMedia.Services.Tests;
 
-// groups that belong to a person rather than to the site.  nothing in the api makes one
-// yet, so these insert their own - what is tested is what a group's *name* may decide.
+// groups that belong to a person rather than to the site: what a group's *name* may decide.
+// making and running them is SharingTests.
 public class GroupTests
 {
     readonly TestFixture _fixture;

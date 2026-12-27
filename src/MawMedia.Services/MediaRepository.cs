@@ -356,7 +356,7 @@ public sealed class MediaRepository
         // asked separately because the listing alone cannot tell "not allowed"
         // from "nothing is restricted" - both are no rows, and a client must be
         // able to tell them apart.  the function checks again for itself.
-        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission);", new { userId, permission = Permissions.CategoryShare }, token))
+        if (!await ExecuteScalar<bool>("SELECT media.has_permission(@userId, @permission) OR media.get_can_share(@userId);", new { userId, permission = Permissions.CategoryShare }, token))
         {
             return null;
         }
