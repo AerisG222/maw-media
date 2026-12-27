@@ -1,7 +1,7 @@
 # Content Management
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
-and the email match fix (3.10). Of phase 2, the api for managing users (3.6, 3.7) is built, and its screens and
+and the email match fix (3.10). Of phase 2, managing users is built, api and screens (3.6 to 3.8), and
 second sign-ins are not. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-27
 
@@ -166,7 +166,7 @@ media.user             + disabled_at, disabled_by   -- done
                        + is_primary_admin BOOLEAN   -- done. partial unique index: at most one
                        + unique index on LOWER(email)   -- done
 
-media.external_identity + issuer, last_seen         -- unique on (issuer, external_id)
+media.external_identity + issuer                    -- unique on (issuer, external_id)
                         + rejected_at, rejected_by  -- done. keeps the pending list clean
 
 media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
@@ -186,9 +186,10 @@ media.audit_event      (id, created, user_id, action, subject_type, subject_id, 
   several people can change access, "who did this?" needs an answer. So far it records
   sharing a category, restricting a photo, and a sign-in matched by email. The api can add
   to it, but not change or remove what is there.
-- `issuer` and `last_seen` on `external_identity` come with second sign-ins, which first need them.
+- `issuer` on `external_identity` comes with second sign-ins, which first need it.
 
-Until the screens in 3.8 exist, by hand, or through the api in 3.7:
+The primary admin is set by hand. The others are done from the Users screen (3.8), and are
+here for when it cannot be reached:
 
 ```sql
 -- the primary admin: once, in each environment
@@ -332,21 +333,23 @@ Pending identities are named in the request body, not the path: Auth0 ids contai
 
 ### 3.8 Screens
 
-In the web app's admin area, called **Users** as *People* already means faces:
+**Done**, in the web app's admin area, called **Users** as *People* already means faces.
+The area opens to anyone holding `user:manage`, who sees only these three pages.
 
-- **Users** - pending first, with a count on the admin nav item. Approving asks for groups
-  in the same step, because approving somebody into none shows them an empty site. Most
-  people need only a group; roles are for those who help run things.
-- **User** - their sign-ins, with provider and last use; groups ("can see") and roles ("can do") side by side, what the roles add up
-  to, how many categories they can see, what they own, who invited them, disable, recent changes.
-- **Site groups** - members, and the categories each can see. Own groups are listed apart,
-  with owner and size, so an admin can see they exist and step in if needed.
-- **Roles** - members and permissions.
+- **Users** - whoever is waiting comes first, with a count on the admin nav item. Approving
+  asks for groups in the same step and warns when there are none, because that person would
+  find an empty site. Most people need only a group; roles are for those who help run things.
+- **A user** opens over the list: groups ("can see") and roles ("can do") side by side, their
+  sign-ins, disable, and recent changes. What they own and who invited them come with phase 4.
+- **Site groups** - members, and how much is shared with each. An admin can make, rename and
+  delete them. Groups people own are to be listed apart, once there are any.
+- **Roles** - who holds each and what it allows.
+
+Still to do, in phase 3:
 
 Everything now shown on `isAdmin` changes to the matching permission: about ten places,
 mostly `_components/inspector/registry.ts`, the media toolbar, `PlaceAdminTools` and the
-router guards. The admin area opens to anyone holding a permission used there, and shows
-only their pages.
+router guards. Each of the other admin pages opens to whoever holds its permission.
 
 ### 3.9 Why not row level security
 
@@ -1012,7 +1015,8 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 ### Order within phase 2
 
 1. **done** - the `/access` api: users, pending sign-ins, site groups, roles and the audit
-2. the `users:manage` scope in Auth0, and the Users, Site groups and Roles screens
+2. **done** - the Users, Site groups and Roles screens. They need the `users:manage` scope to
+   be added in Auth0 before they can load anything
 3. never matching by email, sign-in links, and adding a second sign-in (3.10). After the
    screens, as from then on somebody set up ahead of time needs a link or an admin
 
