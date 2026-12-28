@@ -72,7 +72,13 @@ public sealed class CategoryRepository
     }
 
     public async Task<IReadOnlyList<ManagedCategory>> GetManagedCategories(Guid userId, CancellationToken token = default) =>
-        (await Query<ManagedCategoryRecord>("SELECT * FROM media.get_managed_categories(@userId);", new { userId }, token))
+        await QueryManagedCategories(userId, null, token);
+
+    public async Task<ManagedCategory?> GetManagedCategory(Guid userId, Guid categoryId, CancellationToken token = default) =>
+        (await QueryManagedCategories(userId, categoryId, token)).SingleOrDefault();
+
+    async Task<List<ManagedCategory>> QueryManagedCategories(Guid userId, Guid? categoryId, CancellationToken token) =>
+        (await Query<ManagedCategoryRecord>("SELECT * FROM media.get_managed_categories(@userId, @categoryId);", new { userId, categoryId }, token))
             .Select(c => new ManagedCategory(
                 c.Id,
                 c.Year,

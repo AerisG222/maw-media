@@ -14,6 +14,11 @@ public sealed record UpdateCategoryRequest(
     LocalDate EffectiveDate
 );
 
+// null for the library
+public sealed record CategoryOwnerRequest(
+    Guid? OwnerId
+);
+
 // whether those a category is shared with are kept from seeing where its photos were taken
 public sealed record HideLocationsRequest(
     bool Hide

@@ -439,6 +439,7 @@ function main() {
     queue "funcs/media.set_category_contribute.sql"
     queue "funcs/media.set_category_groups.sql"
     queue "funcs/media.set_category_hide_locations.sql"
+    queue "funcs/media.set_category_owner.sql"
     queue "funcs/media.set_category_person.sql"
     queue "funcs/media.set_category_teaser.sql"
     queue "funcs/media.set_clan_persons.sql"

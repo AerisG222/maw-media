@@ -16,6 +16,9 @@ public interface ICategoryRepository
     // the caller's own, with or without photos, and for an admin every draft
     Task<IReadOnlyList<ManagedCategory>> GetManagedCategories(Guid userId, CancellationToken token = default);
 
+    // null when the caller may change neither it nor who sees it
+    Task<ManagedCategory?> GetManagedCategory(Guid userId, Guid categoryId, CancellationToken token = default);
+
     // null when the caller may not
     Task<Guid?> CreateCategory(Guid userId, string name, LocalDate effectiveDate, bool inLibrary, CancellationToken token = default);
 

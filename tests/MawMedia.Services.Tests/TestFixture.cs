@@ -1,6 +1,4 @@
 using CliWrap;
-using Dapper;
-using MawMedia.Services.Models;
 using Npgsql;
 
 namespace MawMedia.Services.Tests;
@@ -31,7 +29,7 @@ public class TestFixture
 
     public async ValueTask InitializeAsync()
     {
-        ConfigureDapper();
+        IServiceCollectionExtensions.ConfigureDapper();
 
         Log("** BUILDING TEST ENVIRONMENT **");
 
@@ -62,13 +60,6 @@ public class TestFixture
         var seeder = new DatabaseSeeder(dataSource);
 
         await seeder.PopulateDatabase();
-    }
-
-    void ConfigureDapper()
-    {
-        DefaultTypeMap.MatchNamesWithUnderscores = true;
-        SqlMapper.AddTypeHandler(InstantHandler.Default);
-        SqlMapper.AddTypeHandler(LocalDateHandler.Default);
     }
 
     NpgsqlDataSource PrepareDataSource(string username)

@@ -67,11 +67,16 @@ public static class IServiceCollectionExtensions
         return services;
     }
 
-    // process wide, and the same for every caller - setting it twice is harmless
-    static void ConfigureDapper()
+    // process wide, and the same for every caller - setting it twice is harmless.
+    //
+    // the tests call this rather than registering handlers of their own: as the setting is
+    // process wide, one that only the tests registered would also be there for the api under
+    // test, and hide that the real one goes without
+    internal static void ConfigureDapper()
     {
         DefaultTypeMap.MatchNamesWithUnderscores = true;
         SqlMapper.AddTypeHandler(InstantHandler.Default);
+        SqlMapper.AddTypeHandler(LocalDateHandler.Default);
         //SqlMapper.AddTypeMap(typeof(string), System.Data.DbType.AnsiString);
     }
 }

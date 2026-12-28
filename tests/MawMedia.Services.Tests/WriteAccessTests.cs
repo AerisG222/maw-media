@@ -73,6 +73,9 @@ public class WriteAccessTests
         "add_group_member", "cancel_share_request", "create_own_group", "decide_share_request", "delete_own_group",
         "remove_group_member", "request_category_share", "set_category_person", "update_own_group",
 
+        // for admins, with no permission for it: CategoryOwnershipTests
+        "set_category_owner",
+
         // about the caller themselves, whoever they are, or somebody not yet signed in
         "add_comment", "attach_sign_in", "confirm_sign_in", "create_external_identity", "create_sign_in_code", "remove_sign_in",
         "create_clan", "delete_clan", "set_clan_persons", "update_clan",

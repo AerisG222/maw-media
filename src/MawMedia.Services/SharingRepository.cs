@@ -65,6 +65,9 @@ public sealed class SharingRepository
         return new CategorySharing(groups.Select(g => g with { CanContribute = contributing.Contains(g.Id) }).ToList(), people.ToList(), hideLocations);
     }
 
+    public async Task<AccessOutcome> SetCategoryOwner(Guid userId, Guid categoryId, Guid? ownerId, CancellationToken token = default) =>
+        await Run("SELECT media.set_category_owner(@userId, @categoryId, @ownerId);", new { userId, categoryId, ownerId }, token);
+
     public async Task<AccessOutcome> SetHideLocations(Guid userId, Guid categoryId, bool hide, CancellationToken token = default) =>
         await Run("SELECT media.set_category_hide_locations(@userId, @categoryId, @hide);", new { userId, categoryId, hide }, token);
 

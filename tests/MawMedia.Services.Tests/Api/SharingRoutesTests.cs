@@ -84,6 +84,29 @@ public class SharingRoutesTests
     }
 
     [Fact]
+    public async Task AnAdminGivesACategoryToSomebodyElse()
+    {
+        var u = await Setup();
+        using var owner = Client(u.FriendExternalId, ApiScopes.MediaWrite);
+        using var reader = Client(u.FriendExternalId, ApiScopes.MediaRead);
+        using var admin = Client(u.AdminExternalId, ApiScopes.MediaWrite);
+
+        var category = await Post(admin, "categories", new { name = u.Tag, effectiveDate = "2027-07-04", inLibrary = true });
+        var path = $"categories/{category}/owner";
+
+        Assert.Equal(HttpStatusCode.Forbidden, await Send(owner, HttpMethod.Put, path, new { ownerId = u.Friend }));
+        Assert.Equal(HttpStatusCode.NoContent, await Send(admin, HttpMethod.Put, path, new { ownerId = u.Friend }));
+        Assert.Equal(u.Friend, (await Get<ManagedCategory>(reader, $"categories/managed/{category}")).OwnerId);
+
+        // and back to the library
+        Assert.Equal(HttpStatusCode.NoContent, await Send(admin, HttpMethod.Put, path, new { ownerId = (Guid?)null }));
+        Assert.Equal(HttpStatusCode.NotFound, await Send(reader, HttpMethod.Get, $"categories/managed/{category}"));
+
+        // one of the photos here is a cover
+        Assert.Equal(HttpStatusCode.Conflict, await Send(admin, HttpMethod.Put, $"categories/{u.Category}/owner", new { ownerId = u.Friend }));
+    }
+
+    [Fact]
     public async Task ASiteGroupIsAskedForAndAnAdminDecides()
     {
         var u = await Setup();

@@ -96,7 +96,8 @@ public static class AuthRoutes
             user.GetUserStatus(),
             user.GetIsAdmin(),
             user.GetPermissions(),
-            user.GetMediaUserId() is { } userId ? await repo.GetAccessChanged(userId, token) : null
+            user.GetMediaUserId() is { } userId ? await repo.GetAccessChanged(userId, token) : null,
+            user.GetMediaUserId()
         ));
     }
 

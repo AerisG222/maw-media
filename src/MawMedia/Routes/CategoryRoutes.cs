@@ -80,6 +80,13 @@ public static class CategoryRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaReader);
 
         group
+            .MapGet("/managed/{id:guid}", GetManagedCategory)
+            .WithName("category-managed")
+            .WithSummary("One Category You Look After")
+            .WithDescription("A category you may change, or choose who sees")
+            .RequireAuthorization(AuthorizationPolicies.MediaReader);
+
+        group
             .MapPut("/{id:guid}", UpdateCategory)
             .WithName("category-update")
             .WithSummary("Update Category")
@@ -347,6 +354,16 @@ public static class CategoryRoutes
             ? TypedResults.Ok(await repo.GetManagedCategories(userId.Value, token))
             : TypedResults.Forbid();
     }
+
+    static async Task<Results<Ok<ManagedCategory>, NotFound>> GetManagedCategory(
+        ICategoryRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        CancellationToken token
+    ) =>
+        user.GetMediaUserId() is { } userId && await repo.GetManagedCategory(userId, id, token) is { } category
+            ? TypedResults.Ok(category)
+            : TypedResults.NotFound();
 
     static async Task<Results<NoContent, NotFound, BadRequest<string>, ForbidHttpResult>> UpdateCategory(
         ICategoryRepository repo,

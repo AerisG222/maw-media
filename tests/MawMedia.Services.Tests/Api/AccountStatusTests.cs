@@ -22,9 +22,9 @@ public class AccountStatusTests
     {
         var u = await RestrictionUniverse.Create(_fixture);
 
-        await Check(u.AdminExternalId, "active", true, Permissions.All);
-        await Check(u.FriendExternalId, "active", false, []);
-        await Check(Constants.EXTERNAL_ID_NOUSER, "inactive", false, []);
+        await Check(u.AdminExternalId, "active", true, Permissions.All, u.Admin);
+        await Check(u.FriendExternalId, "active", false, [], u.Friend);
+        await Check(Constants.EXTERNAL_ID_NOUSER, "inactive", false, [], null);
     }
 
     [Fact]
@@ -37,10 +37,10 @@ public class AccountStatusTests
             await conn.ExecuteAsync("UPDATE media.user SET disabled_at = NOW() WHERE id = @id;", new { id = u.Admin });
         }
 
-        await Check(u.AdminExternalId, "inactive", false, []);
+        await Check(u.AdminExternalId, "inactive", false, [], null);
     }
 
-    async Task Check(string sub, string status, bool isAdmin, IReadOnlyList<string> permissions)
+    async Task Check(string sub, string status, bool isAdmin, IReadOnlyList<string> permissions, Guid? id)
     {
         using var client = Client(sub, ApiScopes.MediaRead);
 
@@ -48,7 +48,7 @@ public class AccountStatusTests
             "/api/v1/auth/account-status", JsonOptions, TestContext.Current.CancellationToken);
 
         Assert.NotNull(answer);
-        Assert.Equal((status, isAdmin), (answer.Status, answer.IsAdmin));
+        Assert.Equal((status, isAdmin, id), (answer.Status, answer.IsAdmin, answer.Id));
         Assert.Equal(permissions, answer.Permissions);
     }
 }

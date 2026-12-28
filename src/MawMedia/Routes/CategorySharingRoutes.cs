@@ -37,6 +37,13 @@ public static class CategorySharingRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
+            .MapPut("/{id:guid}/owner", SetOwner)
+            .WithName("category-owner")
+            .WithSummary("Change Owner")
+            .WithDescription("Gives a category, and the photos its owner put in it, to somebody else or to the library.  For admins")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
             .MapPut("/{id:guid}/hide-locations", SetHideLocations)
             .WithName("category-hide-locations")
             .WithSummary("Hide Locations")
@@ -92,6 +99,23 @@ public static class CategorySharingRoutes
         [FromRoute] Guid userId,
         CancellationToken token
     ) => SharingAnswer(await repo.SetCategoryPerson(Caller(user), id, userId, false, token));
+
+    static async Task<Results<NoContent, ProblemHttpResult>> SetOwner(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromBody] CategoryOwnerRequest request,
+        CancellationToken token
+    )
+    {
+        var outcome = await repo.SetCategoryOwner(Caller(user), id, request.OwnerId, token);
+
+        return outcome == AccessOutcome.InUse
+            ? TypedResults.Problem(
+                "One of these photos is the cover of a place, and only the library's photos can be. Choose another cover first.",
+                statusCode: StatusCodes.Status409Conflict)
+            : Answer(outcome);
+    }
 
     static async Task<Results<NoContent, ProblemHttpResult>> SetHideLocations(
         ISharingRepository repo,

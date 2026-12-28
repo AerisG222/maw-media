@@ -3,9 +3,16 @@
 --
 -- media.get_categories leaves out a category with no photos, as it has no tile to show.  so
 -- this is the only place a new one can be found.
+--
+-- with a category, that one alone, if the caller may change it or who sees it: for an admin,
+-- somebody else's that is no longer a draft too.
+-- 2026-12-27 - _category_id
+DROP FUNCTION IF EXISTS media.get_managed_categories(UUID);
+
 CREATE OR REPLACE FUNCTION media.get_managed_categories
 (
-    _user_id UUID
+    _user_id UUID,
+    _category_id UUID = NULL
 )
 RETURNS TABLE
 (
@@ -44,8 +51,20 @@ BEGIN
     CROSS JOIN LATERAL (SELECT media.get_is_draft(c.id) AS is_draft) d
     LEFT OUTER JOIN media.user o
         ON o.id = c.owner_id
-    WHERE c.owner_id = _user_id
-        OR (_is_admin AND d.is_draft)
+    WHERE
+        (
+            _category_id IS NULL
+            AND (c.owner_id = _user_id OR (_is_admin AND d.is_draft))
+        )
+        OR
+        (
+            c.id = _category_id
+            AND
+            (
+                media.can_change_category(_user_id, _category_id, 'category:edit')
+                OR media.can_change_category(_user_id, _category_id, 'category:share')
+            )
+        )
     ORDER BY
         c.effective_date DESC,
         c.id;

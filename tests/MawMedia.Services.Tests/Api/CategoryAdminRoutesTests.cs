@@ -47,6 +47,17 @@ public class CategoryAdminRoutesTests
 
         // in the library, which takes category:edit
         Assert.Equal(HttpStatusCode.NotFound, (await Update(client, u.Category, "no")).StatusCode);
+
+        // by itself: hers for her and an admin, draft or not, and the library's for an admin
+        using var admin = Client(u.AdminExternalId, ApiScopes.MediaRead);
+
+        await Share(id, u.FriendGroup);
+
+        Assert.DoesNotContain((await admin.GetFromJsonAsync<ManagedCategory[]>("/api/v1/categories/managed", JsonOptions, token))!, c => c.Id == id);
+        Assert.Equal((id, false), await One(reader, id));
+        Assert.Equal((id, false), await One(admin, id));
+        Assert.Equal((u.Category, false), await One(admin, u.Category));
+        Assert.Null(await One(reader, u.Category));
     }
 
     [Fact]
@@ -61,6 +72,29 @@ public class CategoryAdminRoutesTests
             Assert.Equal(HttpStatusCode.BadRequest, (await Create(client, name)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await Update(client, u.Category, name)).StatusCode);
         }
+    }
+
+    static async Task<(Guid, bool)?> One(HttpClient client, Guid id)
+    {
+        using var response = await client.GetAsync(new Uri($"/api/v1/categories/managed/{id}", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        var category = (await response.Content.ReadFromJsonAsync<ManagedCategory>(JsonOptions, TestContext.Current.CancellationToken))!;
+
+        return (category.Id, category.IsDraft);
+    }
+
+    async Task Share(Guid category, Guid group)
+    {
+        await using var conn = _fixture.SetupDataSource.CreateConnection();
+
+        await conn.ExecuteAsync(
+            "INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@category, @group, NOW(), @by);",
+            new { category, group, by = Constants.USER_ADMIN });
     }
 
     static Task<HttpResponseMessage> Create(HttpClient client, string name, bool inLibrary = false) =>

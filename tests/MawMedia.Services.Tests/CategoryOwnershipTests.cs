@@ -218,6 +218,135 @@ public class CategoryOwnershipTests
         });
     }
 
+    [Fact]
+    public async Task OnlyAnAdminChangesTheOwner()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            var id = await Create(conn, u.Friend, "Mine");
+
+            Assert.Equal(1, await SetOwner(conn, u.Friend, id, u.Both));
+            Assert.Equal(2, await SetOwner(conn, u.Admin, Guid.CreateVersion7(), u.Both));
+            Assert.Equal(2, await SetOwner(conn, u.Admin, id, Guid.CreateVersion7()));
+
+            await conn.ExecuteAsync("UPDATE media.user SET disabled_at = NOW() WHERE id = @both;", new { both = u.Both });
+
+            Assert.Equal(12, await SetOwner(conn, u.Admin, id, u.Both));
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Friend));
+            Assert.Equal(u.Friend, Assert.Single(await Managed(conn, u.Friend)).Owner);
+        });
+    }
+
+    [Fact]
+    public async Task ACategoryAndItsPhotosGoToTheNewOwnerAndLeaveTheOldOne()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            var id = await Create(conn, u.Friend, "Mine");
+
+            // hers, somebody else's, and one of hers that is in another category as well
+            await Put(conn, id, u.Spare.Id, u.Friend);
+            await Put(conn, id, u.Open.Id, u.Both);
+            await Put(conn, id, u.Covered.Id, u.Friend, alsoIn: u.Category);
+
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Outsider));
+
+            Assert.Equal((id, u.Outsider, true, 3L), Assert.Single((await Managed(conn, u.Outsider)).Select(c => (c.Id, c.Owner!.Value, c.IsDraft, c.Count))));
+            Assert.Empty(await Managed(conn, u.Friend));
+            Assert.False(await Sees(conn, u.Friend, id));
+            Assert.True(await Sees(conn, u.Outsider, id));
+            Assert.Equal((u.Outsider, u.Both, u.Friend), (await OwnerOf(conn, u.Spare.Id), await OwnerOf(conn, u.Open.Id), await OwnerOf(conn, u.Covered.Id)));
+
+            // so that a client which syncs lets go of it
+            Assert.True(await conn.ExecuteScalarAsync<bool>("SELECT access_changed IS NOT NULL FROM media.user WHERE id = @id;", new { id = u.Friend }));
+        });
+    }
+
+    [Fact]
+    public async Task ThoseItIsSharedWithKeepItAndMayNoLongerAddOnceItIsTheLibrarys()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            var id = await Create(conn, u.Friend, "Mine");
+
+            await conn.ExecuteAsync(
+                """
+                INSERT INTO media.category_group (category_id, group_id, created, created_by, can_contribute) VALUES (@id, @group, NOW(), @user, TRUE);
+                INSERT INTO media.share_request (category_id, group_id, requested_by, created) VALUES (@id, @asked, @user, NOW());
+                """,
+                new { id, group = u.OutsiderGroup, asked = u.FriendGroup, user = u.Friend });
+
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, null));
+
+            Assert.True(await Sees(conn, u.Outsider, id));
+            Assert.False(await Sees(conn, u.Friend, id));
+            Assert.Equal(new[] { Constants.GROUP_ADMIN, u.OutsiderGroup }.Order(), (await Groups(conn, id)).Order());
+            Assert.Equal(0, await conn.ExecuteScalarAsync<int>(
+                "SELECT (SELECT COUNT(*) FROM media.category_group WHERE category_id = @id AND can_contribute) + (SELECT COUNT(*) FROM media.share_request WHERE category_id = @id);",
+                new { id }));
+        });
+    }
+
+    // losing the last group in a restriction would show the photo to everybody
+    [Fact]
+    public async Task APhotoOnlyItsOwnerCouldSeeIsNotShownByGivingItAway()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            var id = await Create(conn, u.Friend, "Mine");
+            var personal = await Personal(conn, u.Friend);
+
+            await Put(conn, id, u.Spare.Id, u.Friend);
+            await conn.ExecuteAsync(
+                """
+                INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@id, @group, NOW(), @user);
+                INSERT INTO media.media_group (media_id, group_id, created, created_by) VALUES (@media, @personal, NOW(), @user);
+                """,
+                new { id, group = u.OutsiderGroup, media = u.Spare.Id, personal, user = u.Friend });
+
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Both));
+            Assert.Equal([await Personal(conn, u.Both)], await RestrictedTo(conn, u.Spare.Id));
+
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, null));
+            Assert.Equal([Constants.GROUP_ADMIN], await RestrictedTo(conn, u.Spare.Id));
+
+            Assert.True(await Sees(conn, u.Outsider, id));
+            Assert.False(await conn.ExecuteScalarAsync<bool>(
+                "SELECT EXISTS (SELECT 1 FROM media.user_media WHERE user_id IN (@friend, @both, @outsider) AND media_id = @media);",
+                new { friend = u.Friend, both = u.Both, outsider = u.Outsider, media = u.Spare.Id }));
+
+            // and back to a person, who then sees it
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Friend));
+            Assert.Equal(new[] { Constants.GROUP_ADMIN, personal }.Order(), (await RestrictedTo(conn, u.Spare.Id)).Order());
+        });
+    }
+
+    // a cover is shown to everybody signed in, whoever its owner chose
+    [Fact]
+    public async Task OneWithThePhotoOfAPlaceStaysTheLibrarys()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            Assert.Equal(10, await SetOwner(conn, u.Admin, u.Category, u.Friend));
+            Assert.Null(await OwnerOf(conn, u.Covered.Id));
+
+            await conn.ExecuteAsync("UPDATE media.place SET cover_media_id = NULL, cover_file_id = NULL, cover_created = NULL, cover_created_by = NULL WHERE id = @place;", new { place = u.Place });
+
+            Assert.Equal(0, await SetOwner(conn, u.Admin, u.Category, u.Friend));
+            Assert.Equal(u.Friend, await OwnerOf(conn, u.Covered.Id));
+        });
+    }
+
     sealed record ManagedRow(Guid Id, Guid? Owner, bool IsDraft, long Count);
 
     static async Task<Guid> Create(NpgsqlConnection conn, Guid user, string name, string date = "2002-01-01", bool inLibrary = false)
@@ -238,6 +367,29 @@ public class CategoryOwnershipTests
         (await conn.QueryAsync<ManagedRow>(
             "SELECT id, owner_id AS owner, is_draft, media_count AS count FROM media.get_managed_categories(@user);",
             new { user })).ToList();
+
+    static Task<int> SetOwner(NpgsqlConnection conn, Guid user, Guid id, Guid? owner) =>
+        conn.ExecuteScalarAsync<int>("SELECT media.set_category_owner(@user, @id, @owner);", new { user, id, owner });
+
+    static Task<Guid?> OwnerOf(NpgsqlConnection conn, Guid media) =>
+        conn.ExecuteScalarAsync<Guid?>("SELECT owner_id FROM media.media WHERE id = @media;", new { media });
+
+    static Task<bool> Sees(NpgsqlConnection conn, Guid user, Guid id) =>
+        conn.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM media.user_category WHERE user_id = @user AND category_id = @id);", new { user, id });
+
+    static async Task<List<Guid>> RestrictedTo(NpgsqlConnection conn, Guid media) =>
+        (await conn.QueryAsync<Guid>("SELECT group_id FROM media.media_group WHERE media_id = @media;", new { media })).ToList();
+
+    // moves a photo of the universe's into a category, as somebody's
+    static Task Put(NpgsqlConnection conn, Guid category, Guid media, Guid owner, Guid? alsoIn = null) =>
+        conn.ExecuteAsync(
+            """
+            UPDATE media.media SET owner_id = @owner WHERE id = @media;
+            DELETE FROM media.category_media WHERE media_id = @media AND category_id IS DISTINCT FROM @alsoIn;
+            INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by)
+            VALUES (@category, @media, @media::TEXT, FALSE, NOW(), @owner, NOW(), @owner);
+            """,
+            new { category, media, owner, alsoIn });
 
     static Task<string?> Slug(NpgsqlConnection conn, Guid id) =>
         conn.ExecuteScalarAsync<string>("SELECT slug FROM media.category WHERE id = @id;", new { id });

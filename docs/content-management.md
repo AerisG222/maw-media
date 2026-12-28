@@ -2,10 +2,10 @@
 
 Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions, disabled users and the audit (3.2),
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
-second sign-ins (3.10); and phase 3: a permission does what it says (3.4). Phase 4 has begun, with owners and drafts
-(4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers are let in
-(4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10), but no screens for any of it. The rest is proposed; what is settled and what still needs deciding is in section 9
-Last updated: 2026-12-27
+second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
+owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
+are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). The rest is proposed; what is settled and what still needs deciding is in section 9
+Last updated: 2026-12-28
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
@@ -356,17 +356,55 @@ The area opens to anyone with a page in it; `user:manage` brings these three.
   asks for groups in the same step and warns when there are none, because that person would
   find an empty site. Most people need only a group; roles are for those who help run things.
 - **A user** opens over the list: groups ("can see") and roles ("can do") side by side, their
-  sign-ins, disable, and recent changes. What they own and who invited them come with phase 4.
+  sign-ins, disable, recent changes, and who invited them. What they own is not shown yet.
 - **Add a user** sets somebody up, then opens them, to make the link they get in with.
 - **Settings, Sign-in** is everybody's: their own sign-ins, and adding another.
 - **Site groups** - members, and how much is shared with each. An admin can make, rename and
-  delete them. Groups people own are to be listed apart, once there are any.
+  delete them. Owners asking to share with one of them (4.4) are answered here, and count on
+  the admin nav item. Groups people own are not listed: nothing in the api gives them to an
+  admin yet.
 - **Roles** - who holds each and what it allows.
 
 **Everywhere else, done in phase 3**: what was shown to admins is shown to whoever holds the
 matching permission. `_models/AccountStatus.ts` is the one place that knows the codes. The
 Landmarks page needs `place:edit`, GPS Overrides `gps:edit`, and Data stays with admins. Bulk
 edit opens for `gps:edit` or `category:share`, with only the cards that go with each.
+
+**Sharing, done in phase 4**: an area of its own (`src/sharing/`), as it is about what is
+somebody's own rather than the site. It is in the navigation for whoever has something there,
+if only a group of somebody's that they can leave. Categories are not listed here: they are
+found, and photos approved, where everybody already looks for them.
+
+- **Groups** - who is in yours, adding and inviting, and leaving somebody else's.
+- **Invitations** - make a link, and see what became of each.
+- **Opening an invitation** (`/auth/invitation`) says who it is from before signing in. The
+  token is after the `#`, and leaves the address before anything is drawn.
+- **Photos** - the reader's own that no category shows: waiting for somebody else to approve,
+  declined and why, or in no category. Kept apart from the categories, as somebody may no
+  longer see the one a photo was meant for.
+
+**The ordinary listing of categories does the rest**, for whoever has something to do there:
+
+- **New** beside its title makes one, and opens it with the sidebar's cards about it.
+- **Those with no photos yet** are listed first in their year, for their owner and for admins,
+  and open like any other, saying so. Nobody else has them in a listing, and the api's ordinary
+  reads leave them out, so the page asks `GET /categories/managed` when it finds none.
+- **Marks**, in every listing: "yours", "your draft", "3 to approve", and for whoever added
+  photos how many are waiting or were declined. An admin sees whose a draft is, and other
+  owners' photos as "waiting" rather than theirs to approve. The app asks for
+  `GET /categories/managed` and `GET /submissions` once and tiles look themselves up in them
+  (`CategoryMarksContext`), so none of the listing functions has to return any of it.
+- **Filters**: My categories, Drafts and empty, Pending photos. The library's categories that
+  only admins see are not drafts here: they are meant to be that way.
+- **A count of photos to approve** is on Categories in the navigation, and a line above the
+  listing leads to them, whichever year or filter was used last.
+- **In a category**, whoever runs it approves or declines what is waiting above its photos.
+  Looking after it is in the sidebar while no photo is open: a **Category** card, for its name,
+  date, teaser and, for an admin, its owner, and a **Sharing** card, for who sees it, who may add
+  photos and whether locations are hidden. Whoever has `category:edit` gets the first of them on
+  the library's categories, without the owner. Sharing says first who else already sees it, as they will
+  read each other's comments. With a photo open the cards are about the photo, and they have
+  those that edit it, and bulk edit, without holding a permission.
 
 ### 3.9 Why not row level security
 
@@ -580,6 +618,19 @@ the column, so what it adds is in the library.
 An admin chooses, when making a category here, whether it is theirs or the library's.
 Everybody else's is their own.
 
+**An admin can change whose it is later** (`media.set_category_owner`,
+`PUT /categories/{id}/owner`), to anybody or to the library:
+
+- The photos in it that had the same owner go with it, unless they are in another category too.
+  What somebody else added stays theirs.
+- Who it is shared with stays, but for the owner before, who then sees it only through a group.
+- A restricted photo stays restricted, to the new owner in place of the old. One that only its
+  owner could see is left to the admins when it goes to the library.
+- What the owner before had asked to share is forgotten, and groups can no longer add to it
+  once it is the library's.
+- Refused while one of the photos going to a person is the cover of a place, as only the
+  library's can be (`media.get_is_private`).
+
 **A media may only be added to a category by whoever owns it, or by an admin.** That goes for the
 library's too: `category:edit` is for correcting what is there, not for showing it to more people. Without
 this, adding a friend's photo to your own category would let you share it with your own
@@ -609,6 +660,7 @@ correct, and sharing with one person comes free.
   (`media.get_is_draft`), so sharing it is what publishes it.
 - A category with no photos has no tile, and is in none of the ordinary listings.
   `GET /categories/managed` has your own whatever is in them, and for an admin every draft.
+  `GET /categories/managed/{id}` is one of them, or any other the caller may edit or share.
 - The slug follows the name while it is a draft, then stays, because people have links to it.
   If another category that year has it already, it gets a number.
 
@@ -639,7 +691,7 @@ owner may choose depends on the category, so it comes with it: `GET /categories/
 
 **Invitations are what remove the primary admin from the loop.** Without one a new person
 signs in and waits in the pending list, so owning a group would still mean waiting for
-approval. **Done**, in the database and api.
+approval. **Done**.
 
 **The site is by invitation only.** Sign-up stays open in Auth0, as an invited friend has to
 be able to make an account and Auth0 cannot know who was invited. An account gives nothing by
@@ -726,8 +778,8 @@ An admin **sees everything, but is not asked**. For now:
 
 - Every category, drafts included, is always granted to the `admin` group, and that cannot
   be removed. A photo restriction set by a non-admin includes `admin` too.
-- It appears in an admin's normal browsing like anything else, with its owner's name, and
-  a mark on drafts. If that becomes crowded, add a filter to the listings.
+- It appears in an admin's normal browsing like anything else. Whose it is, is only marked on
+  a draft. If that becomes crowded, add a filter to the listings.
 - **Owners are told so** in the sharing screen: "also visible to the site admin". Someone
   should not discover later that private meant "private, except".
 
@@ -743,7 +795,7 @@ search results follow from that. What does not follow from it:
 | shown until now | effect on an invited friend | change |
 |---|---|---|
 | stats, for the whole library (names of hidden categories are withheld) | they learn its size, year by year | **done** - count only what the caller can see, for everybody |
-| comments, on a photo shared with several groups | each group reads the other's comments and names | say so when sharing with a second group: for the screens |
+| comments, on a photo shared with several groups | each group reads the other's comments and names | **done** - said when sharing with a second group |
 | map and gps | they can see where Anna's photos were taken, home included | **done** - `PUT /categories/{id}/hide-locations` |
 
 **Stats** are counted when asked, rather than read from a view refreshed each night. That
@@ -767,7 +819,7 @@ photo that shows where it is.
 
 **Place covers stay visible to everyone signed in.** They are chosen to have no people in
 them precisely so that they can be shared freely. Two things keep that true: the picker
-says so, for anyone else given `place:edit` (not yet: for the screens), and a cover may only
+says so, for anyone else given `place:edit`, and a cover may only
 come from the library, so nobody can publish Anna's photo to everybody. Nor may it come from
 a category that hides locations, as a cover says where it was taken; and a category with a
 photo that is a cover cannot start hiding them until another is chosen
@@ -787,7 +839,9 @@ refused, which fixes problem 4 in section 1.
    browser already holds.
 8. She asks to share it with `family`. That one waits for the primary admin.
 
-This is also an integration test, run through the api as four different users.
+This is also an integration test, `ContentStoryTests`, run through the api as four different
+users, with seeded media in place of uploads. Removing somebody's comment (in 6) is not in it, as
+nothing lets an owner do that yet; nor is 9, which is phase 5.
 
 9. Her grandmother only wants to look, so she sends her a view only link
    (section 4.9). She likes it enough to press "keep access", signs in, and Anna later
@@ -892,8 +946,7 @@ Sharing a few chosen photos rather than a whole category is left out at first.
 
 ### 4.10 Adding to somebody else's category
 
-**Done**, in the database and api. There is no uploading yet, so what can be added is media
-that exists already.
+**Done**. There is no uploading yet, so what can be added is media that exists already.
 
 A cousin was on the same trip and has photos to add. They can, but nobody else sees them
 until the owner or an admin approves. So a category can hold published and unpublished
@@ -943,8 +996,8 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
 
 **Approving**
 
-- One queue holds everything waiting for you, by category and then by person, to approve or
-  decline singly or in bulk. The category shows its owner how many are waiting.
+- Done in the category, by who added them, singly or in bulk. The listing marks and filters
+  the categories with something waiting (3.8).
 - Approving moves the row to `category_media`, updates `category.modified` so that syncing
   clients fetch it, and has search refreshed. A name already used in the category gets a
   suffix.
@@ -966,7 +1019,8 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   photo in a category becomes its teaser, as a category without one is in no listing.
 - A library photo cannot be taken out of its last category: nobody could find it again.
   That waits for the trash (section 6).
-- Whoever added it can withdraw it at any time, approved or not, and always sees their own
+- Whoever added it can withdraw it at any time, approved or not (once approved only through
+  the api: there is no button for it yet), and always sees their own
   photos in their tray, even after losing access to the category.
 - Once approved it is seen by whoever the category is shared with, **including groups and
   links added later**. The add screen says so, as they are trusting the owner with that.
@@ -1182,10 +1236,12 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 2. **done** - groups people own, and who an owner may share with, review included (4.3, 4.4)
 3. **done** - what changes once strangers are let in (4.6), which has to come before the next; and
    telling syncing clients that what they may see has changed (4.8). Android has yet to listen
-4. **done** - invitations (4.3). The page for opening one is among the screens
+4. **done** - invitations (4.3)
 5. **done** - adding photos to a category, one's own or somebody else's, with approval (4.10),
    and refreshing search when a category or its photos change (5.3)
-6. the screens, and the story in 4.7 as a test
+6. **done** - the screens (3.8), and the story in 4.7 as a test. Left for later: an owner
+   removing a comment, taking back a photo of one's own that was approved, and an admin's list
+   of the groups people own
 
 ### Phase 3
 
