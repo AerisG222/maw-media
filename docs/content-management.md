@@ -5,7 +5,7 @@ and the email match fix (3.10). So is phase 2: managing users, api and screens (
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). Phase 5 has begun:
-the api makes, turns off and opens view only links, though there are no screens for them yet (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
+view only links, api and screens, all but joining from one (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-28
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -905,6 +905,8 @@ sampled files had none.
   to find in it. Being signed in makes no difference to what a link shows.
 - Files are asked for by id, at `/shared/{link}/files/{file}`, rather than under `/assets`: their
   names there would tell more than the photo does.
+- Videos are shown at full hd at most. The 4k ones reach 5.9 GB, against 840 MB, and anybody
+  may open a link.
 - These are the first routes that serve photos without a sign-in, so: a request limit at
   the gateway, `noindex`, no caching by shared proxies, and tests that every other route
   refuses the cookie.
@@ -1072,6 +1074,12 @@ browser / android --chunks--> api --> /media-upload + media.upload row
   This avoids all the limits in section 1, and a dropped connection costs one chunk. The
   [tus](https://tus.io) protocol is the first candidate, having web, Android and .NET
   implementations; confirm the .NET one on .NET 11 before settling.
+- So the gateway's limit stays small, a little over one chunk, rather than being raised past the
+  2 GB it was meant to be. That would not have been enough: of the 1,647 videos there were in
+  December 2026 half are under 90 MB and 99% under 1.9 GB, but 14 are over 2 GB, and the
+  largest, 4K from 2025 and 2026, are 16, 13 and 6.6 GB.
+- The largest file accepted is a setting, 20 GB to begin with. It is there to stop mistakes; what
+  protects the disk is how much each person may upload in all.
 - `media.upload` holds one row per file: owner, category, source (5.5), name, size, sha-256, status
   (`uploading`, `received`, `processing`, `ready`, `failed`), attempts, error, media id.
 - The hash gives "you already uploaded this". Each user has a quota, and uploads are
@@ -1261,9 +1269,13 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 
 1. **done** - making links, changing them, turning them off and listing them, in the api
 2. **done** - what a link shows: `media.link_media`, the `/shared` routes and their cookie, and
-   the files. **The request limit at the gateway is still to do**, in the maw-gateway repo, and
-   has to be there before links are offered to anyone
-3. the page somebody with a link sees, and the owner's screens
+   the files. The request limit is on maw-gateway's `share-link-limit` branch, and has to be
+   deployed before links are offered to anyone. So does the change of the pod's network there:
+   without it every visitor has the same address, and so shares one limit
+3. **done** - the page somebody with a link sees, at `/shared#token` in the web app and apart
+   from everything that signs people in; and the owner's screens: links in a category's Sharing
+   card, and all of them under Sharing, Links. Left for later: somebody with `category:share`
+   who is no admin can see the library's links there, but has no card to make one in
 4. joining from a link, and moving those who did
 
 ### Phase 3
@@ -1327,7 +1339,7 @@ Still needed. The recommendation is what the plan above assumes.
 | 2 | Where are uploads processed: server or desktop? | server, if it has about 12 GB to spare; the desktop is faster, but uploads wait until it is on |
 | 3 | Where does the shared processing code live? | move the publisher into this repo, so one change covers both |
 | 4 | Can several people manage one category? | not at first; add editors per category if asked for |
-| 5 | How much may each person upload? | 50 GB, adjustable per user |
+| 5 | How much may each person upload? | 50 GB, adjustable per user, and at most 20 GB a file (5.1) |
 | 6 | Is "let people join" ticked by default on a new link? | no |
 | 7 | Can owners let their own groups add photos, without an admin giving each person a role? | yes, a tick per group and category, off by default |
 
