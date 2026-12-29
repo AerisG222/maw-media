@@ -49,7 +49,11 @@ pip install --upgrade --upgrade-strategy eager \
 # into the venv's own site-packages, which ansible-core already searches, so the
 # collections come and go with the venv like the packages above, and nothing
 # installed under ~/.ansible by hand can stand in for them
+#
+# from the tags of their own repositories rather than galaxy.ansible.com, which was down on
+# 2026-12-29 and failed ci with it.  neither depends on another collection, which would still
+# be looked for there.
 ansible-galaxy collection install --upgrade \
     --collections-path "$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
-    'containers.podman:==1.20.2' \
-    'ansible.posix:==2.2.2'
+    'git+https://github.com/containers/ansible-podman-collections.git,1.20.2' \
+    'git+https://github.com/ansible-collections/ansible.posix.git,2.2.2'
