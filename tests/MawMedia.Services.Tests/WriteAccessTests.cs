@@ -46,6 +46,7 @@ public class WriteAccessTests
         ["create_category"] = new(Permissions.CategoryCreate, "media.create_category(@user, uuidv7(), 'new', '2001-01-02') = 0", NeedsSight: false),
 
         ["set_category_groups"] = new(Permissions.CategoryShare, "(SELECT outcome FROM media.set_category_groups(@user, @category, @groups)) = 'applied'", OwnerMay: true),
+        ["create_share_link"] = new(Permissions.CategoryShare, "media.create_share_link(@user, uuidv7(), @category, UUID_SEND(uuidv7()), '\\x01', NULL, NULL) = 0", OwnerMay: true),
         // showing them, as its cover would refuse hiding
         ["set_category_hide_locations"] = new(Permissions.CategoryShare, "media.set_category_hide_locations(@user, @category, FALSE) = 0", OwnerMay: true),
         ["get_category_groups"] = new(Permissions.CategoryShare, "(SELECT result FROM media.get_category_groups(@user, @category)) = 0", OwnerMay: true),
@@ -87,6 +88,9 @@ public class WriteAccessTests
 
         // letting people in: InvitationTests
         "accept_invitation", "create_invitation", "revoke_invitation",
+
+        // by which link rather than which category: ShareLinkTests
+        "revoke_share_link", "update_share_link",
 
         // adding photos to a category, and approving them: SubmissionTests
         "add_category_media", "approve_category_media", "decline_category_media", "remove_category_media", "set_category_contribute",

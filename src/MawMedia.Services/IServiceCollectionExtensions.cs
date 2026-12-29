@@ -33,6 +33,7 @@ public static class IServiceCollectionExtensions
             .AddScoped<ILocationRepository, LocationRepository>()
             .AddScoped<IMediaRepository, MediaRepository>()
             .AddScoped<IPlaceRepository, PlaceRepository>()
+            .AddScoped<IShareLinkRepository, ShareLinkRepository>()
             .AddScoped<ISharingRepository, SharingRepository>()
             .AddScoped<ISignInRepository, SignInRepository>()
             .AddScoped<IStatRepository, StatRepository>()

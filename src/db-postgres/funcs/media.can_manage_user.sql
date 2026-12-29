@@ -41,6 +41,7 @@
 --   19  too many invitations are waiting
 --   20  the photo was declined for this category before
 --   21  too many photos are waiting to be approved
+--   22  the end date has passed already
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

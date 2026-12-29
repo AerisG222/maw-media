@@ -1,3 +1,4 @@
+using MawMedia.Services.Abstractions;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace MawMedia.Extensions;
@@ -26,6 +27,8 @@ public static class DataProtectionExtensions
                 .AddDataProtection()
                 .PersistKeysToFileSystem(new DirectoryInfo(dpPath));
         }
+
+        services.AddSingleton<IShareLinkProtector, ShareLinkProtector>();
 
         return services;
     }

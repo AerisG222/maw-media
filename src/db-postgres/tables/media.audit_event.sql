@@ -6,6 +6,9 @@
 --
 --   action                 subject   detail
 --   category.set_groups    category  {"from": [groups], "to": [groups]}
+--   category.create_link   category  {"linkId": ..., "label": ..., "expires": ...}: a view only link
+--   category.update_link   category  {"linkId": ..., "from": {"label": ..., "expires": ...}, "to": {the same}}
+--   category.revoke_link   category  {"linkId": ..., "label": ...}
 --   media.set_groups       media     the same; "to" is empty when unrestricted
 --   user.approve           user      {"externalId": ..., "email": ...}: a new user, for a sign-in that was pending
 --   user.attach_sign_in    user      the same: a pending sign-in given to an existing user

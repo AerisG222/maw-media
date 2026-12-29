@@ -11,6 +11,19 @@ config:
 erDiagram
     %% GENERATED from design.mmd by gen-area-diagrams.py - do not edit
 
+    share_link {
+        UUID id PK
+        UUID category_id FK
+        BYTEA token_hash UK
+        BYTEA token_encrypted
+        TEXT label "nullable"
+        TIMESTAMPTZ created
+        UUID created_by FK
+        TIMESTAMPTZ expires "nullable"
+        TIMESTAMPTZ revoked_at "nullable"
+        TIMESTAMPTZ last_used "nullable"
+    }
+
     category {
         UUID id PK
         TEXT name
@@ -83,6 +96,8 @@ erDiagram
     group ||--o{ share_request : "group_id"
     user ||--o{ share_request : "requested_by"
     user |o--o{ share_request : "decided_by"
+    category ||--o{ share_link : "category_id"
+    user ||--o{ share_link : "created_by"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
     category ||--o{ category_submission : "category_id"
@@ -97,6 +112,6 @@ erDiagram
     classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
     classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
-    class category,category_group,category_submission,share_request,category_favorite,category_media category
+    class share_link,category,category_group,category_submission,share_request,category_favorite,category_media category
     class group,user access_ref
     class media media_ref

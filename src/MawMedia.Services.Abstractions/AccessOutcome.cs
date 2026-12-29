@@ -25,5 +25,6 @@ public enum AccessOutcome
     InvitationForSomebodyElse = 18,
     TooManyInvitations = 19,
     DeclinedBefore = 20,
-    TooManySubmissions = 21
+    TooManySubmissions = 21,
+    EndsInThePast = 22
 }

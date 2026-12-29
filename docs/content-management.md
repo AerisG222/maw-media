@@ -4,7 +4,8 @@ Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions,
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
-are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). The rest is proposed; what is settled and what still needs deciding is in section 9
+are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). Phase 5 has begun:
+view only links can be made and turned off, though nothing opens one yet (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-28
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -159,8 +160,8 @@ media.sign_in_token    (id, kind, token_hash, user_id, created, created_by, expi
 media.invitation       (id, token_hash, group_id NULL, created_by, created, expires,
                         email, revoked_at, accepted_at, accepted_by)   -- done. section 4.3
 media.share_link       (id, token_hash, token_encrypted, category_id, label, created_by,
-                        created, expires NULL, revoked_at, last_used,
-                        join_group_id NULL)
+                        created, expires NULL, revoked_at, last_used)   -- done. section 4.9
+                        + join_group_id NULL
 media.share_request    (category_id, group_id, requested_by, created,
                         decided_at, decided_by, approved)   -- done. PK is the first two
 
@@ -628,6 +629,7 @@ Everybody else's is their own.
   owner could see is left to the admins when it goes to the library.
 - What the owner before had asked to share is forgotten, and groups can no longer add to it
   once it is the library's.
+- Its view only links keep working (4.9).
 - Refused while one of the photos going to a person is the cover of a place, as only the
   library's can be (`media.get_is_private`).
 
@@ -908,8 +910,15 @@ sampled files had none.
 date and time can be set when making the link or at any time after, in the owner's own time
 zone. There are no preset durations.
 
-**Reviewing them**: each owner has a list of their links, and an admin of everybody's,
-with category, label, created, last used, end date if any, and how many joined. As most
+**A link belongs to the category**, and not to whoever made it. It works until it is turned off
+or reaches its end date, whoever owns the category by then. So changing the owner leaves links as
+they are, and so does disabling somebody: what they had sent is turned off from the list, if it
+should be. Making a link depend on its maker was tried and dropped, as a change of owner then
+needed a question of its own about them.
+
+**Reviewing them**: whoever may share a category has a list of its links, whoever made them, so
+that a new owner sees what the last one sent, and can turn it off. An admin has everybody's. It
+shows category, label, created, last used, end date if any, and how many joined. As most
 links will have no end date, this list is what keeps old ones from being forgotten, so it
 can be sorted by last used.
 
@@ -1242,6 +1251,14 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 6. **done** - the screens (3.8), and the story in 4.7 as a test. Left for later: an owner
    removing a comment, taking back a photo of one's own that was approved, and an admin's list
    of the groups people own
+
+### Order within phase 5
+
+1. **done** - making links, changing them, turning them off and listing them, in the api
+2. what a link shows: `media.link_media`, the `/shared` routes and their cookie, the files, and
+   the request limit at the gateway
+3. the page somebody with a link sees, and the owner's screens
+4. joining from a link, and moving those who did
 
 ### Phase 3
 

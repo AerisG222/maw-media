@@ -55,6 +55,24 @@ static class AccessAnswers
         return TypedResults.Problem(detail, statusCode: status);
     }
 
+    // told to whoever makes a view only link, or changes one
+    public static Results<NoContent, ProblemHttpResult> LinkAnswer(AccessOutcome outcome) =>
+        outcome == AccessOutcome.Applied
+            ? TypedResults.NoContent()
+            : RefuseLink(outcome);
+
+    public static ProblemHttpResult RefuseLink(AccessOutcome outcome)
+    {
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, has been turned off, or is not yours to share."),
+            AccessOutcome.EndsInThePast => (StatusCodes.Status400BadRequest, "The end has to be in the future."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+
     // told to whoever adds photos to a category, or decides about them
     public static Results<NoContent, ProblemHttpResult> SubmissionAnswer(AccessOutcome outcome)
     {

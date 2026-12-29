@@ -1,4 +1,5 @@
 using MawMedia.Models;
+using NodaTime;
 
 namespace MawMedia.ViewModels;
 
@@ -67,6 +68,19 @@ public sealed record InvitationRequest(
 
 public sealed record InvitationTokenRequest(
     string Token
+);
+
+// both but the category optional.  with no end it works until it is turned off
+public sealed record ShareLinkRequest(
+    Guid CategoryId,
+    string? Label,
+    Instant? Expires
+);
+
+// as it is to be, so leaving out the end takes it away
+public sealed record ShareLinkUpdateRequest(
+    string? Label,
+    Instant? Expires
 );
 
 public sealed record SignInTokenRequest(
