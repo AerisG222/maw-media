@@ -20,5 +20,10 @@ public sealed record ShareLink(
     Guid CreatedBy,
     string CreatedByName,
     Instant? Expires,
-    Instant? LastUsed
+    Instant? LastUsed,
+
+    // whether somebody looking may sign in to keep access, and how many of those who did still
+    // have it by themselves
+    bool CanJoin,
+    int JoinedCount
 );

@@ -55,6 +55,21 @@ static class AccessAnswers
         return TypedResults.Problem(detail, statusCode: status);
     }
 
+    // told to somebody who wants to keep access to what a view only link shows
+    public static ProblemHttpResult RefuseJoining(AccessOutcome outcome)
+    {
+        var (status, detail) = outcome switch
+        {
+            AccessOutcome.InvalidToken => (StatusCodes.Status410Gone, "This link has been turned off, or no longer lets people keep access. Ask whoever sent it to you."),
+            AccessOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Somebody here already has this email address. If that is you, sign in the way you did before, and try again."),
+            AccessOutcome.UserDisabled or AccessOutcome.SignInTaken or AccessOutcome.RemovedBefore => (StatusCodes.Status403Forbidden, "This account can not be given access. Ask whoever sent you the link."),
+            AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This account is not known here yet. Sign in again."),
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+        };
+
+        return TypedResults.Problem(detail, statusCode: status);
+    }
+
     // told to whoever makes a view only link, or changes one
     public static Results<NoContent, ProblemHttpResult> LinkAnswer(AccessOutcome outcome) =>
         outcome == AccessOutcome.Applied
@@ -65,6 +80,7 @@ static class AccessAnswers
     {
         var (status, detail) = outcome switch
         {
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "Only the category's owner or an admin can let people join by a link, or remove those who did."),
             AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, has been turned off, or is not yours to share."),
             AccessOutcome.EndsInThePast => (StatusCodes.Status400BadRequest, "The end has to be in the future."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)

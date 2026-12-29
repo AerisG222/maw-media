@@ -7,6 +7,9 @@ namespace MawMedia.Models;
 public sealed record SharedCategory(
     string Name,
     LocalDate EffectiveDate,
+
+    // by signing in
+    bool CanJoin,
     IReadOnlyList<SharedMedia> Media
 );
 
@@ -21,4 +24,11 @@ public sealed record SharedMedia(
 public sealed record SharedSession(
     Guid Id,
     int ExpiresInSeconds
+);
+
+// whether somebody signed in sees the category without the link, and where it is if so
+public sealed record SharedAccess(
+    bool HasAccess,
+    short? Year,
+    string? Slug
 );

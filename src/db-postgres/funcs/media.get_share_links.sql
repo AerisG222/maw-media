@@ -5,6 +5,9 @@
 -- can turn off, what the last owner sent.  an admin has everybody's.
 --
 -- with the token still encrypted, for the api to give back
+-- 2026-12-28 - can_join and joined_count were added, and what a function returns can not change
+DROP FUNCTION IF EXISTS media.get_share_links(UUID, UUID);
+
 CREATE OR REPLACE FUNCTION media.get_share_links
 (
     _user_id UUID,
@@ -24,7 +27,10 @@ RETURNS TABLE
     created_by UUID,
     created_by_name TEXT,
     expires TIMESTAMPTZ,
-    last_used TIMESTAMPTZ
+    last_used TIMESTAMPTZ,
+    can_join BOOLEAN,
+    -- as media.get_share_link_people lists them
+    joined_count INTEGER
 )
 AS $$
 BEGIN
@@ -55,7 +61,9 @@ BEGIN
         sl.created_by,
         u.name,
         sl.expires,
-        sl.last_used
+        sl.last_used,
+        sl.can_join,
+        (SELECT COUNT(1)::INTEGER FROM media.get_share_link_people(_user_id, sl.id))
     FROM linked l
     INNER JOIN media.share_link sl
         ON sl.category_id = l.id

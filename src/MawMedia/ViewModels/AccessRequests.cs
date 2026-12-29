@@ -70,17 +70,20 @@ public sealed record InvitationTokenRequest(
     string Token
 );
 
-// both but the category optional.  with no end it works until it is turned off
+// all but the category optional.  with no end it works until it is turned off
 public sealed record ShareLinkRequest(
     Guid CategoryId,
     string? Label,
-    Instant? Expires
+    Instant? Expires,
+    bool CanJoin = false
 );
 
-// as it is to be, so leaving out the end takes it away
+// as it is to be, so leaving out the end takes it away.  only leaving out whether people may join
+// keeps that as it is
 public sealed record ShareLinkUpdateRequest(
     string? Label,
-    Instant? Expires
+    Instant? Expires,
+    bool? CanJoin = null
 );
 
 // what comes after the # in the address of a view only link

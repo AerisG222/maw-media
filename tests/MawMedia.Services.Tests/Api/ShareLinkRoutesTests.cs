@@ -88,6 +88,63 @@ public class ShareLinkRoutesTests
         Assert.Equal(link, Assert.Single(await Links(owner)));
     }
 
+    // from the link to what they then see, and being removed again
+    [Fact]
+    public async Task SomebodyLookingKeepsAccess()
+    {
+        var u = await Setup();
+        using var owner = Client(u.FriendExternalId, ApiScopes.MediaWrite);
+        using var other = Client(BothExternalId(u), ApiScopes.MediaWrite);
+        using var nobody = Factory.CreateClient();
+        using var them = Client(await Stranger(), ApiScopes.MediaRead);
+
+        // so that their state is in the cache as it was
+        Assert.Equal("inactive", (await them.GetFromJsonAsync<UserStatus>("/api/v1/auth/account-status", JsonOptions, Token))!.Status);
+
+        var link = await Make(owner, new { categoryId = u.Category });
+
+        Assert.False(link.CanJoin);
+        Assert.Equal(HttpStatusCode.Gone, await Join(them, link.Token));
+
+        Assert.Equal(HttpStatusCode.NoContent, await Put(owner, link.Id, new { canJoin = true }));
+        // as a client that does not know of it would
+        Assert.Equal(HttpStatusCode.NoContent, await Put(owner, link.Id, new { label = "the team" }));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await Join(nobody, link.Token));
+        Assert.Equal(HttpStatusCode.Gone, await Join(them, "made up"));
+        Assert.Equal(HttpStatusCode.Gone, await Join(them, ""));
+
+        // whoever sees it already is told so, and where it is.  that says nothing to anybody else
+        Assert.True((await Access(other, link.Token)).HasAccess);
+        Assert.NotNull((await Access(owner, link.Token)).Slug);
+        Assert.Equal(new SharedAccess(false, null, null), await Access(them, link.Token));
+        Assert.Equal(new SharedAccess(false, null, null), await Access(owner, "made up"));
+        Assert.Equal(new SharedAccess(false, null, null), await Access(owner, ""));
+
+        Assert.Equal(HttpStatusCode.NoContent, await Join(them, link.Token));
+        Assert.True((await Access(them, link.Token)).HasAccess);
+
+        Assert.Equal("active", (await them.GetFromJsonAsync<UserStatus>("/api/v1/auth/account-status", JsonOptions, Token))!.Status);
+        Assert.Equal(HttpStatusCode.OK, await Get(them, $"categories/{u.Category}"));
+
+        var person = Assert.Single(await People(owner, link.Id));
+
+        Assert.Equal(("Stranger", true), (person.Name, person.EmailVerified));
+        Assert.Empty(await People(other, link.Id));
+
+        var listed = Assert.Single(await Links(owner));
+
+        Assert.Equal((true, 1), (listed.CanJoin, listed.JoinedCount));
+
+        using (var off = await owner.DeleteAsync(new Uri($"/api/v1/share-links/{link.Id}?removeJoined=true", UriKind.Relative), Token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, await Get(them, $"categories/{u.Category}"));
+        Assert.False((await Access(owner, link.Token)).HasAccess);
+    }
+
     // the link is found by its hash, so losing the key only means it cannot be copied again
     [Fact]
     public async Task OneWhoseKeyIsLostIsStillListed()
@@ -136,6 +193,45 @@ public class ShareLinkRoutesTests
 
     static async Task<ShareLink[]> Links(HttpClient client, string query = "") =>
         (await client.GetFromJsonAsync<ShareLink[]>($"/api/v1/share-links{query}", JsonOptions, Token))!;
+
+    static async Task<GroupMember[]> People(HttpClient client, Guid id) =>
+        (await client.GetFromJsonAsync<GroupMember[]>($"/api/v1/share-links/{id}/people", JsonOptions, Token))!;
+
+    static async Task<HttpStatusCode> Get(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(new Uri($"/api/v1/{path}", UriKind.Relative), Token);
+
+        return response.StatusCode;
+    }
+
+    static async Task<HttpStatusCode> Join(HttpClient client, string? token)
+    {
+        using var response = await client.PostAsJsonAsync("/api/v1/share-links/join", new { token }, JsonOptions, Token);
+
+        return response.StatusCode;
+    }
+
+    static async Task<SharedAccess> Access(HttpClient client, string? token)
+    {
+        using var response = await client.PostAsJsonAsync("/api/v1/share-links/access", new { token }, JsonOptions, Token);
+
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<SharedAccess>(JsonOptions, Token))!;
+    }
+
+    async Task<string> Stranger()
+    {
+        var externalId = $"google-oauth2|{Guid.CreateVersion7():N}";
+
+        await using var conn = _fixture.SetupDataSource.CreateConnection();
+
+        await conn.ExecuteAsync(
+            "INSERT INTO media.external_identity (external_id, created, modified, name, email, email_verified) VALUES (@externalId, NOW(), NOW(), 'Stranger', @externalId || '@example.test', TRUE);",
+            new { externalId });
+
+        return externalId;
+    }
 
     static async Task<HttpStatusCode> Post(HttpClient client, object body)
     {

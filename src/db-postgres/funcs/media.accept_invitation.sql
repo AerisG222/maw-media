@@ -3,10 +3,7 @@
 --
 -- it takes the sign-in rather than a user, as they have none yet.  no role comes with it.
 --
--- refused for a sign-in an admin turned away, as whoever sent this may not know that, and for
--- an address somebody here already has: it may be them signing in another way, who would
--- otherwise end up with two users, or not be them at all.  a matching email never makes them
--- that user - see media.create_external_identity.
+-- whom it refuses, whatever they were sent: media.let_in.
 --
 -- _new_user_id is the caller's to make, as other ids are.
 --
@@ -23,6 +20,7 @@ DECLARE
     _invitation RECORD;
     _sign_in media.external_identity%ROWTYPE;
     _member_id UUID;
+    _result INTEGER;
 BEGIN
     -- the group and then the invitation, in the order deleting a group takes them.  only then
     -- is it asked whether it can be used: of two arriving together, the second sees what the
@@ -62,16 +60,6 @@ BEGIN
         RETURN 3;
     END IF;
 
-    IF _sign_in.user_id IS NULL AND _sign_in.rejected_at IS NOT NULL THEN
-        RAISE NOTICE 'sign-in % was turned away', _external_id;
-        RETURN 15;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM media.user u WHERE u.id = _sign_in.user_id AND u.disabled_at IS NOT NULL) THEN
-        RAISE NOTICE 'user % is disabled', _sign_in.user_id;
-        RETURN 12;
-    END IF;
-
     IF _invitation.email IS NOT NULL
         AND NOT (COALESCE(_sign_in.email_verified, FALSE) AND LOWER(_sign_in.email) = LOWER(_invitation.email))
     THEN
@@ -79,50 +67,18 @@ BEGIN
         RETURN 18;
     END IF;
 
-    _member_id := _sign_in.user_id;
+    SELECT l.user_id, l.result
+    INTO _member_id, _result
+    FROM media.let_in
+    (
+        _external_id,
+        _new_user_id,
+        'user.accept_invitation',
+        JSONB_BUILD_OBJECT('invitationId', _invitation.id, 'invitedBy', _invitation.created_by_name)
+    ) l;
 
-    IF _member_id IS NULL THEN
-        IF EXISTS (SELECT 1 FROM media.user u WHERE LOWER(u.email) = LOWER(_sign_in.email)) THEN
-            RAISE NOTICE 'a user already has the email of sign-in %', _external_id;
-            RETURN 11;
-        END IF;
-
-        _member_id := _new_user_id;
-
-        INSERT INTO media.user (id, created, modified, name, email, email_verified, given_name, surname, picture_url)
-        VALUES
-        (
-            _member_id,
-            NOW(),
-            NOW(),
-            _sign_in.name,
-            _sign_in.email,
-            _sign_in.email_verified,
-            _sign_in.given_name,
-            _sign_in.surname,
-            _sign_in.picture
-        );
-
-        UPDATE media.external_identity ei
-        SET user_id = _member_id,
-            modified = NOW()
-        WHERE ei.external_id = _external_id;
-
-        INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)
-        VALUES
-        (
-            _member_id,
-            'user.accept_invitation',
-            'user',
-            _member_id,
-            JSONB_BUILD_OBJECT
-            (
-                'externalId', _external_id,
-                'email', _sign_in.email,
-                'invitationId', _invitation.id,
-                'invitedBy', _invitation.created_by_name
-            )
-        );
+    IF _result <> 0 THEN
+        RETURN _result;
     END IF;
 
     UPDATE media.invitation i

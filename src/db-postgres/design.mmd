@@ -55,6 +55,13 @@ erDiagram
         TIMESTAMPTZ expires "nullable"
         TIMESTAMPTZ revoked_at "nullable"
         TIMESTAMPTZ last_used "nullable"
+        BOOLEAN can_join
+    }
+
+    share_link_join {
+        UUID link_id PK,FK
+        UUID user_id PK,FK
+        TIMESTAMPTZ created
     }
 
     sign_in_token {
@@ -496,6 +503,8 @@ erDiagram
     user |o--o{ share_request : "decided_by"
     category ||--o{ share_link : "category_id"
     user ||--o{ share_link : "created_by"
+    share_link ||--o{ share_link_join : "link_id"
+    user ||--o{ share_link_join : "user_id"
     category ||--o{ category_favorite : "category_id"
     user ||--o{ category_favorite : "created_by"
     category ||--o{ category_submission : "category_id"
@@ -562,7 +571,7 @@ erDiagram
     classDef landmark fill:#1f3f3f,stroke:#88c0d0,color:#eceff4
 
     class external_identity,user,group,user_group,permission,role,role_permission,user_role,audit_event,sign_in_token,invitation access
-    class category,category_group,share_request,share_link,category_submission,category_favorite,category_media category
+    class category,category_group,share_request,share_link,share_link_join,category_submission,category_favorite,category_media category
     class type,scale,media,file,media_group,comment,favorite media
     class location,point_of_interest,place_kind,place,place_alias place
     class person_status,person,face,person_favorite,clan,clan_person people

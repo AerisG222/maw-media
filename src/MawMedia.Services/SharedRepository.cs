@@ -40,6 +40,7 @@ public sealed class SharedRepository
         return new SharedCategory(
             category.Name,
             category.EffectiveDate,
+            category.CanJoin,
             files
                 .GroupBy(f => (f.MediaId, f.MediaType))
                 .Select(g => new SharedMedia(
@@ -64,6 +65,7 @@ public sealed class SharedRepository
     {
         public string Name { get; init; } = "";
         public LocalDate EffectiveDate { get; init; }
+        public bool CanJoin { get; init; }
     }
 
     sealed class FileRecord

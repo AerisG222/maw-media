@@ -473,6 +473,7 @@ public class SubmissionTests
         "_group_id" => "@group",
         "_clan_id" => "NULL",
         "_landmark_id" => "'Q0'",
+        "_link_id" => "NULL",
         "_comment_id" => "NULL",
         "_permission" => "'category:share'",
         "_path" => "(SELECT path FROM media.file WHERE media_id = @media)",

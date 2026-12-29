@@ -3,6 +3,7 @@
 --   people in a site group with them
 --   people in a group of theirs, and whoever owns a group they are in
 --   people who accepted an invitation from them, which may have been without a group
+--   people who joined by a view only link to a category of theirs: media.join_share_link
 --
 -- and for an admin, everybody.  two people in somebody else's group are not shown each other:
 -- its members are for its owner to know.  so nobody can browse everyone there is.
@@ -63,6 +64,16 @@ BEGIN
         FROM media.invitation i
         WHERE i.created_by = _user_id
             AND i.accepted_by IS NOT NULL
+
+        UNION
+
+        SELECT j.user_id
+        FROM media.share_link_join j
+        INNER JOIN media.share_link sl
+            ON sl.id = j.link_id
+        INNER JOIN media.category c
+            ON c.id = sl.category_id
+        WHERE c.owner_id = _user_id
     )
     SELECT
         u.id,

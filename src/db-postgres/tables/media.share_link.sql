@@ -11,6 +11,7 @@
 --                    not enough to use one
 --   label            to tell several to one category apart: "for the team"
 --   expires          null, as most are, for one that works until it is turned off
+--   can_join         whether somebody looking may sign in to keep access: media.join_share_link
 --   revoked_at       turned off, which is final: one that got loose is not to come back by
 --                    mistake
 --
@@ -61,6 +62,12 @@ BEGIN
     END IF;
 END
 $$;
+
+-- 2026-12-28 - begin - let people join.  off unless asked for, as access somebody gets this way
+-- outlasts the link
+ALTER TABLE media.share_link
+ADD COLUMN IF NOT EXISTS can_join BOOLEAN NOT NULL DEFAULT FALSE;
+-- 2026-12-28 - end - let people join
 
 GRANT SELECT, INSERT, UPDATE
 ON media.share_link

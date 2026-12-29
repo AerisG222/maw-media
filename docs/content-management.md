@@ -4,8 +4,8 @@ Status: **in progress** - phase 1 is built: groups (3.3), roles and permissions,
 and the email match fix (3.10). So is phase 2: managing users, api and screens (3.6 to 3.8), and sign-in links and
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
-are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). Phase 5 has begun:
-view only links, api and screens, all but joining from one (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
+are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
+view only links, and joining from one (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-28
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -161,7 +161,8 @@ media.invitation       (id, token_hash, group_id NULL, created_by, created, expi
                         email, revoked_at, accepted_at, accepted_by)   -- done. section 4.3
 media.share_link       (id, token_hash, token_encrypted, category_id, label, created_by,
                         created, expires NULL, revoked_at, last_used)   -- done. section 4.9
-                        + join_group_id NULL
+                        + can_join BOOLEAN NOT NULL DEFAULT FALSE        -- done
+media.share_link_join  (link_id, user_id, created)                       -- done. section 4.9
 media.share_request    (category_id, group_id, requested_by, created,
                         decided_at, decided_by, approved)   -- done. PK is the first two
 
@@ -180,7 +181,7 @@ media.external_identity + unconfirmed               -- done. section 3.10
 media.audit_event      (id, created, user_id, action, subject_type, subject_id, detail JSONB)   -- done
 ```
 
-- `group.kind` is `normal`, `personal` (section 4.2, done) or `link` (section 4.9). Only normal
+- `group.kind` is `normal` or `personal` (section 4.2, done). Only normal
   groups can be renamed, or picked when restricting a photo.
 - `group.owner_id` is null for a site group. Names are unique per owner, as clans are, but
   with `NULLS NOT DISTINCT` so site group names are unique too: Anna's "friend" and the
@@ -938,13 +939,20 @@ can be sorted by last used.
 
 A link can offer "sign in to keep access". The person looking decides whether to take it.
 
-1. Anna ticks *let people join* when making the link, or later. That creates a group of
-   kind `link`, owned by her, and grants it the category.
-2. Someone viewing chooses "keep access" and signs in. Their account is created if needed,
-   just as when accepting an invitation, and they are added to that group. No role.
-3. From then on they see the category by signing in, like any other member.
-4. Anna sees them under that link, by name and verified email, and can **move** them: into
-   one of her groups and out of the link's, in one step.
+1. Anna ticks *let people join* when making the link, or later (`can_join` on
+   `media.share_link`). Only the category's owner or an admin can, as with sharing it with one
+   person.
+2. Someone viewing chooses "Sign in to keep access" and signs in, at `/auth/keep-access`. Their
+   account is created if needed, by the same function as when accepting an invitation
+   (`media.let_in`), and the category is shared with them by themselves (4.4). No group, no role.
+3. From then on they see the category by signing in, like anybody it is shared with.
+4. Anna sees them under that link, by name and email, and can **move** them into one of her
+   groups that has the category, or remove them. They are among the people she knows from then
+   on, so she can also add them to any other group.
+
+An earlier version of this plan gave each link a hidden group of its own, and one for each category
+was considered. Sharing with one person already did all that was wanted of it, so there is only `media.share_link_join`, which says who came
+by which link and gives no access itself.
 
 What follows from this:
 
@@ -953,10 +961,14 @@ What follows from this:
   asks whether to remove the people who joined through it as well.
 - Unlike an invitation, a link can be used by many, so a forwarded one can bring in
   strangers. They get only that category, and Anna can see and remove them. Unticking it
-  stops new joins and leaves the link working.
+  stops new joins and leaves the link working. Disabling the category's owner stops them too.
+- Somebody removed cannot come back by the same link with that account. They could by another
+  link to it that lets people join.
 - Joining shows a little more than the link did: comments, and places and gps unless she
-  hid locations. Restricted photos stay hidden, as a `link` group is never on their list.
-- A disabled account cannot come back this way.
+  hid locations. Restricted photos stay hidden, as those are for groups.
+- A disabled account cannot come back this way, nor can a sign-in an admin turned away.
+- Somebody who sees the category already has nothing to keep, and is not listed as having joined.
+  Once signed in they are told so, and taken to it.
 
 Sharing a few chosen photos rather than a whole category is left out at first.
 
@@ -1269,14 +1281,14 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 
 1. **done** - making links, changing them, turning them off and listing them, in the api
 2. **done** - what a link shows: `media.link_media`, the `/shared` routes and their cookie, and
-   the files. The request limit is on maw-gateway's `share-link-limit` branch, and has to be
-   deployed before links are offered to anyone. So does the change of the pod's network there:
-   without it every visitor has the same address, and so shares one limit
+   the files. The request limit is in maw-gateway, and so is the change of its pod's network,
+   without which every visitor has the same address and so shares one limit. Both went to
+   production on 2026-12-28
 3. **done** - the page somebody with a link sees, at `/shared#token` in the web app and apart
    from everything that signs people in; and the owner's screens: links in a category's Sharing
    card, and all of them under Sharing, Links. Left for later: somebody with `category:share`
    who is no admin can see the library's links there, but has no card to make one in
-4. joining from a link, and moving those who did
+4. **done** - joining from a link, and moving or removing those who did
 
 ### Phase 3
 

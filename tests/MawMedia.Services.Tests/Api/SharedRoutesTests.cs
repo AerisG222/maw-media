@@ -42,7 +42,7 @@ public class SharedRoutesTests
         var root = json.RootElement;
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(["effectiveDate", "media", "name"], Names(root));
+        Assert.Equal(["canJoin", "effectiveDate", "media", "name"], Names(root));
         Assert.Equal($"{s.U.Tag} restricted", root.GetProperty("name").GetString());
         Assert.Equal("2001-01-01", root.GetProperty("effectiveDate").GetString());
 
