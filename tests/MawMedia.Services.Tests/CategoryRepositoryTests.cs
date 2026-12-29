@@ -23,7 +23,6 @@ public class CategoryRepositoryTests
     public static TheoryData<Guid, int> GetYearsData => new()
     {
         { Guid.CreateVersion7(),  0 },
-        { Constants.USER_ADMIN,   2 },
         { Constants.USER_JOHNDOE, 1 }
     };
 
@@ -39,10 +38,24 @@ public class CategoryRepositoryTests
         Assert.Equal(expectedCount, years.Count());
     }
 
+    // apart from the others, as what other classes make over http stays, and admins see all of it:
+    // so what is seeded has to be there, and may not be alone
+    [Fact]
+    public async Task AnAdminGetsEveryYearAndCategory()
+    {
+        var repo = GetRepo();
+        DbCategory[] seeded = [Constants.CATEGORY_NATURE, Constants.CATEGORY_TRAVEL];
+
+        var years = await repo.GetCategoryYears(Constants.USER_ADMIN, TestContext.Current.CancellationToken);
+        var cats = await repo.GetCategories(Constants.USER_ADMIN, BASE_URL, token: TestContext.Current.CancellationToken);
+
+        Assert.All(seeded, s => Assert.Single(years, y => y == s.EffectiveDate.Year));
+        Assert.All(seeded, s => Assert.Single(cats, c => c.Id == s.Id));
+    }
+
     public static TheoryData<Guid, int, IEnumerable<Guid>> GetCategoriesData => new()
     {
         { Guid.CreateVersion7(),  0, [] },
-        { Constants.USER_ADMIN,   2, [Constants.CATEGORY_NATURE.Id, Constants.CATEGORY_TRAVEL.Id] },
         { Constants.USER_JOHNDOE, 1, [Constants.CATEGORY_TRAVEL.Id] }
     };
 

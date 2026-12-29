@@ -20,7 +20,6 @@ public class StatRepositoryTests
     public static TheoryData<Guid, int> GetStatsData => new()
     {
         { Guid.CreateVersion7(),  0 },
-        { Constants.USER_ADMIN,   2 },
         { Constants.USER_JOHNDOE, 1 }
     };
 
@@ -34,6 +33,17 @@ public class StatRepositoryTests
 
         Assert.NotNull(result);
         Assert.Equal(expectedCount, result.Count());
+    }
+
+    // for the reason CategoryRepositoryTests.AnAdminGetsEveryYearAndCategory gives
+    [Fact]
+    public async Task AnAdminGetsStatsForEveryYear()
+    {
+        var result = await GetRepo().GetStats(Constants.USER_ADMIN, TestContext.Current.CancellationToken);
+
+        Assert.All(
+            [Constants.CATEGORY_NATURE, Constants.CATEGORY_TRAVEL],
+            s => Assert.Single(result, r => r.Year == s.EffectiveDate.Year));
     }
 
     public static TheoryData<Guid, short, string[]> GetStatsForYearData => new()
