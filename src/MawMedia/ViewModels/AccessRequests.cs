@@ -83,6 +83,11 @@ public sealed record ShareLinkUpdateRequest(
     Instant? Expires
 );
 
+// what comes after the # in the address of a view only link
+public sealed record SharedTokenRequest(
+    string Token
+);
+
 public sealed record SignInTokenRequest(
     string Token,
     SignInTokenKind Kind

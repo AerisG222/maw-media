@@ -33,6 +33,9 @@ The rule is applied in exactly one place, `media.user_media`, and every read pat
 reaches media through it: media, category pages, random media, places, faces and
 persons, and the `/assets` file check.
 
+A view only link has no user, so it has a view of its own, `media.link_media`, which shows no
+restricted media at all. See `docs/content-management.md`, section 4.9.
+
 ## 2. API
 
 All routes require the `media:write` scope, and the `category:share` permission, which

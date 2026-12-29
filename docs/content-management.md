@@ -5,7 +5,7 @@ and the email match fix (3.10). So is phase 2: managing users, api and screens (
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). Phase 5 has begun:
-view only links can be made and turned off, though nothing opens one yet (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
+the api makes, turns off and opens view only links, though there are no screens for them yet (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-28
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -889,17 +889,22 @@ sampled files had none.
 - `media.share_link` finds a link by the hash of a long random token. It also keeps the
   token encrypted, with the keys the api already has, so that its owner can copy the link
   again when reviewing it. The database alone does not give away working links.
-- Turning a link off sets `revoked_at`, which takes effect within the 30 seconds of the
-  cache. An end date is compared with the clock on every request rather than cached,
-  so it is exact. The cookie never outlives the link.
+- Turning a link off sets `revoked_at`. Whether a link works is asked of the database for every
+  request, files included, and nothing is cached, so turning it off or reaching its end date
+  takes effect at once. The cookie never outlives the link. What a browser has already loaded
+  it may go on showing for up to an hour.
 - Its own small set of routes, `/shared/...`, and its own view, `media.link_media`. A link
   is *not* a pretend user passed to the existing functions: that would open every present
   and future route to it, and safety would depend on each one remembering to refuse.
   This makes a second visibility rule, so it is kept to one view, next to `user_media`.
 - The token sits after the `#` in the address, which browsers do not send to servers, so
-  it stays out of logs. The page trades it for a short lived cookie, as
-  `AssetSessionExtensions` already does for images. The cookie names one link and works
-  only under `/shared`.
+  it stays out of logs. The page trades it for a cookie that lasts an hour, as
+  `AssetSessionExtensions` already does for images, and trades it again when that ends. The
+  cookie names one link, and the browser sends it only to that link's own address under
+  `/shared`, so two links can be open at once. It is no sign-in, so no other route has a user
+  to find in it. Being signed in makes no difference to what a link shows.
+- Files are asked for by id, at `/shared/{link}/files/{file}`, rather than under `/assets`: their
+  names there would tell more than the photo does.
 - These are the first routes that serve photos without a sign-in, so: a request limit at
   the gateway, `noindex`, no caching by shared proxies, and tests that every other route
   refuses the cookie.
@@ -1255,8 +1260,9 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 ### Order within phase 5
 
 1. **done** - making links, changing them, turning them off and listing them, in the api
-2. what a link shows: `media.link_media`, the `/shared` routes and their cookie, the files, and
-   the request limit at the gateway
+2. **done** - what a link shows: `media.link_media`, the `/shared` routes and their cookie, and
+   the files. **The request limit at the gateway is still to do**, in the maw-gateway repo, and
+   has to be there before links are offered to anyone
 3. the page somebody with a link sees, and the owner's screens
 4. joining from a link, and moving those who did
 

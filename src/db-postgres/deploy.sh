@@ -415,6 +415,12 @@ function main() {
     queue "funcs/media.get_scales.sql"
     queue "funcs/media.get_share_link_state.sql"
     queue "funcs/media.get_share_links.sql"
+
+    # not with the other views, as it asks media.get_share_link_state
+    queue "views/media.link_media.sql"
+    queue "funcs/media.get_link_category.sql"
+    queue "funcs/media.get_link_file.sql"
+    queue "funcs/media.get_link_media.sql"
     queue "funcs/media.get_share_requests.sql"
     queue "funcs/media.get_stats.sql"
     queue "funcs/media.get_stats_for_year.sql"
@@ -428,6 +434,7 @@ function main() {
     queue "funcs/media.mark_access_changed.sql"
     queue "funcs/media.merge_places.sql"
     queue "funcs/media.normalize_place_name.sql"
+    queue "funcs/media.open_share_link.sql"
     queue "funcs/media.publish_media.sql"
     queue "funcs/media.refresh_category_search.sql"
     queue "funcs/media.reject_sign_in.sql"

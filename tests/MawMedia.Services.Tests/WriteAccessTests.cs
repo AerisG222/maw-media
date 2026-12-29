@@ -92,6 +92,9 @@ public class WriteAccessTests
         // by which link rather than which category: ShareLinkTests
         "revoke_share_link", "update_share_link",
 
+        // for whoever has a link, and notes only when: SharedRoutesTests
+        "open_share_link",
+
         // adding photos to a category, and approving them: SubmissionTests
         "add_category_media", "approve_category_media", "decline_category_media", "remove_category_media", "set_category_contribute",
 

@@ -65,7 +65,8 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 - No triggers anywhere; cross-row invariants are enforced in the writing functions.
 - Visibility (what a user may see) is decided in exactly one place,
   `views/media.user_media.sql`; every read path goes through it.
-  See `docs/media-restrictions.md`.
+  See `docs/media-restrictions.md`. The one exception is a view only link, which has no user:
+  `views/media.link_media.sql`, read only by the `/shared` routes.
 - A **group** is who may *see* something, a **role** is what somebody may *do*, and neither
   implies the other. Ability is decided by `media.has_permission` and `media.get_is_admin`.
   See `docs/content-management.md`, sections 2 and 3.
