@@ -193,4 +193,17 @@ public sealed class CategoryZipWriterLimitTests
 
         public void Advance(TimeSpan by) => _now += by;
     }
+
+    // photos of two people, from cameras that both began at the same number
+    [Fact]
+    public void FilesOfTheSameNameAreSetApart()
+    {
+        (string Source, string Name)[] sources = [("/a", "img-1.avif"), ("/b", "img-1-2.avif"), ("/c", "img-1.avif"), ("/d", "IMG-1.avif"), ("/e", "x.mp4")];
+
+        CategoryZipFileWriter.SetApart(sources);
+
+        Assert.Equal(
+            [("/a", "img-1.avif"), ("/b", "img-1-2.avif"), ("/c", "img-1-3.avif"), ("/d", "IMG-1-4.avif"), ("/e", "x.mp4")],
+            sources);
+    }
 }

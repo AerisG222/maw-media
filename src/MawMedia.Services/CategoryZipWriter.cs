@@ -97,6 +97,9 @@ public sealed class CategoryZipFileWriter
                 var sources = filePaths
                     .Select(p => (Source: Path.Combine(_assetRootDir, AssetPathBuilder.ToRelativeFilePath(p)), Name: Path.GetFileName(p)))
                     .ToArray();
+
+                SetApart(sources);
+
                 var bytes = _config.MaxDirectorySizeInMB > 0
                     ? sources.Sum(s => new FileInfo(s.Source).Length)
                     : 0;
@@ -132,6 +135,26 @@ public sealed class CategoryZipFileWriter
         finally
         {
             gate.Release();
+        }
+    }
+
+    // two files of the same name would both be in the archive under it, and unpacking it keep only one.
+    // cameras start again at the same names, so photos of two people can well have the same
+    internal static void SetApart((string Source, string Name)[] sources)
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (var i = 0; i < sources.Length; i++)
+        {
+            var (source, name) = sources[i];
+            var candidate = name;
+
+            for (var number = 2; !taken.Add(candidate); number++)
+            {
+                candidate = $"{Path.GetFileNameWithoutExtension(name)}-{number}{Path.GetExtension(name)}";
+            }
+
+            sources[i] = (source, candidate);
         }
     }
 
