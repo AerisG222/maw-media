@@ -61,6 +61,26 @@ erDiagram
         TEXT path
     }
 
+    %% files people sent, one row for each
+    upload {
+        UUID id PK
+        UUID user_id UK, FK "unique with category_id and sha256, once received"
+        UUID category_id UK, FK
+        TEXT status "uploading, checking, received, duplicate or refused"
+        TEXT reason "nullable, why it was refused"
+        TEXT file_name "as sent"
+        BIGINT file_size
+        TIMESTAMPTZ file_modified "nullable"
+        BIGINT received_bytes
+        BYTEA sha256 UK "nullable"
+        TEXT source "upload, or the service it was imported from"
+        TEXT source_id "nullable, unique with user_id and source"
+        JSONB source_metadata "nullable"
+        UUID media_id FK "nullable, what was made of it"
+        TIMESTAMPTZ created
+        TIMESTAMPTZ modified
+    }
+
     %% allow list narrowing the groups a category grants; no rows = follow category
     media_group {
         UUID media_id PK, FK "on delete cascade"
@@ -103,6 +123,9 @@ erDiagram
     user ||--o{ comment : "created_by"
     media ||--o{ favorite : "media_id"
     user ||--o{ favorite : "created_by"
+    user ||--o{ upload : "user_id"
+    category ||--o{ upload : "category_id"
+    media |o--o{ upload : "media_id"
     media |o--o{ place : "cover_media_id"
     media ||--o{ face : "media_id"
 
@@ -111,8 +134,8 @@ erDiagram
     classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class type,scale,media,file,media_group,comment,favorite media
+    class type,scale,media,file,upload,media_group,comment,favorite media
     class group,user access_ref
-    class category_media,category_submission category_ref
+    class category,category_media,category_submission category_ref
     class face people_ref
     class location,place place_ref

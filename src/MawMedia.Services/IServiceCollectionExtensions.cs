@@ -39,6 +39,7 @@ public static class IServiceCollectionExtensions
             .AddScoped<ISignInRepository, SignInRepository>()
             .AddScoped<IStatRepository, StatRepository>()
             .AddScoped<ISubmissionRepository, SubmissionRepository>()
+            .AddScoped<IUploadRepository, UploadRepository>()
             .AddSingleton<IAssetPathBuilder, AssetPathBuilder>()
             .AddSingleton<IFaceImageStore, FaceImageStore>()
             .AddSingleton<IPlaceCoverStore, PlaceCoverStore>()
@@ -48,6 +49,10 @@ public static class IServiceCollectionExtensions
             // the one that is asked has to be the one that runs
             .AddSingleton<ISearchRefresher>(services => services.GetRequiredService<SearchRefresher>())
             .AddHostedService(services => services.GetRequiredService<SearchRefresher>())
+            .AddSingleton<UploadStore>()
+            .AddSingleton<UploadChecker>()
+            .AddSingleton<IUploadChecker>(services => services.GetRequiredService<UploadChecker>())
+            .AddHostedService(services => services.GetRequiredService<UploadChecker>())
             .AddHostedService<CategoryDownloadCleaner>();
 
         return services;

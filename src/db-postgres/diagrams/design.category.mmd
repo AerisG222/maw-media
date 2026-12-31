@@ -117,10 +117,11 @@ erDiagram
     media ||--o{ category_media : "media_id"
     user ||--o{ category_media : "created_by"
     user ||--o{ category_media : "modified_by"
+    category ||--o{ upload : "category_id"
 
     classDef category fill:#2e3f2a,stroke:#a3be8c,color:#eceff4
     classDef access_ref fill:#3b2a4d,stroke:#b48ead,color:#eceff4,stroke-dasharray:5 3
     classDef media_ref fill:#1f3447,stroke:#81a1c1,color:#eceff4,stroke-dasharray:5 3
     class share_link,share_link_join,category,category_group,category_submission,share_request,category_favorite,category_media category
     class group,user access_ref
-    class media media_ref
+    class media,upload media_ref

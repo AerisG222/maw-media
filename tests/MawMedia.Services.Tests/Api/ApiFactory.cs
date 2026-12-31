@@ -64,6 +64,8 @@ public class ApiFactory
             // unauthenticated
             Set("PlaceCovers__RootDirectory", SharedCoverRoot.Value);
             Set("Upload__RootDirectory", SharedUploadRoot.Value);
+            // or the tests would need that much room
+            Set("Upload__MinFreeBytes", "0");
             Set("CategoryDownload__RootDirectory", SharedDownloadRoot.Value);
             Set("CategoryDownload__CleanIntervalInMinutes", "60");
             Set("CategoryDownload__MinAgeBeforeDeleteInMinutes", "60");
@@ -112,6 +114,9 @@ public class ApiFactory
     // between, taking the first upload with it, and the duplicate was accepted.
     // the test names its file with a fresh guid, so sharing cannot collide.
     static readonly Lazy<string> SharedUploadRoot = new(() => SharedDir("upload"));
+
+    // where the test host keeps uploads, for a test that looks at what is left there
+    public static string UploadRoot => SharedUploadRoot.Value;
 
     // a stub rather than a real avif - nothing in this system decodes a cover, it
     // is copied byte for byte.  the body is derived from the path so every

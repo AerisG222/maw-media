@@ -80,6 +80,7 @@ api.MapGroup("/share-links").MapShareLinkRoutes();
 api.MapGroup("/stats").MapStatRoutes();
 api.MapGroup("/submissions").MapSubmissionRoutes();
 api.MapGroup("/upload").MapUploadRoutes();
+api.MapGroup("/uploads").MapChunkedUploadRoutes();
 
 await app.RunAsync();
 

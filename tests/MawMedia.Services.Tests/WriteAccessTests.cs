@@ -101,6 +101,9 @@ public class WriteAccessTests
         // adding photos to a category, and approving them: SubmissionTests
         "add_category_media", "approve_category_media", "decline_category_media", "remove_category_media", "set_category_contribute",
 
+        // files people send, by whose they are, and the api itself once they are here: UploadTests
+        "create_upload", "delete_abandoned_uploads", "delete_upload", "finish_upload", "set_upload_progress",
+
         // called only by other functions
         "assign_location_place", "close_group_invitations", "ensure_category_teaser", "ensure_personal_group", "let_in", "mark_access_changed", "publish_media", "resolve_place", "use_sign_in_token"
     ];

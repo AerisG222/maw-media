@@ -28,5 +28,6 @@ public enum AccessOutcome
     TooManySubmissions = 21,
     EndsInThePast = 22,
     RemovedBefore = 23,
-    InAnotherCategory = 24
+    InAnotherCategory = 24,
+    OverAllowance = 25
 }

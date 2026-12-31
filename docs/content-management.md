@@ -6,7 +6,7 @@ second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
 view only links, and joining from one (4.9). Phase 6 has begun, with one
-category for each photo (5.1). The rest is proposed; what is settled and what still needs deciding is in section 9
+category for each photo, and uploading (5.1), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-31
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -973,7 +973,7 @@ Sharing a few chosen photos rather than a whole category is left out at first.
 
 ### 4.10 Adding to somebody else's category
 
-**Done**. There is no uploading yet, so what can be added is media that exists already.
+**Done**. This is about media that exists already. A file is uploaded to a category (5.1), and is to go through the same once something is made of it.
 
 A cousin was on the same trip and has photos to add. They can, but nobody else sees them
 until the owner or an admin approves. So a category can hold published and unpublished
@@ -1082,24 +1082,48 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 
 ### 5.1 Getting files in
 
-- **Chunked and resumable**, about 8 MB a request, streamed straight to `/media-upload`.
-  This avoids all the limits in section 1, and a dropped connection costs one chunk. The
-  [tus](https://tus.io) protocol is the first candidate, having web, Android and .NET
-  implementations; confirm the .NET one on .NET 11 before settling.
-- So the gateway's limit stays small, a little over one chunk, rather than being raised past the
+**Done**, but for what this section says comes with processing.
+
+- **Chunked and resumable**, 8 MB a request, streamed straight to `/media-upload`.
+  This avoids all the limits in section 1, and a dropped connection costs one chunk.
+- With routes of our own rather than [tus](https://tus.io), which was the first candidate. What tus
+  takes care of, a chunk going where the file ends, is one check here. The rest would have been
+  ours to add around it: whose file it is, how much they may send, and whether they have it already.
+
+| | |
+|---|---|
+| `GET /uploads` | what you sent that nothing was made of yet, how much more you may, and the size of a chunk |
+| `POST /uploads/find` | what to do with each file, before sending any |
+| `POST /uploads` | make room for one |
+| `PUT /uploads/{id}/content?offset=` | the next chunk. One that does not go where the file ends gets a 409, with where it does |
+| `GET /uploads/{id}` | how much of it is there, to carry on after a broken connection |
+| `POST /uploads/{id}/copy` | the same file in another category too |
+| `GET /uploads/{id}/original`, `DELETE /uploads/{id}` | give it back, or throw it away |
+
+- How much has arrived is the size of the file on disk, not what the database says: the api could
+  stop between writing the one and the other.
+- The gateway's limit stays small, a little over one chunk, rather than being raised past the
   2 GB it was meant to be. That would not have been enough: of the 1,647 videos there were in
   December 2026 half are under 90 MB and 99% under 1.9 GB, but 14 are over 2 GB, and the
   largest, 4K from 2025 and 2026, are 16, 13 and 6.6 GB.
 - The largest file accepted is a setting, 20 GB to begin with. It is there to stop mistakes; what
   protects the disk is how much each person may upload in all.
-- `media.upload` holds one row per file: who uploaded it, category, source (5.5), name, size, when
-  the file was last changed, sha-256, status (`uploading`, `checking`, `received`, `duplicate`,
-  `refused`), media id. What is left to do to it is in
-  `media.processing_task` (5.2).
+- `media.upload` holds one row per file; what each status means is said there. What is left to do
+  to it is to be in `media.processing_task` (5.2).
+- Hashing 20 GB takes minutes, longer than the gateway waits for an answer. So the last chunk only
+  sets `checking`, and `UploadChecker` does it in the background. What is to be checked is read from
+  the database, so nothing is forgotten when the api stops.
 - The app sends photos before videos, and small files before large ones, as nothing can be made
   of a file until all of it is here. Whoever is uploading sees their own copy of each photo at
   once, straight from their device where the browser can show it.
-- Each user has a quota, and uploads are refused when the disk is low.
+- Each user has a quota, 50 GB unless `media.user.upload_allowance_bytes` says otherwise, which has no
+  screen yet. Admins have none. Uploads are refused when they would leave the disk less than 20 GB.
+  All of these are settings (`UploadConfig`).
+- In the app, a category has an Upload button, takes files and folders dropped on it, and lists what was sent to it that is not shown yet. A
+  panel on every page says how far things are, as sending goes on while looking at something else.
+  Closing the page stops it, and choosing the same files again carries on.
+- `media.create_upload` lets only admins in for now, in one block to take out; `canUpload` in the app
+  is the same.
 
 **Where they go**
 
@@ -1118,9 +1142,8 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 - An upload nobody has added to for 7 days is removed, with what had arrived.
 - The archive (5.3) has the same two folders, with the file under its own name, and a small json
   file beside it saying who, when, and which category. So it makes sense without the database.
-- To check before building: what is in `/media-upload` in production now. Files there are one
-  folder per user, by name, with no row for any of them. The old routes stay until the Android app
-  uses the new ones.
+- The old routes, `/upload`, stay until the Android app uses the new ones. They put files directly in
+  the user's folder, by name, so the two do not meet. Production had none on 2026-12-31.
 
 **Keeping names**
 
@@ -1163,16 +1186,17 @@ What happens to one they have already:
 | it is | then |
 |---|---|
 | in this category | nothing, and it says so |
-| in no category yet | that one is added here |
-| in another category of theirs | it says which, and offers to **skip** it, **move** it here, or add a **copy** |
+| in no category yet | that one is added here *(with step 3)* |
+| in another category of theirs | it says which, and offers to **skip** it, **move** it here *(with step 3)*, or add a **copy** |
 | in the trash (section 6) | it is offered back |
 | no longer theirs, or was refused or deleted for good | it is uploaded as if new |
 
 - **A move** keeps everything about it: comments, favorites, people, corrections. It takes being the
   one who decides for both categories, and is refused while the photo is restricted to a group the
   new one is not shared with.
-- **A copy** is a photo of its own from then on, with its own file, made on the server so that nothing
-  is sent twice. It counts towards the quota again. It has the name, date and place of the first, but
+- **A copy** is a photo of its own from then on, and nothing is sent twice. Its file is a hard link: a
+  second name for the same bytes, which takes no time and no room, and stays when the first is
+  deleted. It counts towards the quota again. It has the name, date and place of the first, but
   no comments, favorites or people, and **no restriction**, which the app says when the first has one,
   as whoever the new category is shared with will see it. Search and statistics count both.
 - For a photo offered to somebody else's category (4.10), a copy is the usual answer: the person
@@ -1476,9 +1500,12 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 ### Order within phase 6
 
 1. **done** - one category for each photo, enforced (5.1)
-2. uploading: chunks, `media.upload`, allowances, and an upload screen that shows how far each is
+2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
+   location for chunks first (maw-gateway, branch `upload-chunks`)
 3. the shared library, and a worker on the server doing stages 1 to 3: thumbnails show soon after
-   uploading, and then photos can be looked at and videos play
+   uploading, and then photos can be looked at and videos play. With it, as there is a photo by then:
+   moving one to another category, whoever approves it seeing its original, and what is uploaded
+   for approval counting towards the 500 that may wait
 4. the app managing with sizes missing, and the screen for admins
 5. the same worker on another machine, for stage 4, and `archive`
 

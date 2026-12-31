@@ -118,6 +118,14 @@ ALTER TABLE media.user
 ADD COLUMN IF NOT EXISTS access_changed TIMESTAMPTZ;
 -- 2026-12-27 - end - tell clients that sync when to start over
 
+-- 2026-12-31 - begin - how much somebody may upload
+--
+-- in all, for whoever gets more or less than the api's setting.  null for everybody else.  admins
+-- are not held to either: see media.get_upload_allowance
+ALTER TABLE media.user
+ADD COLUMN IF NOT EXISTS upload_allowance_bytes BIGINT;
+-- 2026-12-31 - end - how much somebody may upload
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.user
 TO maw_media;
