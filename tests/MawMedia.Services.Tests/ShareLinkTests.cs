@@ -102,6 +102,8 @@ public class ShareLinkTests
             Assert.Equal(AccessOutcome.NotFound, await Revoke(conn, other, first));
         }
 
+        // newest first.  in one transaction they are made at the same time
+        await Setup(conn, "UPDATE media.share_link SET created = created - INTERVAL '1 minute' WHERE id = @first;", new { first });
         Assert.Equal([second, first], await Links(conn, u.Friend));
         Assert.Empty(await Links(conn, u.Friend, Guid.CreateVersion7()));
 
