@@ -73,8 +73,8 @@ public class SharingTests
         Assert.False(await Sees(conn, u.Both, category));
 
         // for an admin, and nobody else
-        Assert.Empty(await Requests(conn, u.Friend));
-        Assert.Equal([(category, u.FriendGroup)], await Requests(conn, u.Admin));
+        Assert.Empty(await Requests(conn, u.Friend, category));
+        Assert.Equal([(category, u.FriendGroup)], await Requests(conn, u.Admin, category));
         Assert.Equal(AccessOutcome.NotAllowed, await Decide(conn, u.Friend, category, u.FriendGroup, true));
 
         Assert.Equal(AccessOutcome.Applied, await Decide(conn, u.Admin, category, u.FriendGroup, false));
@@ -108,7 +108,7 @@ public class SharingTests
 
         Assert.Equal(AccessOutcome.NotFound, await Do(conn, "cancel_share_request", u.Both, category, u.FriendGroup));
         Assert.Equal(AccessOutcome.Applied, await Do(conn, "cancel_share_request", u.Friend, category, u.FriendGroup));
-        Assert.Empty(await Requests(conn, u.Admin));
+        Assert.Empty(await Requests(conn, u.Admin, category));
         Assert.Equal(AccessOutcome.NotFound, await Decide(conn, u.Admin, category, u.FriendGroup, true));
     });
 
@@ -454,8 +454,9 @@ public class SharingTests
             "SELECT owner_id, member_count, category_count FROM media.get_own_groups(@user) WHERE id = @group;",
             new { user, group });
 
-    static async Task<List<(Guid, Guid)>> Requests(NpgsqlConnection conn, Guid user) =>
-        (await conn.QueryAsync<(Guid, Guid)>("SELECT category_id, group_id FROM media.get_share_requests(@user);", new { user })).ToList();
+    // for one category, as an admin is told of what other tests ask for meanwhile
+    static async Task<List<(Guid, Guid)>> Requests(NpgsqlConnection conn, Guid user, Guid category) =>
+        (await conn.QueryAsync<(Guid, Guid)>("SELECT category_id, group_id FROM media.get_share_requests(@user) WHERE category_id = @category;", new { user, category })).ToList();
 
     static Task<bool> Sees(NpgsqlConnection conn, Guid user, Guid category) =>
         conn.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM media.user_category WHERE user_id = @user AND category_id = @category);", new { user, category });
