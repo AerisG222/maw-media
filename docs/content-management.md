@@ -6,7 +6,7 @@ second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
 view only links, and joining from one (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
@@ -1073,11 +1073,13 @@ half went through.
 
 ```
 browser / android --chunks--> api --> /media-upload + media.upload row
-                                              |
-                                  process-uploads job (timer)
-                                   check, read exif, scale, encode
-                                              |
-                          /media-assets + media, file, category_media rows
+                               ^  \
+              claim, fetch,    |   --> media.processing_task rows, thumbnails first
+              send results     |
+                               |
+        +----------------------+----------------------+
+  worker on the server                      worker on another machine
+  always on, little memory                  when it is on: large photos and videos
 ```
 
 ### 5.1 Getting files in
@@ -1092,34 +1094,214 @@ browser / android --chunks--> api --> /media-upload + media.upload row
   largest, 4K from 2025 and 2026, are 16, 13 and 6.6 GB.
 - The largest file accepted is a setting, 20 GB to begin with. It is there to stop mistakes; what
   protects the disk is how much each person may upload in all.
-- `media.upload` holds one row per file: owner, category, source (5.5), name, size, sha-256, status
-  (`uploading`, `received`, `processing`, `ready`, `failed`), attempts, error, media id.
-- The hash gives "you already uploaded this". Each user has a quota, and uploads are
-  refused when the disk is low.
+- `media.upload` holds one row per file: who uploaded it, category, source (5.5), name, size, when
+  the file was last changed, sha-256, status (`uploading`, `checking`, `received`, `duplicate`,
+  `refused`), media id. What is left to do to it is in
+  `media.processing_task` (5.2).
+- The app sends photos before videos, and small files before large ones, as nothing can be made
+  of a file until all of it is here. Whoever is uploading sees their own copy of each photo at
+  once, straight from their device where the browser can show it.
+- Each user has a quota, and uploads are refused when the disk is low.
+
+**Where they go**
+
+```
+/media-upload/{user id}/{upload id}/part        while it arrives
+/media-upload/{user id}/{upload id}/original    once whole, renamed in place
+/media-assets/m/{media id}/{scale}/{slug}.avif  what is made from it (5.2)
+```
+
+- A folder for each person, and in it one for each file. Nothing of the path comes from the
+  uploader, so no name can escape it, clash, or be one the disk refuses. The folder says who
+  uploaded the file, and stays the same if its category or its owner changes later.
+- **The original is not moved again.** The two areas are separate mounts, so moving would be
+  copying, up to 20 GB. It also stays apart from everything `/assets` can serve: an original
+  carries gps and more, and is only handed out by a route that checks who asks.
+- An upload nobody has added to for 7 days is removed, with what had arrived.
+- The archive (5.3) has the same two folders, with the file under its own name, and a small json
+  file beside it saying who, when, and which category. So it makes sense without the database.
+- To check before building: what is in `/media-upload` in production now. Files there are one
+  folder per user, by name, with no row for any of them. The old routes stay until the Android app
+  uses the new ones.
+
+**Keeping names**
+
+- The name is kept in `media.upload.file_name` exactly as sent, in any language: today's routes
+  refuse accents, brackets, and so `IMG_1234 (1).jpg`. Only a path in front of it is dropped, and
+  one with control characters, or over 255 characters, is refused.
+- Whoever uploaded it, whoever approves it, and admins see it, and downloading the original gives it
+  back under that name.
+- The **slug**, which is in addresses and so seen by everybody, is made from it as the publisher
+  does: `IMG_1234 (1).jpg` becomes `img-1234-1`. One with nothing left, such as a name in Chinese,
+  gets when it was taken instead, or else `photo` or `video`. One already used in the category gets
+  a suffix, as in 4.10.
+- Two different files may have the same name. Cameras start again at `IMG_0001`.
+
+**Avoiding duplicates**
+
+**A photo is in one category, or in none yet, and never in two.** That is how all 174,892 were in
+December 2026, though the tables and the functions of phase 4 allow more. It keeps simple who owns
+a photo, who sees it, what a restriction means, and what deleting it does: none of them has to ask
+about the other categories it is in.
+
+So the same file, byte for byte, is kept once **in each category, for each person**, whatever it is
+called.
+
+- Only the uploader's own files are compared. If Anna and Max both upload a photo there are two,
+  with an owner each, who can edit, restrict or delete theirs. Nor is either told that somebody else
+  has it, which would let anybody find out by trying.
+- The api works out the sha-256 itself once a file is whole, before anything is made of it
+  (`checking`). A unique index on the uploader, the category and the hash is what decides, so the same file sent
+  from a phone and a laptop at once is still kept once.
+- **To save sending it at all**, the app asks first, with name, size, and date for every file, and
+  the hash for those under 200 MB, which a browser can work out quickly. The answer for each is:
+  send it; carry on from here, if part of it arrived before; or you have this. For larger ones the
+  same name and size only brings up a question, as that is no proof.
+- What the app says is only ever a hint. As it is only asked about their own files, a made up hash
+  gets nobody anything.
+
+What happens to one they have already:
+
+| it is | then |
+|---|---|
+| in this category | nothing, and it says so |
+| in no category yet | that one is added here |
+| in another category of theirs | it says which, and offers to **skip** it, **move** it here, or add a **copy** |
+| in the trash (section 6) | it is offered back |
+| no longer theirs, or was refused or deleted for good | it is uploaded as if new |
+
+- **A move** keeps everything about it: comments, favorites, people, corrections. It takes being the
+  one who decides for both categories, and is refused while the photo is restricted to a group the
+  new one is not shared with.
+- **A copy** is a photo of its own from then on, with its own file, made on the server so that nothing
+  is sent twice. It counts towards the quota again. It has the name, date and place of the first, but
+  no comments, favorites or people, and **no restriction**, which the app says when the first has one,
+  as whoever the new category is shared with will see it. Search and statistics count both.
+- For a photo offered to somebody else's category (4.10), a copy is the usual answer: the person
+  keeps theirs where it is.
+- A row stops counting for the unique index once its photo is no longer theirs.
+
+To enforce it, before uploading is built:
+
+- `category_media` gets a unique index on `media_id`, in place of the plain one, and
+  `add_category_media` refuses a photo that is in another category, or waiting for one. One that was
+  declined is free again. The app only ever offers photos that are in none, so nobody loses anything.
+- What handles a photo in several categories, in `set_category_owner`, `remove_category_media`,
+  restrictions and hidden locations, can then go. The `DISTINCT` in the read functions does no harm,
+  and is to be taken out only where measuring shows that it helps.
+
+Not caught by this, and accepted for now:
+
+- **The same picture in a different file**: edited, resized, sent through a chat, or turned from heic
+  into jpeg, which iPhones may do while uploading from a browser. To be tried on one. Finding ones
+  that *look* alike belongs with culling (section 6), where a person decides.
+- **What the publisher put in the library**, which has no owner and no hashes. An admin uploading one
+  of those gets a second copy. The hashes could be worked out on the desktop, where the originals
+  are, if that turns out to matter.
 
 ### 5.2 Processing
 
-- A new job, `process-uploads`, beside the existing ones, claiming rows with
-  `FOR UPDATE SKIP LOCKED`. It needs **its own image**, as the current runtime image has
-  no shell, magick, ffmpeg or exiftool.
-- **The publisher's scaling and metadata code becomes a shared library**, so both paths
-  give identical output. Its settings were tuned by measurement and must not fork.
-- The api mounts `/media-assets` read only, and should stay that way: only the job writes
-  there. Both volumes are mounted `:Z`, a label private to one container, so sharing them
-  means changing to `:z` - the trap `dir_jobssecrets` in the deploy vars describes.
-- **Memory is the constraint.** By the publisher's own notes a photo can take 5 GB and a
-  4K video 10 GB. The job runs one item at a time under a memory limit, photos first.
+The api never processes anything itself. It keeps a list of work, and **workers** ask it for some:
+one program, in one image, that can run beside the api, on another computer, or both. Which
+work each takes is configuration.
+
+**Thumbnails come first, for everybody.** A file is split into tasks, in stages, and no task of a
+later stage is handed out while one of an earlier stage is waiting that the worker could do:
+
+| stage | makes | then |
+|---|---|---|
+| 1. preview | checks the file, reads its metadata, and makes `qqvg`, `qvg`, both `-fill`, and `nhd`; of a video, those of its poster | it shows in the app |
+| 2. view | `full-hd` of a photo, or of a poster | a photo can be looked at properly |
+| 3. play | a video at `nhd`, and the small moving previews | a video plays |
+| 4. the rest | everything larger, and `full` | nothing is missing |
+
+Within a stage the tasks alternate between people, so that one adding 2,000 photos does not hold up
+another adding three.
+
+**What it takes**, measured on the desktop on 2026-12-31 with made-up files, a 48 megapixel photo
+and a 4K video, and two threads for the photos:
+
+| | time | memory |
+|---|---|---|
+| thumbnail of a jpeg, decoding only as much as is needed | 0.2 s | 50 MB |
+| thumbnail of a heic, which has to be decoded whole | 2.5 s | 790 MB |
+| `full-hd` of a jpeg, likewise | 0.5 s | 230 MB |
+| frame for the poster of a 4K video | 2.8 s | 230 MB |
+| `full` of a photo | 2.0 s | 1.6 GB |
+| 5 s of video at `nhd` | 2.7 s, on 32 threads | 1.0 GB |
+| a 4K video at `full`, by the publisher's notes | | 10 GB |
+
+So the server's worker does stages 1 to 3, in a container limited to 2 GB that is always running, and
+only stage 4 needs a large computer. A video plays without waiting for one. It takes one task at a
+time, and in stage 3 makes one size at a time: the publisher encodes several at once, which took it
+4.5 GB. The server will be slower than this. The memory is what to rely on; measure the rest there,
+stage 3 above all, as only 5 seconds of one video were tried.
+
+**Handing out work**
+
+- `media.processing_task`: upload, stage, what to make, the memory it is expected to need, status
+  (`waiting`, `claimed`, `done`, `failed`), worker, lease, attempts, error. Claimed in a database
+  function with `FOR UPDATE SKIP LOCKED`, so two workers never get the same one.
+- **Workers ask; nothing calls them.** They need no open port, can be behind a home router, and
+  can be switched off at any time. The server's asks every few seconds and is always running, not on
+  a timer like the other jobs, or thumbnails would wait for it.
+- A worker says which stages it takes and how much memory it has, and is only given what fits. What
+  fits none that is running waits, and the app says the larger sizes are still to come.
+- **A claim is a lease** of a few minutes, which the worker renews as it goes. A computer that is
+  switched off half way loses it, and somebody else gets the task. What it sends after that is
+  refused. After three attempts a task has failed, which admins see and can try again.
+- A worker says which version of the settings below it has, and is given nothing if it is not the
+  api's, so that one left behind does not make different files.
+
+**Through the api, and only it**, wherever the worker is:
+
+| | |
+|---|---|
+| `POST /processing/claim` | the next task for this worker, or nothing |
+| `GET /processing/tasks/{id}/source` | the original, in parts if asked |
+| `PUT /processing/tasks/{id}/files/{scale}` | one result; large ones in chunks, as in 5.1 |
+| `POST /processing/tasks/{id}/renew`, `/complete`, `/fail` | |
+
+- A worker signs in as a machine, as maw-media-ai does to publish faces, with a scope of its own,
+  `media:process`, that allows nothing else. It can only read the file of a task it holds.
+- So it has **no database access and no volumes**, only scratch space. That matters because this is
+  what opens files from strangers: if one breaks in, there is little there. It is also why the one
+  beside the api goes the same way as the others, though it could read the disk.
+- The api checks what comes back, by type, size and dimensions, before it is kept.
+- The api mounts `/media-assets` read only, and should keep doing so but for one folder, `m/`, where
+  what is uploaded goes. The library stays out of its reach. To be tried: one mount inside
+  another, under podman.
+
+**Making the files**
+
+- **The publisher's scaling and metadata code becomes a shared library**, used by it and by the
+  worker. Its settings were tuned by measurement and must not fork.
+- It makes all sizes in one go today, which decodes the whole photo and is why it needs up to 5 GB.
+  Split by stage a photo is decoded more than once, which costs seconds, and buys thumbnails that
+  do not wait. The small sizes from a partly decoded jpeg are not byte for byte the same: compare
+  them by ssimulacra2, as was done for the others, before settling. If they are as good they are
+  final, and not made again.
 - Uploaded files are untrusted: detect the type from content, allow a fixed list of
-  formats, limit pixels, duration and run time, restrict ffmpeg to local files, and mount
-  only what the job needs.
+  formats, limit pixels, duration and run time, and restrict ffmpeg to local files. Stage 1 does
+  this, and nothing else is handed out for a file it refuses.
 - Files go to `/assets/m/{media id}/{scale}/{slug}.avif`. Not year and category name as
   now, since both can be edited; and still ending in the slug, because category
   downloads name the files in the zip from it.
 - Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher.
 
+**In the app**
+
+- The media row, and its place in the category, are made when stage 1 is done. Files are added to it
+  as they come, and `category.modified` moves so that syncing clients fetch them.
+- So every screen has to manage with sizes missing: show the largest there is, and for a video its
+  poster, with "still being prepared". Both the web app and the Android one need checking for this,
+  as everything published until now has always been complete.
+- Whoever uploaded sees how far each is. Admins have a screen with what is waiting, what failed, and
+  when each worker last asked for work, or nobody would notice that one had stopped.
+
 ### 5.3 Afterwards
 
-- **Search**: **done** for the api, and the job is to call the same function.
+- **Search**: **done**, and the api asks for it when stage 1 puts new media in a category too.
   `media.refresh_category_search` rebuilds without making searches wait, and `SearchRefresher`
   calls it some seconds after a category is renamed or its photos change, once for however
   many changes. One still pending when the api stops is left to the nightly timer. So are
@@ -1127,9 +1309,11 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 - **Locations** need nothing: the existing jobs pick up new media.
 - **Archiving does need work, and faces later.** Both run on the desktop from the local asset tree,
   including the originals, which the publisher never sends to the server. Uploaded
-  originals exist *only* on the server until a sync brings them down to the same paths.
+  originals exist *only* on the server until a sync brings them down (5.1).
   Until that sync runs, there is one copy of someone's photos, so it ships in the same
   phase as uploading, not later.
+  It can be one more kind of task, `archive`, that only a worker with a folder for it takes: that
+  gives it the retries, and shows which originals have no second copy yet.
 
 ### 5.4 Faces: deferred
 
@@ -1143,7 +1327,7 @@ already here or planned for other reasons:
 | a way for another machine to publish results | the existing `/faces` and `/persons` routes and `face-recognition:publish` scope |
 | originals to scan | kept, and synced down (5.3) |
 | media whose id and path never change | the path scheme in 5.2 |
-| work handed out to a separate machine | the pattern of `media.upload`: a status, a claim, a retry |
+| work handed out to a separate machine | the workers in 5.2: scanning would be another kind of task |
 | control over who manages people | another permission |
 
 One thing to avoid: **the sync must put contributors' originals outside the folder the
@@ -1171,7 +1355,7 @@ can follow, one at a time.
 
 - **The pipeline must not care where a file came from.** An importer only puts a file in
   `/media-upload` and adds a row; checks, scaling and faces are the same for all.
-- Columns `source` (`upload`, `google-photos`, ...) and `source_id`, unique per owner
+- Columns `source` (`upload`, `google-photos`, ...) and `source_id`, unique per uploader
   together, so that running an import twice adds nothing twice. The hash cannot do that
   alone, since a re-encoded copy has a different one.
 - Column `source_metadata JSONB`: what the service said about the file - date, title,
@@ -1232,7 +1416,7 @@ Each one can be released on its own.
 | 3 | delegated editing | convert the functions in 3.4; swap `isAdmin` checks in the web app | someone with only `gps:edit` can fix gps and nothing else |
 | 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; adding to somebody else's category, and approval (4.10); everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads, and an unapproved photo shows up in no read by anybody else |
 | 5 | view only links | `media.share_link`, `/shared` routes, gateway limit, viewer page, joining, review list | someone signed out can view a category, join to keep access, and be moved to a group; a link stops when it is turned off or reaches its end date |
-| 6 | upload and processing | chunked upload, `media.upload`, shared library, job, desktop sync and archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
+| 6 | upload and processing | chunked upload, `media.upload`, shared library, tasks and workers, archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
 | 7 | curation | tray, cull, trash and purge, removals for syncing clients | a contributor needs no other tool |
 | 8 | bring it together | publisher creates categories through the same functions; Android uploads into a category | there is one way content gets created |
 
@@ -1290,6 +1474,18 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
    who is no admin can see the library's links there, but has no card to make one in
 4. **done** - joining from a link, and moving or removing those who did
 
+### Order within phase 6
+
+1. one category for each photo, enforced (5.1)
+2. uploading: chunks, `media.upload`, allowances, and an upload screen that shows how far each is
+3. the shared library, and a worker on the server doing stages 1 to 3: thumbnails show soon after
+   uploading, and then photos can be looked at and videos play
+4. the app managing with sizes missing, and the screen for admins
+5. the same worker on another machine, for stage 4, and `archive`
+
+Not for anybody but admins until all five are done, as until then there is one copy of what they
+upload.
+
 ### Phase 3
 
 **Done**, in one step: the functions in 3.4, the api and the web app. The matrix test of
@@ -1302,6 +1498,9 @@ against it, though it lets only admins read some of what these permissions now o
 
 ## 8. Testing
 
+- Uploads: the same file twice, under another name, at the same moment, in two categories, and by two
+  people; a move and a copy, of a restricted one too; two files
+  with one name; names with accents, brackets, slashes and dots; one cut short and carried on.
 - **A matrix test**: every write function against each kind of user - admin, owner, holder
   of the permission, holder of a *different* one, plain viewer, pending, disabled. A write
   function missing from the matrix fails the test, so a new one cannot be forgotten.
@@ -1341,14 +1540,17 @@ Settled:
 - No row level security for now (3.9).
 - Email never decides who somebody is (3.10). Stay on Auth0, able to leave (3.11), with
   sign-ins mapped to users here rather than there.
+- A photo is in one category at most. The same one elsewhere is a copy, with a life of its own
+  (5.1).
 - Imports come later; phase 6 leaves room for them (5.5).
+- Uploads are processed by workers outside the api, on the server or elsewhere, thumbnails first
+  (5.2). The server has 2 GB for its own, which does all but the largest sizes.
 
 Still needed. The recommendation is what the plan above assumes.
 
 | # | question | recommendation |
 |---|---|---|
 | 1 | Does sharing with a *site* group need review? | yes, unless they hold `category:publish` |
-| 2 | Where are uploads processed: server or desktop? | server, if it has about 12 GB to spare; the desktop is faster, but uploads wait until it is on |
 | 3 | Where does the shared processing code live? | move the publisher into this repo, so one change covers both |
 | 4 | Can several people manage one category? | not at first; add editors per category if asked for |
 | 5 | How much may each person upload? | 50 GB, adjustable per user, and at most 20 GB a file (5.1) |
@@ -1363,4 +1565,4 @@ To check, as none of these can be seen from the code:
   is safe either way once permissions exist, but it decides how `users:manage` is set up.
 - **Auth0 sign-in methods**: which are enabled, does anybody have a password there, and is
   anything linking accounts by email?
-- **The server**: free disk, memory and cores.
+- **The server**: free disk and cores. It has the 2 GB of memory that 5.2 needs.
