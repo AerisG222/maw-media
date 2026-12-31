@@ -1,8 +1,8 @@
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Scale;
+namespace MawMedia.Publisher.Scale;
 
-class MediaScaler
+sealed class MediaScaler
 {
     // videos up to this size are decoded once and all scales are encoded at the same time.  larger videos (ex: 4k)
     // use too much memory when all encoders run at once, so their scales are encoded one at a time

@@ -1,6 +1,6 @@
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Finder;
+namespace MawMedia.Publisher.Finder;
 
 public class MediaFinder
 {
@@ -130,7 +130,8 @@ public class MediaFinder
         Dictionary<string, MediaFile> sourceImages,
         List<string> supportFiles,
         HashSet<string> unusedSupportFiles
-    ) {
+    )
+    {
         var dngFiles = supportFiles.Where(sf => RecognizedExtensions.IsDng(sf)).ToList();
 
         // note: expected naming format: abc.DNG is for abc.NEF
@@ -161,7 +162,8 @@ public class MediaFinder
         Dictionary<string, MediaFile> sourceImages,
         List<string> supportFiles,
         HashSet<string> unusedSupportFiles
-    ) {
+    )
+    {
         var pp3Files = supportFiles.Where(sf => RecognizedExtensions.IsPp3(sf)).ToList();
 
         foreach (var pp3 in pp3Files)
@@ -171,7 +173,7 @@ public class MediaFinder
             // support files like abc123.NEF.pp3 or abc123.dng.pp3
             if (sourceImages.TryGetValue(DropExtensionFromFullname(imageFileForPp3), out var media))
             {
-                if(string.Equals(media.FilepathToProcess, imageFileForPp3, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(media.FilepathToProcess, imageFileForPp3, StringComparison.OrdinalIgnoreCase))
                 {
                     media.SupportFilepath = pp3;
                     unusedSupportFiles.Remove(pp3);

@@ -1,6 +1,6 @@
-using MawMediaPublisher.Scale;
+using MawMedia.Publisher.Scale;
 
-namespace MawMediaPublisher.Models;
+namespace MawMedia.Publisher.Models;
 
 public class Category
 {

@@ -1,4 +1,4 @@
-namespace MawMediaPublisher.Scale;
+namespace MawMedia.Publisher.Scale;
 
 public record ScaleSpec(
     string Code,

@@ -1,4 +1,4 @@
-namespace MawMediaPublisher.Models;
+namespace MawMedia.Publisher.Models;
 
 public enum MediaType
 {

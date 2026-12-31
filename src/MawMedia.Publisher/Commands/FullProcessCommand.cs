@@ -1,16 +1,16 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
-using MawMediaPublisher.Archive;
-using MawMediaPublisher.Deploy;
-using MawMediaPublisher.Finder;
-using MawMediaPublisher.Metadata;
-using MawMediaPublisher.Models;
-using MawMediaPublisher.Scale;
-using MawMediaPublisher.Sql;
+using MawMedia.Publisher.Archive;
+using MawMedia.Publisher.Deploy;
+using MawMedia.Publisher.Finder;
+using MawMedia.Publisher.Metadata;
+using MawMedia.Publisher.Models;
+using MawMedia.Publisher.Scale;
+using MawMedia.Publisher.Sql;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
-namespace MawMediaPublisher.Commands;
+namespace MawMedia.Publisher.Commands;
 
 internal sealed class FullProcessCommand
     : AsyncCommand<FullProcessCommand.Settings>

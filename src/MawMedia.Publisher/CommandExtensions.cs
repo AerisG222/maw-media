@@ -1,9 +1,9 @@
 using System.Text;
 using CliWrap;
 
-namespace MawMediaPublisher;
+namespace MawMedia.Publisher;
 
-class ExternalToolException(string tool, int exitCode, string error)
+sealed class ExternalToolException(string tool, int exitCode, string error)
     : Exception(string.IsNullOrWhiteSpace(error)
         ? $"{tool} failed w/ exit code {exitCode}"
         : $"{tool} failed w/ exit code {exitCode}: {error}")

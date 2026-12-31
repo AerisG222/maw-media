@@ -1,6 +1,6 @@
-using MawMediaPublisher.Deploy;
+using MawMedia.Publisher.Deploy;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class ShellQuoteTests
 {

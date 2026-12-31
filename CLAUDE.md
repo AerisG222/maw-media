@@ -17,8 +17,10 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Jobs.Landmarks/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
 | `src/MawMedia.Jobs.LocationCorrection/` | the location-correction pass: fixes inaccurate gps locations |
 | `src/MawMedia.Jobs.ReverseGeocode/` | the reverse-geocode pass: google's address and points of interest for locations without them |
+| `src/MawMedia.Publisher/` | the desktop command that scales, publishes and archives photos and videos. Not in any image - see its own `CLAUDE.md` |
 | `src/db-postgres/` | the whole schema - see below |
 | `tests/MawMedia.Services.Tests/` | integration tests against a real postgres |
+| `tests/MawMedia.Publisher.Tests/` | unit tests for the publisher; those needing sample media are skipped where there is none |
 | `deploy/` | ansible playbooks (app, schema, pg-upgrade) - see `deploy/README.md` |
 | `tools/` | dev database helpers (`psql-dev.sh`, `db-dev-*.sh`, `pg-image.sh`) |
 | `docs/` | feature design docs |

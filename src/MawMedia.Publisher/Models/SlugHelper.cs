@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MawMediaPublisher.Models;
+namespace MawMedia.Publisher.Models;
 
 public class SlugHelper
 {

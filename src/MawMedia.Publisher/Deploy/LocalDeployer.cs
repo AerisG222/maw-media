@@ -1,11 +1,11 @@
 using System.IO.Compression;
 using CliWrap;
 using CliWrap.Buffered;
-using MawMediaPublisher.Models;
-using MawMediaPublisher.Scale;
+using MawMedia.Publisher.Models;
+using MawMedia.Publisher.Scale;
 using Spectre.Console;
 
-namespace MawMediaPublisher.Deploy;
+namespace MawMedia.Publisher.Deploy;
 
 public class LocalDeployer
 {
@@ -73,7 +73,7 @@ public class LocalDeployer
                 AnsiConsole.MarkupLineInterpolated($"[bold yellow] StdOut: [/][yellow]{cmdResult.StandardOutput}[/]");
             }
 
-            if(attempt < maxAttempts)
+            if (attempt < maxAttempts)
             {
                 AnsiConsole.MarkupLine("");
                 AnsiConsole.MarkupLine("[bold yellow]** If the dev db was not started, please start it now.  Otherwise, you may also tweak the script. **[/]");

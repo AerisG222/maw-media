@@ -1,6 +1,6 @@
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class SlugHelperTests
 {

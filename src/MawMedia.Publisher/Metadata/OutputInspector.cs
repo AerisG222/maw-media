@@ -2,15 +2,15 @@ using System.Text.Json;
 using CliWrap;
 using CliWrap.Buffered;
 
-namespace MawMediaPublisher.Metadata;
+namespace MawMedia.Publisher.Metadata;
 
-record OutputInfo(int Width, int Height);
+sealed record OutputInfo(int Width, int Height);
 
 // inspects the files we produce (scaled photos / videos / posters) to get their dimensions and make sure they are
 // valid.  a single exiftool process is used for all of the outputs for a media item, rather than one per file, and
 // -validate is used so truncated / partially written files are caught (exiftool will otherwise happily read the
 // dimensions from the header of a truncated file).
-class OutputInspector
+sealed class OutputInspector
 {
     public async Task<Dictionary<string, OutputInfo>> InspectWithRetry<T>(
         IReadOnlyList<T> items,

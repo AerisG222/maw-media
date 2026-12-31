@@ -1,19 +1,20 @@
-# maw-media-publisher
+# MawMedia.Publisher
 
 A .NET 11 CLI (Spectre.Console.Cli) that finds the photos and videos in a directory, scales them to AVIF and AV1,
 writes SQL, deploys and archives them for media.mikeandwan.us. See `README.md` for the external tools it needs and
-how to run it.
+how to run it. It runs on the desktop that has the originals, not on the server, and no image contains it.
 
-## Commands
+It was a repository of its own, maw-media-publisher, until 2026-12-31. Its history came with it.
 
-- `dotnet build` / `dotnet build -c Release` (the `mmp` alias in the README runs the Release build)
-- `dotnet test` (xUnit v3 on Microsoft Testing Platform, see `global.json`)
-- Tests read sample media from `~/maw-media-publisher` (`test/MawMediaPublisher.Tests/Constants.cs`), and
-  `ScaleTests` is skipped by default because it is a slow manual run.
-- Packages are managed centrally in `Directory.Packages.props`. Shared build settings are in `Directory.Build.props`,
-  including `TreatWarningsAsErrors`.
+## Running and testing
 
-## Layout (`src/MawMediaPublisher`)
+- `dotnet build -c Release src/MawMedia.Publisher` - the `mmp` alias in the README runs the Release build, so
+  a change is not in use until this is run
+- `dotnet test --project tests/MawMedia.Publisher.Tests`
+- Some tests read sample media from `~/maw-media-publisher` (`Constants.cs`). They are skipped where that
+  directory does not exist, as in ci. `ScaleTests` is always skipped, because it is a slow manual run.
+
+## Layout
 
 - `Commands/FullProcessCommand.cs`: the whole pipeline (find, then exif, then scale, then SQL, then deploy, then
   archive). It also defines the exit codes and the parallelism limits.

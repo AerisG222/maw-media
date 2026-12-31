@@ -2,9 +2,9 @@ using System.Globalization;
 using CliWrap;
 using CliWrap.Buffered;
 
-namespace MawMediaPublisher.Metadata;
+namespace MawMedia.Publisher.Metadata;
 
-class DurationInspector
+sealed class DurationInspector
 {
     public async Task<float> Inspect(FileInfo src)
     {

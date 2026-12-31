@@ -4,14 +4,14 @@ using Amazon.Runtime.CredentialManagement;
 using Amazon.S3;
 using Amazon.S3.Transfer;
 using CliWrap;
-using MawMediaPublisher.Models;
-using MawMediaPublisher.Scale;
+using MawMedia.Publisher.Models;
+using MawMedia.Publisher.Scale;
 using Spectre.Console;
 
-namespace MawMediaPublisher.Archive;
+namespace MawMedia.Publisher.Archive;
 
 // https://docs.aws.amazon.com/sdk-for-net/v4/developer-guide/sso-tutorial-app-only.html
-class AwsS3Archiver
+sealed class AwsS3Archiver
 {
     // creds stored in ~/.aws/config
     // note that the first "default" section seems pretty important, so do not remove that

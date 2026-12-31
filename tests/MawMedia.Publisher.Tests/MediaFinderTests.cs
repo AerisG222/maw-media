@@ -1,7 +1,7 @@
-using MawMediaPublisher.Finder;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Finder;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class MediaFinderTets
 {

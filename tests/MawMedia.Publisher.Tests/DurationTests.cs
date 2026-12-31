@@ -1,15 +1,13 @@
-using MawMediaPublisher.Metadata;
+using MawMedia.Publisher.Metadata;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class DurationTests
 {
     [Fact]
     public async Task ValidVideo_CanRead_Duration()
     {
-        var file = new FileInfo(Constants.MP4);
-
-        Assert.True(file.Exists);
+        var file = Constants.Sample(Constants.MP4);
 
         var di = new DurationInspector();
         var duration = await di.Inspect(file);

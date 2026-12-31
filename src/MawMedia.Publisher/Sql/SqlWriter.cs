@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Sql;
+namespace MawMedia.Publisher.Sql;
 
-class SqlWriter
+sealed class SqlWriter
 {
     static readonly Guid ADMIN_ID = new("0199f6b6-7c04-7e7f-9236-1c609d90086c");
     static readonly Guid MEDIA_TYPE_ID_PHOTO = new("01964f94-fa50-7846-b2e6-26d4609cc972");

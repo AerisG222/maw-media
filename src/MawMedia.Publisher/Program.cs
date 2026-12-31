@@ -1,4 +1,4 @@
-﻿using MawMediaPublisher.Commands;
+using MawMedia.Publisher.Commands;
 using Spectre.Console.Cli;
 
 var app = new CommandApp<FullProcessCommand>();

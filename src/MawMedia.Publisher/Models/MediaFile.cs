@@ -1,7 +1,7 @@
-using MawMediaPublisher.Metadata;
-using MawMediaPublisher.Scale;
+using MawMedia.Publisher.Metadata;
+using MawMedia.Publisher.Scale;
 
-namespace MawMediaPublisher.Models;
+namespace MawMedia.Publisher.Models;
 
 public class MediaFile
 {

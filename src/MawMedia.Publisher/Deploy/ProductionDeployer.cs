@@ -1,9 +1,9 @@
 using CliWrap;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 using Renci.SshNet;
 using Spectre.Console;
 
-namespace MawMediaPublisher.Deploy;
+namespace MawMedia.Publisher.Deploy;
 
 public class ProductionDeployer
 {

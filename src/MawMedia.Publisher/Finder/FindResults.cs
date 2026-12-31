@@ -1,6 +1,6 @@
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Finder;
+namespace MawMedia.Publisher.Finder;
 
 public class FindResults
 {

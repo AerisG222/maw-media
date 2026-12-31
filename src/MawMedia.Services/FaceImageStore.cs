@@ -7,7 +7,7 @@ namespace MawMedia.Services;
 public sealed class FaceImageStore
     : IFaceImageStore
 {
-    // avif matches what MawMediaPublisher already produces for video posters, so
+    // avif matches what MawMedia.Publisher already produces for video posters, so
     // every image this system serves shares one format, and it is markedly
     // smaller than jpeg at thumbnail sizes.  the conversion happens in
     // maw-media-ai, which already has an imaging stack open when it crops.

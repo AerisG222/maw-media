@@ -1,4 +1,4 @@
-# MawMediaPublisher
+# MawMedia.Publisher
 
 Tool to prepare and publish photos and videos for media.mikeandwan.us.
 
@@ -19,13 +19,13 @@ Given that, this tool expects a number of supporting applications to be already 
 
 ## Sample
 
-The following is an example to run this from the project directory during testing:
+The following is an example to run this from `src/MawMedia.Publisher` during testing:
 `dotnet run -- -m ~/maw-media-publisher/ -c "test category's name" -i`
 
-This is an example of how to run for production (after `dotnet build -c Release`):
+This is an example of how to run for production (after `dotnet build -c Release src/MawMedia.Publisher`):
 
 ```bash
-dotnet ~/git/maw-media-publisher/src/MawMediaPublisher/bin/Release/net11.0/MawMediaPublisher.dll \
+dotnet ~/git/maw-media/src/MawMedia.Publisher/bin/Release/net11.0/MawMedia.Publisher.dll \
     -m ~/my-photos \
     -c "cat name" \
     -i
@@ -36,5 +36,5 @@ dotnet ~/git/maw-media-publisher/src/MawMediaPublisher/bin/Release/net11.0/MawMe
 To simplify executing this, create the following alias:
 
 ```bash
-alias mmp='dotnet ~/git/maw-media-publisher/src/MawMediaPublisher/bin/Release/net11.0/MawMediaPublisher.dll'
+alias mmp='dotnet ~/git/maw-media/src/MawMedia.Publisher/bin/Release/net11.0/MawMedia.Publisher.dll'
 ```

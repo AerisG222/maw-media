@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace MawMediaPublisher.Metadata;
+namespace MawMedia.Publisher.Metadata;
 
 public class ExifInfo
 {
@@ -193,7 +193,7 @@ public class ExifInfo
 
             var composite = CompositeElement;
 
-            if(composite != null)
+            if (composite != null)
             {
                 _latitude = GetDecimalFromNum(
                     FindFirstPropertyByName(composite.Value, TAG_GPS_LATITUDE)
@@ -215,7 +215,7 @@ public class ExifInfo
 
             var composite = CompositeElement;
 
-            if(composite != null)
+            if (composite != null)
             {
                 _longitude = GetDecimalFromNum(
                     FindFirstPropertyByName(composite.Value, TAG_GPS_LONGITUDE)

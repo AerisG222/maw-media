@@ -1,10 +1,10 @@
 using CliWrap;
-using MawMediaPublisher.Metadata;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Metadata;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Scale;
+namespace MawMedia.Publisher.Scale;
 
-class VideoScaler
+sealed class VideoScaler
 {
     OutputInspector _inspector = new();
     DurationInspector _durationInspector = new();

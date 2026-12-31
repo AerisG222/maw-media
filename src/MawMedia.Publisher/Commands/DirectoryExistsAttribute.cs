@@ -1,7 +1,7 @@
 using Spectre.Console;
 using Spectre.Console.Cli;
 
-namespace MawMediaPublisher.Commands;
+namespace MawMedia.Publisher.Commands;
 
 public class DirectoryExistsAttribute
     : ParameterValidationAttribute

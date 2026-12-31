@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Sql;
+namespace MawMedia.Publisher.Sql;
 
-class ScriptWriter
+sealed class ScriptWriter
 {
     public async Task WriteRunnerScript(Category category)
     {

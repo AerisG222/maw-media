@@ -1,7 +1,7 @@
-using MawMediaPublisher.Models;
-using MawMediaPublisher.Sql;
+using MawMedia.Publisher.Models;
+using MawMedia.Publisher.Sql;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class SqlWriterTests
 {

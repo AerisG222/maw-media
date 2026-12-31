@@ -1,7 +1,7 @@
-using MawMediaPublisher.Metadata;
-using MawMediaPublisher.Models;
+using MawMedia.Publisher.Metadata;
+using MawMedia.Publisher.Models;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class ExifTests
 {
@@ -17,9 +17,7 @@ public class ExifTests
     [MemberData(nameof(MediaSamples))]
     public async Task ValidMedia_CanReadExif(string filename, int height, int width)
     {
-        var file = new FileInfo(filename);
-
-        Assert.True(file.Exists);
+        var file = Constants.Sample(filename);
 
         var e = new ExifExporter();
         var exif = await e.Export(file);
@@ -42,7 +40,7 @@ public class ExifTests
     [MemberData(nameof(CaptureInstantSamples))]
     public async Task ValidMedia_HasItsCaptureInstant(string filename, string expectedUtc)
     {
-        var exif = await new ExifExporter().Export(new FileInfo(filename));
+        var exif = await new ExifExporter().Export(Constants.Sample(filename));
 
         Assert.Equal(DateTimeOffset.Parse(expectedUtc), exif.CaptureTime?.ToInstant(MediaFile.AssumedTimeZone));
     }

@@ -1,3 +1,3 @@
-namespace MawMediaPublisher.Scale;
+namespace MawMedia.Publisher.Scale;
 
-record ScaleTarget(ScaleSpec Scale, FileInfo Dst);
+sealed record ScaleTarget(ScaleSpec Scale, FileInfo Dst);

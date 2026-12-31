@@ -1,9 +1,9 @@
 using System.Text.Json;
-using MawMediaPublisher.Metadata;
-using MawMediaPublisher.Models;
-using MawMediaPublisher.Scale;
+using MawMedia.Publisher.Metadata;
+using MawMedia.Publisher.Models;
+using MawMedia.Publisher.Scale;
 
-namespace MawMediaPublisher.Tests;
+namespace MawMedia.Publisher.Tests;
 
 public class DisplayDimensionTests
 {

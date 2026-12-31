@@ -11,7 +11,7 @@ Last updated: 2026-12-31
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
-have been given. Today all of that happens outside it, through maw-media-publisher and
+have been given. Today all of that happens outside it, through the publisher (`src/MawMedia.Publisher`) and
 desktop review tools, and every privileged action is gated on one group named `admin`.
 
 The test of the design is one person's story. Anna, in the family, adds photos of a trip,
@@ -1076,7 +1076,7 @@ browser / android --chunks--> api --> /media-upload + media.upload row
               send results     |
                                |
         +----------------------+----------------------+
-  worker on the server                      worker on another machine
+  upload processor on the server            upload processor on another machine
   always on, little memory                  when it is on: large photos and videos
 ```
 
@@ -1224,12 +1224,12 @@ Not caught by this, and accepted for now:
 
 ### 5.2 Processing
 
-The api never processes anything itself. It keeps a list of work, and **workers** ask it for some:
-one program, in one image, that can run beside the api, on another computer, or both. Which
-work each takes is configuration.
+The api never processes anything itself. It keeps a list of work, and **upload processors** ask it
+for some: one program, `MawMedia.UploadProcessor`, in one image, that can run beside the api, on
+another computer, or both. Which work each takes is configuration.
 
 **Thumbnails come first, for everybody.** A file is split into tasks, in stages, and no task of a
-later stage is handed out while one of an earlier stage is waiting that the worker could do:
+later stage is handed out while one of an earlier stage is waiting that the processor could do:
 
 | stage | makes | then |
 |---|---|---|
@@ -1254,7 +1254,7 @@ and a 4K video, and two threads for the photos:
 | 5 s of video at `nhd` | 2.7 s, on 32 threads | 1.0 GB |
 | a 4K video at `full`, by the publisher's notes | | 10 GB |
 
-So the server's worker does stages 1 to 3, in a container limited to 2 GB that is always running, and
+So the server's processor does stages 1 to 3, in a container limited to 2 GB that is always running, and
 only stage 4 needs a large computer. A video plays without waiting for one. It takes one task at a
 time, and in stage 3 makes one size at a time: the publisher encodes several at once, which took it
 4.5 GB. The server will be slower than this. The memory is what to rely on; measure the rest there,
@@ -1262,30 +1262,32 @@ stage 3 above all, as only 5 seconds of one video were tried.
 
 **Handing out work**
 
-- `media.processing_task`: upload, stage, what to make, the memory it is expected to need, status
-  (`waiting`, `claimed`, `done`, `failed`), worker, lease, attempts, error. Claimed in a database
-  function with `FOR UPDATE SKIP LOCKED`, so two workers never get the same one.
-- **Workers ask; nothing calls them.** They need no open port, can be behind a home router, and
+- `media.processing_task`: what it is for, stage, what to make, the memory it is expected to need, status
+  (`waiting`, `claimed`, `done`, `failed`), who has it, lease, attempts, error. Claimed in a database
+  function with `FOR UPDATE SKIP LOCKED`, so two processors never get the same one.
+  What it is for is an upload, but leave room for a photo of the library, which was never one:
+  scanning for faces (5.4) will want those too.
+- **Processors ask; nothing calls them.** They need no open port, can be behind a home router, and
   can be switched off at any time. The server's asks every few seconds and is always running, not on
   a timer like the other jobs, or thumbnails would wait for it.
-- A worker says which stages it takes and how much memory it has, and is only given what fits. What
+- A processor says which stages it takes and how much memory it has, and is only given what fits. What
   fits none that is running waits, and the app says the larger sizes are still to come.
-- **A claim is a lease** of a few minutes, which the worker renews as it goes. A computer that is
+- **A claim is a lease** of a few minutes, which the processor renews as it goes. A computer that is
   switched off half way loses it, and somebody else gets the task. What it sends after that is
   refused. After three attempts a task has failed, which admins see and can try again.
-- A worker says which version of the settings below it has, and is given nothing if it is not the
+- A processor says which version of the settings below it has, and is given nothing if it is not the
   api's, so that one left behind does not make different files.
 
-**Through the api, and only it**, wherever the worker is:
+**Through the api, and only it**, wherever the processor is:
 
 | | |
 |---|---|
-| `POST /processing/claim` | the next task for this worker, or nothing |
+| `POST /processing/claim` | the next task for this processor, or nothing |
 | `GET /processing/tasks/{id}/source` | the original, in parts if asked |
 | `PUT /processing/tasks/{id}/files/{scale}` | one result; large ones in chunks, as in 5.1 |
 | `POST /processing/tasks/{id}/renew`, `/complete`, `/fail` | |
 
-- A worker signs in as a machine, as maw-media-ai does to publish faces, with a scope of its own,
+- A processor signs in as a machine, as maw-media-ai does to publish faces, with a scope of its own,
   `media:process`, that allows nothing else. It can only read the file of a task it holds.
 - So it has **no database access and no volumes**, only scratch space. That matters because this is
   what opens files from strangers: if one breaks in, there is little there. It is also why the one
@@ -1297,8 +1299,10 @@ stage 3 above all, as only 5 seconds of one video were tried.
 
 **Making the files**
 
-- **The publisher's scaling and metadata code becomes a shared library**, used by it and by the
-  worker. Its settings were tuned by measurement and must not fork.
+- **The publisher's scaling and metadata code becomes a shared library**, `MawMedia.Processing`, used
+  by it and by the upload processor. Its settings were tuned by measurement and must not fork. The
+  publisher is in this repo for that reason, since 2026-12-31. It stays a command run on the desktop:
+  it asks questions, needs sign-ins and RawTherapee, and works on originals the server never has.
 - It makes all sizes in one go today, which decodes the whole photo and is why it needs up to 5 GB.
   Split by stage a photo is decoded more than once, which costs seconds, and buys thumbnails that
   do not wait. The small sizes from a partly decoded jpeg are not byte for byte the same: compare
@@ -1320,7 +1324,7 @@ stage 3 above all, as only 5 seconds of one video were tried.
   poster, with "still being prepared". Both the web app and the Android one need checking for this,
   as everything published until now has always been complete.
 - Whoever uploaded sees how far each is. Admins have a screen with what is waiting, what failed, and
-  when each worker last asked for work, or nobody would notice that one had stopped.
+  when each processor last asked for work, or nobody would notice that one had stopped.
 
 ### 5.3 Afterwards
 
@@ -1335,7 +1339,7 @@ stage 3 above all, as only 5 seconds of one video were tried.
   originals exist *only* on the server until a sync brings them down (5.1).
   Until that sync runs, there is one copy of someone's photos, so it ships in the same
   phase as uploading, not later.
-  It can be one more kind of task, `archive`, that only a worker with a folder for it takes: that
+  It can be one more kind of task, `archive`, that only a processor with a folder for it takes: that
   gives it the retries, and shows which originals have no second copy yet.
 
 ### 5.4 Faces: deferred
@@ -1350,8 +1354,11 @@ already here or planned for other reasons:
 | a way for another machine to publish results | the existing `/faces` and `/persons` routes and `face-recognition:publish` scope |
 | originals to scan | kept, and synced down (5.3) |
 | media whose id and path never change | the path scheme in 5.2 |
-| work handed out to a separate machine | the workers in 5.2: scanning would be another kind of task |
+| work handed out to a separate machine | the list of work in 5.2: scanning would be another kind of task, for a program of its own, say `MawMedia.FaceScanner`, as it needs a gpu and other tools |
 | control over who manages people | another permission |
+
+People other than the admin should then be able to manage faces in the screens there are, and to give
+or correct a name. Who may name whom, and whether that waits for approval, is for that project.
 
 One thing to avoid: **the sync must put contributors' originals outside the folder the
 scanner walks.** It scans everything beneath its root, so otherwise the photos of Anna's
@@ -1439,7 +1446,7 @@ Each one can be released on its own.
 | 3 | delegated editing | convert the functions in 3.4; swap `isAdmin` checks in the web app | someone with only `gps:edit` can fix gps and nothing else |
 | 4 | owning and sharing | `owner_id`, personal groups, drafts, own groups, invitations, share requests; adding to somebody else's category, and approval (4.10); everything in 4.6; create and edit categories | the story in 4.7 passes as a test, with seeded media in place of uploads, and an unapproved photo shows up in no read by anybody else |
 | 5 | view only links | `media.share_link`, `/shared` routes, gateway limit, viewer page, joining, review list | someone signed out can view a category, join to keep access, and be moved to a group; a link stops when it is turned off or reaches its end date |
-| 6 | upload and processing | chunked upload, `media.upload`, shared library, tasks and workers, archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
+| 6 | upload and processing | chunked upload, `media.upload`, shared library, tasks and upload processors, archive | a phone video uploaded in the browser plays, its original is archived, and the story works for real |
 | 7 | curation | tray, cull, trash and purge, removals for syncing clients | a contributor needs no other tool |
 | 8 | bring it together | publisher creates categories through the same functions; Android uploads into a category | there is one way content gets created |
 
@@ -1502,12 +1509,12 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - one category for each photo, enforced (5.1)
 2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
    location for chunks first (maw-gateway, branch `upload-chunks`)
-3. the shared library, and a worker on the server doing stages 1 to 3: thumbnails show soon after
+3. the shared library, and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
    uploading, and then photos can be looked at and videos play. With it, as there is a photo by then:
    moving one to another category, whoever approves it seeing its original, and what is uploaded
    for approval counting towards the 500 that may wait
 4. the app managing with sizes missing, and the screen for admins
-5. the same worker on another machine, for stage 4, and `archive`
+5. the same program on another machine, for stage 4, and `archive`
 
 Not for anybody but admins until all five are done, as until then there is one copy of what they
 upload.
@@ -1569,7 +1576,7 @@ Settled:
 - A photo is in one category at most. The same one elsewhere is a copy, with a life of its own
   (5.1).
 - Imports come later; phase 6 leaves room for them (5.5).
-- Uploads are processed by workers outside the api, on the server or elsewhere, thumbnails first
+- Uploads are processed outside the api, on the server or elsewhere, thumbnails first
   (5.2). The server has 2 GB for its own, which does all but the largest sizes.
 
 Still needed. The recommendation is what the plan above assumes.
@@ -1577,7 +1584,6 @@ Still needed. The recommendation is what the plan above assumes.
 | # | question | recommendation |
 |---|---|---|
 | 1 | Does sharing with a *site* group need review? | yes, unless they hold `category:publish` |
-| 3 | Where does the shared processing code live? | move the publisher into this repo, so one change covers both |
 | 4 | Can several people manage one category? | not at first; add editors per category if asked for |
 | 5 | How much may each person upload? | 50 GB, adjustable per user, and at most 20 GB a file (5.1) |
 | 6 | Is "let people join" ticked by default on a new link? | no |
