@@ -16,6 +16,9 @@ public static class CreateDate
     // that strip metadata - so fall back to the file's last modified time, which typically still reflects when it was
     // created and keeps the media in a sensible order.
     public static DateTimeOffset Resolve(ExifInfo? exif, FileInfo file, TimeZoneInfo? assumeZone = null) =>
-        exif?.CaptureTime?.ToInstant(assumeZone ?? AssumedTimeZone)
-        ?? new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+        Resolve(exif, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), assumeZone);
+
+    // for a file whose modified time was noted elsewhere, as it does not survive being uploaded
+    public static DateTimeOffset Resolve(ExifInfo? exif, DateTimeOffset fileModified, TimeZoneInfo? assumeZone = null) =>
+        exif?.CaptureTime?.ToInstant(assumeZone ?? AssumedTimeZone) ?? fileModified;
 }

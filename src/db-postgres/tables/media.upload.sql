@@ -5,10 +5,11 @@
 --   uploading   not all of it is here
 --   checking    it is, and is being hashed.  apart from uploading, as that takes minutes for a
 --               large one
---   received    kept.  what is made of it comes after this
+--   received    kept.  what is made of it is up to media.processing_task
 --   duplicate   the same person had the same file in the same category, so this one was deleted.
 --               the row stays until they put it away, so that they are told
---   refused     not kept, for the reason given
+--   refused     not kept, for the reason given: 'incomplete', or 'unreadable' when it turned out to be
+--               nothing that can be shown
 --
 -- the row is what the api goes by, except for how much has arrived: that is the size of the file,
 -- and received_bytes only what it was after the last request that ended well.

@@ -10,7 +10,7 @@ using Npgsql;
 namespace MawMedia.Services;
 
 // hashes files that have arrived, which decides whether each is kept: see funcs/media.finish_upload.sql.
-// also throws away what was never finished.
+// also throws away what was never finished, by whoever uploads or by whoever processes.
 //
 // not in the request that brought the last of a file, as 20 GB take minutes, which is longer than the
 // gateway waits.  what is to be done is read from the database, so nothing is lost when the api stops.
@@ -28,23 +28,27 @@ public sealed class UploadChecker
     readonly ILogger _log;
     readonly NpgsqlDataSource _dataSource;
     readonly UploadStore _store;
+    readonly ProcessingStore _processing;
     readonly TimeSpan _abandonedAfter;
 
     public UploadChecker(
         ILogger<UploadChecker> log,
         NpgsqlDataSource dataSource,
         UploadStore store,
+        ProcessingStore processing,
         IOptions<UploadConfig> config
     )
     {
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(processing);
         ArgumentNullException.ThrowIfNull(config);
 
         _log = log;
         _dataSource = dataSource;
         _store = store;
+        _processing = processing;
         _abandonedAfter = TimeSpan.FromDays(config.Value.AbandonedAfterDays);
     }
 
@@ -58,6 +62,7 @@ public sealed class UploadChecker
             {
                 await CheckAll(stoppingToken);
                 await RemoveAbandoned(stoppingToken);
+                await RemoveAbandonedResults(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -115,6 +120,30 @@ public sealed class UploadChecker
             _store.Delete(upload.UserId, upload.Id);
 
             _log.LogInformation("Removed upload {UPLOAD}, which was never finished", upload.Id);
+        }
+    }
+
+    // what was sent for a task that somebody else has now, or nobody
+    internal async Task RemoveAbandonedResults(CancellationToken token)
+    {
+        // in this order.  whatever is there has its claim in the database by then, so that one made
+        // meanwhile is not taken for an old one
+        var there = _processing.GetClaims();
+
+        if (there.Count == 0)
+        {
+            return;
+        }
+
+        await using var conn = await _dataSource.OpenConnectionAsync(token);
+
+        var open = await conn.QueryAsync<Guid>(new CommandDefinition(
+            "SELECT * FROM media.get_open_processing_claims();",
+            cancellationToken: token));
+
+        foreach (var claim in there.Except(open))
+        {
+            _processing.Discard(claim);
         }
     }
 

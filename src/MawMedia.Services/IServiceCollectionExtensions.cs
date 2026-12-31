@@ -33,6 +33,7 @@ public static class IServiceCollectionExtensions
             .AddScoped<ILocationRepository, LocationRepository>()
             .AddScoped<IMediaRepository, MediaRepository>()
             .AddScoped<IPlaceRepository, PlaceRepository>()
+            .AddScoped<IProcessingRepository, ProcessingRepository>()
             .AddScoped<ISharedRepository, SharedRepository>()
             .AddScoped<IShareLinkRepository, ShareLinkRepository>()
             .AddScoped<ISharingRepository, SharingRepository>()
@@ -49,6 +50,7 @@ public static class IServiceCollectionExtensions
             // the one that is asked has to be the one that runs
             .AddSingleton<ISearchRefresher>(services => services.GetRequiredService<SearchRefresher>())
             .AddHostedService(services => services.GetRequiredService<SearchRefresher>())
+            .AddSingleton<ProcessingStore>()
             .AddSingleton<UploadStore>()
             .AddSingleton<UploadChecker>()
             .AddSingleton<IUploadChecker>(services => services.GetRequiredService<UploadChecker>())

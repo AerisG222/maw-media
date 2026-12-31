@@ -2,6 +2,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\MawMedia.Models\MawMedia.Models.csproj" />
+        <ProjectReference Include="..\MawMedia.Processing\MawMedia.Processing.csproj" />
     </ItemGroup>
 
 </Project>

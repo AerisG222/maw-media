@@ -84,6 +84,8 @@ dir_mediasecrets: "{{ dir_approot }}/media-secrets"
 # that is mounted :Z (a label private to the api container) - a job mounting it too
 # would relabel it out from under the api
 dir_jobssecrets: "{{ dir_approot }}/jobs-secrets"
+# made from uploads, and the only part of media-assets the api can write to
+dir_mediaassetsuploads: "{{ dir_mediaassets }}/uploads"
 dir_mediaupload: "{{ dir_approot }}/media-upload"
 dir_rcloneconf: "{{ dir_approot }}/rclone-config"
 dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"

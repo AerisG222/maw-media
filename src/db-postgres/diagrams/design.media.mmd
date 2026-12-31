@@ -81,6 +81,24 @@ erDiagram
         TIMESTAMPTZ modified
     }
 
+    %% work on files for programs outside the api, one for each stage
+    processing_task {
+        UUID id PK
+        UUID upload_id UK, FK "nullable, unique with stage, on delete cascade"
+        UUID media_id FK "nullable, until something is made of the upload"
+        UUID user_id FK "nullable, whose turn it is"
+        SMALLINT stage UK "1 preview, 2 view, 3 play, 4 rest"
+        TEXT status "waiting, claimed, done or failed"
+        TIMESTAMPTZ available_at "when it may be handed out, or its claim ends"
+        UUID claim_id UK "nullable"
+        TIMESTAMPTZ claimed_at "nullable"
+        TEXT claimed_by "nullable, the name of a program"
+        INTEGER attempts
+        TEXT error "nullable"
+        TIMESTAMPTZ created
+        TIMESTAMPTZ finished "nullable"
+    }
+
     %% allow list narrowing the groups a category grants; no rows = follow category
     media_group {
         UUID media_id PK, FK "on delete cascade"
@@ -126,6 +144,9 @@ erDiagram
     user ||--o{ upload : "user_id"
     category ||--o{ upload : "category_id"
     media |o--o{ upload : "media_id"
+    upload |o--o{ processing_task : "upload_id"
+    media |o--o{ processing_task : "media_id"
+    user |o--o{ processing_task : "user_id"
     media |o--o{ place : "cover_media_id"
     media ||--o{ face : "media_id"
 
@@ -134,7 +155,7 @@ erDiagram
     classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class type,scale,media,file,upload,media_group,comment,favorite media
+    class type,scale,media,file,upload,processing_task,media_group,comment,favorite media
     class group,user access_ref
     class category,category_media,category_submission category_ref
     class face people_ref

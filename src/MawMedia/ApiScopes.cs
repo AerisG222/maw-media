@@ -21,6 +21,10 @@ public static class ApiScopes
     // no such screens, like the android one, is no use there whoever it belongs to
     public const string UsersManage = "users:manage";
 
+    // for the programs that make thumbnails and the like from uploaded files, under /processing.
+    // they have no other, and no user
+    public const string MediaProcess = "media:process";
+
     // human readable descriptions surfaced in the Scalar authorization UI
     public static readonly IReadOnlyDictionary<string, string> Descriptions =
         new Dictionary<string, string>
@@ -33,7 +37,8 @@ public static class ApiScopes
             [StatsRead] = "Read media statistics",
             [FaceRecognitionPublish] = "Publish people and faces from the recognition pipeline",
             [FaceRecognitionRead] = "Read people and faces detected in media",
-            [UsersManage] = "Manage users, groups and roles"
+            [UsersManage] = "Manage users, groups and roles",
+            [MediaProcess] = "Process uploaded files"
         };
 
     // maps an authorization policy name to the scope it requires.
@@ -50,7 +55,8 @@ public static class ApiScopes
             [AuthorizationPolicies.StatsReader] = StatsRead,
             [AuthorizationPolicies.FaceRecognitionPublisher] = FaceRecognitionPublish,
             [AuthorizationPolicies.FaceRecognitionReader] = FaceRecognitionRead,
-            [AuthorizationPolicies.UserManager] = UsersManage
+            [AuthorizationPolicies.UserManager] = UsersManage,
+            [AuthorizationPolicies.MediaProcessor] = MediaProcess
         };
 
     // Auth0 issues scopes for a custom API prefixed with the API identifier (audience)

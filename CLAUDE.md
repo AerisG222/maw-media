@@ -17,7 +17,7 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Jobs.Landmarks/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
 | `src/MawMedia.Jobs.LocationCorrection/` | the location-correction pass: fixes inaccurate gps locations |
 | `src/MawMedia.Jobs.ReverseGeocode/` | the reverse-geocode pass: google's address and points of interest for locations without them |
-| `src/MawMedia.Processing/` | scaling, video encoding and reading metadata, by running exiftool, magick and ffmpeg. Its settings were tuned by measurement - see `src/MawMedia.Publisher/CLAUDE.md` before changing one |
+| `src/MawMedia.Processing/` | scaling, video encoding and reading metadata, by running exiftool, magick and ffmpeg; and what the api and the programs that process uploads say to each other (`Work/`). Its settings were tuned by measurement - see `src/MawMedia.Publisher/CLAUDE.md` before changing one |
 | `src/MawMedia.Publisher/` | the desktop command that scales, publishes and archives photos and videos. Not in any image - see its own `CLAUDE.md` |
 | `src/db-postgres/` | the whole schema - see below |
 | `tests/MawMedia.Services.Tests/` | integration tests against a real postgres |

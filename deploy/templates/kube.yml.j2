@@ -65,6 +65,9 @@ spec:
         - mountPath: /media-assets:Z
           name: media-assets
           readOnly: true
+        # inside the one above: what the api keeps of what is made from uploads
+        - mountPath: /media-assets/uploads:Z
+          name: media-assets-uploads
         - mountPath: /tmp
           name: temp
         - mountPath: /media-data-protection:Z
@@ -131,6 +134,10 @@ spec:
         path: /home/svc_maw_media/maw-media/media-assets
         type: Directory
       name: media-assets
+    - hostPath:
+        path: /home/svc_maw_media/maw-media/media-assets/uploads
+        type: Directory
+      name: media-assets-uploads
     - emptyDir:
         medium: Memory
       name: temp

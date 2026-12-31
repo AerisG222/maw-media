@@ -657,7 +657,7 @@ public class SubmissionTests
             SELECT id, @photo, @location, CLOCK_TIMESTAMP(), @owner, NOW(), @owner, @owner, '{"EXIF": {"Model": "a camera"}}' FROM UNNEST(@ids) id;
 
             INSERT INTO media.file (id, media_id, type_id, scale_id, width, height, bytes, path)
-            SELECT uuidv7(), id, @photo, @scale, 320, 240, 1, '/assets/m/' || id || '/qvg-fill/' || @name || '.avif' FROM UNNEST(@ids) id;
+            SELECT uuidv7(), id, @photo, @scale, 320, 240, 1, '/assets/uploads/' || id || '/qvg-fill/' || @name || '.avif' FROM UNNEST(@ids) id;
 
             SET LOCAL ROLE svc_maw_media;
             """,

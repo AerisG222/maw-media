@@ -1,5 +1,6 @@
 using MawMedia.Processing.Metadata;
 using MawMedia.Processing.Scale;
+using MawMedia.Processing.Work;
 
 namespace MawMedia.Processing.Tests;
 
@@ -15,7 +16,7 @@ public class ScaleTests
     [InlineData(100, 80, "qqvg* full")]
     public void Scales_AreThoseSmallerThanTheMediaAndTheFirstItFits(int width, int height, string expected)
     {
-        var scales = MediaScaler.GetScalesForDimensions(width, height, includePosters: false);
+        var scales = ScalePlan.For(width, height, includePosters: false);
 
         Assert.Equal(expected, string.Join(' ', scales.Select(s => s.IsMaxFit ? $"{s.Scale.Code}*" : s.Scale.Code)));
     }
@@ -23,13 +24,40 @@ public class ScaleTests
     [Fact]
     public void Scales_OfAVideoEachHaveAPoster()
     {
-        var scales = MediaScaler.GetScalesForDimensions(1920, 1080, includePosters: true).ToList();
+        var scales = ScalePlan.For(1920, 1080, includePosters: true).ToList();
 
         Assert.Equal(
             scales.Where(s => !s.Scale.IsPoster).Select(s => (s.Scale.Code, s.IsMaxFit)),
             scales.Where(s => s.Scale.IsPoster).Select(s => (s.Scale.Code, s.IsMaxFit))
         );
     }
+
+    [Theory]
+    [InlineData(MediaType.Image, 4000, 3000, ProcessingStage.Preview, "qqvg qqvg-fill qvg qvg-fill nhd")]
+    [InlineData(MediaType.Image, 4000, 3000, ProcessingStage.View, "full-hd")]
+    [InlineData(MediaType.Image, 4000, 3000, ProcessingStage.Play, "")]
+    [InlineData(MediaType.Image, 4000, 3000, ProcessingStage.Rest, "qhd 4k 5k full")]
+    // nothing larger than what the preview has, but for the one to download
+    [InlineData(MediaType.Image, 400, 300, ProcessingStage.View, "")]
+    [InlineData(MediaType.Image, 400, 300, ProcessingStage.Rest, "full")]
+    // a video shows by its poster, and plays later
+    [InlineData(MediaType.Video, 1920, 1080, ProcessingStage.Preview, "qqvg.poster qqvg-fill.poster qvg.poster qvg-fill.poster nhd.poster")]
+    [InlineData(MediaType.Video, 1920, 1080, ProcessingStage.View, "full-hd.poster")]
+    [InlineData(MediaType.Video, 1920, 1080, ProcessingStage.Play, "qqvg qqvg-fill qvg qvg-fill nhd")]
+    [InlineData(MediaType.Video, 1920, 1080, ProcessingStage.Rest, "full-hd full full.poster")]
+    public void AStage_MakesItsShareOfTheScales(MediaType type, int width, int height, ProcessingStage stage, string expected) =>
+        Assert.Equal(expected, string.Join(' ', ScalePlan.ForStage(stage, type, width, height).Select(s => s.IsPoster ? $"{s.Code}.poster" : s.Code)));
+
+    // nothing is forgotten, or made twice
+    [Theory]
+    [InlineData(MediaType.Image, 4000, 3000)]
+    [InlineData(MediaType.Image, 100, 80)]
+    [InlineData(MediaType.Video, 3840, 2160)]
+    [InlineData(MediaType.Video, 320, 240)]
+    public void TheStages_MakeEverythingBetweenThem(MediaType type, int width, int height) =>
+        Assert.Equal(
+            ScalePlan.For(width, height, type == MediaType.Video).Select(s => s.Scale.ToString()).Order(),
+            Enum.GetValues<ProcessingStage>().SelectMany(s => ScalePlan.ForStage(s, type, width, height)).Select(s => s.ToString()).Order());
 
     [Fact(Skip = "skip by default as this takes a while - intended for manual execution")]
     public async Task Samples_CanBe_Scaled()

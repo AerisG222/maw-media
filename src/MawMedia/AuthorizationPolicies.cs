@@ -13,6 +13,9 @@ public static class AuthorizationPolicies
     public const string FaceRecognitionPublisher = "face-recognition:publish";
     public const string FaceRecognitionReader = "face-recognition:read";
 
+    // for programs, not people: see ApiScopes.MediaProcess
+    public const string MediaProcessor = "media:process";
+
     // the scope and the permission both: the app may do this, and so may the person
     public const string UserManager = "users:manage";
 

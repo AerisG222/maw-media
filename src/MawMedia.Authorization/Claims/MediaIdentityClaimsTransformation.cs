@@ -45,6 +45,13 @@ public sealed class MediaIdentityClaimsTransformation
 
             AddMediaIdentityClaims(principal, null, Constants.USER_STATUS_INACTIVE, false, []);
         }
+        else if (userState is NonExistentUser && IsProgram(principal, subClaim))
+        {
+            // one that works by its scope alone, like those that process uploads.  the provider has no
+            // profile of it to ask for, and being asked for one with every request it would mind.  one
+            // that is to act as somebody is put in by hand: docs/machine-to-machine-auth.sql
+            return principal;
+        }
         else if (userState is NonExistentUser)
         {
             ClaimsTransformationLog.NotOnboarded(_log, subClaim);
@@ -63,6 +70,12 @@ public sealed class MediaIdentityClaimsTransformation
 
         return principal;
     }
+
+    // signed in as itself rather than for a person: the token is about the client it was given to.  auth0
+    // adds a suffix to that
+    static bool IsProgram(ClaimsPrincipal principal, string sub) =>
+        (principal.FindFirstValue("azp") ?? principal.FindFirstValue("client_id")) is { Length: > 0 } client
+            && (sub == client || sub == $"{client}@clients");
 
     static void AddMediaIdentityClaims(ClaimsPrincipal principal, Guid? userId, string status, bool isAdmin, IReadOnlyList<string> permissions) =>
         principal.AddIdentity(MediaIdentity.Create(userId, status, isAdmin, permissions));

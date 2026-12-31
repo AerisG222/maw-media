@@ -1,6 +1,8 @@
 -- decides about a file the api has hashed: whether it is kept, or the same person has it in this
 -- category already.  without a hash the file was not there, or not whole, and is refused.
 --
+-- one that is kept gets its first task in media.processing_task, which the rest follows from.
+--
 -- the status it then has.  for anything but 'received' the api deletes the file.  null when it was
 -- not being checked: thrown away meanwhile, or done already.
 CREATE OR REPLACE FUNCTION media.finish_upload
@@ -41,6 +43,13 @@ BEGIN
     WHERE up.id = _upload_id
         AND up.status = 'checking'
     RETURNING up.status INTO _status;
+
+    IF _status = 'received' THEN
+        INSERT INTO media.processing_task (upload_id, user_id, stage)
+        SELECT up.id, up.user_id, 1
+        FROM media.upload up
+        WHERE up.id = _upload_id;
+    END IF;
 
     RETURN _status;
 END;

@@ -1109,7 +1109,7 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 - The largest file accepted is a setting, 20 GB to begin with. It is there to stop mistakes; what
   protects the disk is how much each person may upload in all.
 - `media.upload` holds one row per file; what each status means is said there. What is left to do
-  to it is to be in `media.processing_task` (5.2).
+  to it is in `media.processing_task` (5.2).
 - Hashing 20 GB takes minutes, longer than the gateway waits for an answer. So the last chunk only
   sets `checking`, and `UploadChecker` does it in the background. What is to be checked is read from
   the database, so nothing is forgotten when the api stops.
@@ -1130,7 +1130,7 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 ```
 /media-upload/{user id}/{upload id}/part        while it arrives
 /media-upload/{user id}/{upload id}/original    once whole, renamed in place
-/media-assets/m/{media id}/{scale}/{slug}.avif  what is made from it (5.2)
+/media-assets/uploads/{media id}/{scale}/{slug}.avif  what is made from it (5.2)
 ```
 
 - A folder for each person, and in it one for each file. Nothing of the path comes from the
@@ -1224,6 +1224,8 @@ Not caught by this, and accepted for now:
 
 ### 5.2 Processing
 
+The list of work and the routes to it are **done**. The program that does the work is next.
+
 The api never processes anything itself. It keeps a list of work, and **upload processors** ask it
 for some: one program, `MawMedia.UploadProcessor`, in one image, that can run beside the api, on
 another computer, or both. Which work each takes is configuration.
@@ -1262,7 +1264,7 @@ stage 3 above all, as only 5 seconds of one video were tried.
 
 **Handing out work**
 
-- `media.processing_task`: what it is for, stage, what to make, the memory it is expected to need, status
+- `media.processing_task`: what it is for, stage, status
   (`waiting`, `claimed`, `done`, `failed`), who has it, lease, attempts, error. Claimed in a database
   function with `FOR UPDATE SKIP LOCKED`, so two processors never get the same one.
   What it is for is an upload, but leave room for a photo of the library, which was never one:
@@ -1270,11 +1272,13 @@ stage 3 above all, as only 5 seconds of one video were tried.
 - **Processors ask; nothing calls them.** They need no open port, can be behind a home router, and
   can be switched off at any time. The server's asks every few seconds and is always running, not on
   a timer like the other jobs, or thumbnails would wait for it.
-- A processor says which stages it takes and how much memory it has, and is only given what fits. What
-  fits none that is running waits, and the app says the larger sizes are still to come.
+- A processor says which stages it takes, and is only given those. The one on the server takes the
+  first three, and what is left waits for one that takes the fourth, while the app says the larger
+  sizes are still to come. Going by the memory each needs as well was dropped: it would have been a
+  guess, and the stages already are what decides it.
 - **A claim is a lease** of a few minutes, which the processor renews as it goes. A computer that is
   switched off half way loses it, and somebody else gets the task. What it sends after that is
-  refused. After three attempts a task has failed, which admins see and can try again.
+  refused. After three attempts a task has failed, which admins are to see and be able to try again.
 - A processor says which version of the settings below it has, and is given nothing if it is not the
   api's, so that one left behind does not make different files.
 
@@ -1282,20 +1286,33 @@ stage 3 above all, as only 5 seconds of one video were tried.
 
 | | |
 |---|---|
-| `POST /processing/claim` | the next task for this processor, or nothing |
-| `GET /processing/tasks/{id}/source` | the original, in parts if asked |
-| `PUT /processing/tasks/{id}/files/{scale}` | one result; large ones in chunks, as in 5.1 |
-| `POST /processing/tasks/{id}/renew`, `/complete`, `/fail` | |
+| `POST /processing/claims` | the next task for this processor, or nothing |
+| `GET /processing/claims/{id}/source` | the original, in parts if asked |
+| `PUT /processing/claims/{id}/files/{scale}?offset=` | one result, in chunks as in 5.1. `poster=true` for that of a video. Offset 0 starts it over |
+| `POST /processing/claims/{id}/renew`, `/complete`, `/fail` | |
+
+- All but the first are about a **claim**, whose id is made anew each time a task is handed out. So
+  nothing has to compare who is asking with who has it, and once it is over they all answer 410.
+- `/complete` says what the file turned out to be, and every size made, which has to be exactly those
+  of the stage (`ScalePlan.ForStage`). `/fail` with `refuse` is for what can not be shown at all: the
+  upload is refused and its file deleted, and whoever sent it is told.
 
 - A processor signs in as a machine, as maw-media-ai does to publish faces, with a scope of its own,
-  `media:process`, that allows nothing else. It can only read the file of a task it holds.
+  `media:process`, that allows nothing else. It can only read the file of a task it holds. Unlike
+  maw-media-ai it needs no user in the database: `MediaIdentityClaimsTransformation` leaves a program
+  it does not know alone.
+- To let one in: in Auth0, add the permission `media:process` to the api, make a "Machine to Machine"
+  application, and allow it that permission and no other.
+- One on another machine sends its chunks through the gateway, which needs a location for
+  `/processing/claims/{id}/files/`, like the one for uploads.
 - So it has **no database access and no volumes**, only scratch space. That matters because this is
   what opens files from strangers: if one breaks in, there is little there. It is also why the one
   beside the api goes the same way as the others, though it could read the disk.
-- The api checks what comes back, by type, size and dimensions, before it is kept.
-- The api mounts `/media-assets` read only, and should keep doing so but for one folder, `m/`, where
-  what is uploaded goes. The library stays out of its reach. To be tried: one mount inside
-  another, under podman.
+- The api checks what comes back before it is kept: that it is the sizes asked for, all there, begins
+  like an avif or mp4, and is said to be no larger than its scale. It does not decode anything.
+- The api mounts `/media-assets` read only but for one folder in it, `uploads/`, where what is uploaded
+  goes. The library stays out of its reach. What is on its way is in `uploads/.incoming/{claim id}`, and
+  `UploadChecker` clears away what claims that are over left there.
 
 **Making the files**
 
@@ -1311,15 +1328,18 @@ stage 3 above all, as only 5 seconds of one video were tried.
 - Uploaded files are untrusted: detect the type from content, allow a fixed list of
   formats, limit pixels, duration and run time, and restrict ffmpeg to local files. Stage 1 does
   this, and nothing else is handed out for a file it refuses.
-- Files go to `/assets/m/{media id}/{scale}/{slug}.avif`. Not year and category name as
+- Files go to `/assets/uploads/{media id}/{scale}/{slug}.avif`. Not year and category name as
   now, since both can be edited; and still ending in the slug, because category
   downloads name the files in the zip from it.
 - Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher.
 
 **In the app**
 
-- The media row, and its place in the category, are made when stage 1 is done. Files are added to it
+- **Done** in the api: the media row, and its place in the category, are made when stage 1 is done. Files are added to it
   as they come, and `category.modified` moves so that syncing clients fetch them.
+  `media.add_category_media` decides whether it shows at once or waits for approval, as for any other
+  photo. If the category does not take it any more, it is still theirs, among those in no category.
+- What an admin uploads to a category of the library is the library's.
 - So every screen has to manage with sizes missing: show the largest there is, and for a video its
   poster, with "still being prepared". Both the web app and the Android one need checking for this,
   as everything published until now has always been complete.
@@ -1509,7 +1529,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - one category for each photo, enforced (5.1)
 2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
    location for chunks first (maw-gateway, branch `upload-chunks`)
-3. the shared library (**done**), and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
+3. the shared library and the list of work (**done**), and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
    uploading, and then photos can be looked at and videos play. With it, as there is a photo by then:
    moving one to another category, whoever approves it seeing its original, and what is uploaded
    for approval counting towards the 500 that may wait

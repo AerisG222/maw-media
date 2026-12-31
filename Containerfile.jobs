@@ -13,6 +13,7 @@ COPY src/MawMedia.Jobs.Landmarks/MawMedia.Jobs.Landmarks.csproj src/MawMedia.Job
 COPY src/MawMedia.Jobs.LocationCorrection/MawMedia.Jobs.LocationCorrection.csproj src/MawMedia.Jobs.LocationCorrection/
 COPY src/MawMedia.Jobs.ReverseGeocode/MawMedia.Jobs.ReverseGeocode.csproj src/MawMedia.Jobs.ReverseGeocode/
 COPY src/MawMedia.Models/MawMedia.Models.csproj src/MawMedia.Models/
+COPY src/MawMedia.Processing/MawMedia.Processing.csproj src/MawMedia.Processing/
 COPY src/MawMedia.Services/MawMedia.Services.csproj src/MawMedia.Services/
 COPY src/MawMedia.Services.Abstractions/MawMedia.Services.Abstractions.csproj src/MawMedia.Services.Abstractions/
 RUN dotnet restore --runtime linux-x64 src/MawMedia.Jobs/MawMedia.Jobs.csproj

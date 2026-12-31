@@ -45,6 +45,7 @@
         - "{{ dir_pgtsearch }}"
         - "{{ dir_pgsecrets }}"
         - "{{ dir_mediaassets }}"
+        - "{{ dir_mediaassetsuploads }}"
         - "{{ dir_mediasecrets }}"
         - "{{ dir_jobssecrets }}"
         - "{{ dir_mediadp }}"

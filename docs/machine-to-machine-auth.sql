@@ -11,6 +11,9 @@
 -- user info for the machine to machine application - because, well, it is an app, not a person.  given this,
 -- we manually create the external identity and user to represent this interaction with our API.
 --
+-- (2026-12-31) only for one that is to act as somebody.  the programs that process uploads need no user, as
+-- their scope is all they go by, so none of this is for them: see docs/content-management.md, section 5.2.
+--
 -- the SQL below is a template of this for the reverse geocoder:
 --
 -- note: be sure to replace the CLIENT_ID below if you use this template in the future as well as provide new

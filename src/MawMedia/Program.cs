@@ -73,6 +73,7 @@ api.MapGroup("/landmarks").MapLandmarkRoutes();
 api.MapGroup("/media").MapMediaRoutes();
 api.MapGroup("/persons").MapPersonRoutes();
 api.MapGroup("/places").MapPlaceRoutes();
+api.MapGroup("/processing").MapProcessingRoutes();
 api.MapGroup("/groups").MapGroupRoutes();
 api.MapGroup("/invitations").MapInvitationRoutes();
 api.MapGroup("/shared").MapSharedRoutes();

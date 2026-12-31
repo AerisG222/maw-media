@@ -124,7 +124,7 @@ public class SubmissionRoutesTests
             INSERT INTO media.media (id, type_id, created, created_by, modified, modified_by, owner_id)
             SELECT id, @photo, NOW(), @guest, NOW(), @guest, @guest FROM UNNEST(@photos) id;
             INSERT INTO media.file (id, media_id, type_id, scale_id, width, height, bytes, path)
-            SELECT uuidv7(), id, @photo, @scale, 320, 240, 1, '/assets/m/' || id || '/qvg-fill/photo.avif' FROM UNNEST(@photos) id;
+            SELECT uuidv7(), id, @photo, @scale, 320, 240, 1, '/assets/uploads/' || id || '/qvg-fill/photo.avif' FROM UNNEST(@photos) id;
             """,
             new
             {

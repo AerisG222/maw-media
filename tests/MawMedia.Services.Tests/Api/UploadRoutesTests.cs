@@ -12,6 +12,7 @@ namespace MawMedia.Services.Tests.Api;
 // 5.1.  UploadTests has what the database decides.
 //
 // nothing runs in the background here, so Checked does what the api would do by itself
+[Collection(ProcessingTests.COLLECTION)]
 public class UploadRoutesTests
     : ApiTestBase
 {

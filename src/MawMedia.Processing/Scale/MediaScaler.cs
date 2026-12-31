@@ -16,7 +16,7 @@ public sealed class MediaScaler
     public async Task<IReadOnlyList<ScaledFile>> Scale(MediaSource source, DirectoryInfo dst)
     {
         var results = new List<ScaledFile>();
-        var scales = GetScalesForDimensions(source.Width, source.Height, source.Type == MediaType.Video);
+        var scales = ScalePlan.For(source.Width, source.Height, source.Type == MediaType.Video);
 
         // the max-fit scale (largest scale the media already fits within) has the same dimensions as 'full', so
         // rather than encoding it again, defer it and copy the 'full' output once that has been produced
@@ -79,39 +79,5 @@ public sealed class MediaScaler
         }
 
         return results;
-    }
-
-    internal static IEnumerable<(ScaleSpec Scale, bool IsMaxFit)> GetScalesForDimensions(int width, int height, bool includePosters)
-    {
-        string? maxScaleCode = null;
-
-        foreach (var scale in ScaleSpec.AllScales)
-        {
-            if (scale.IsPoster && !includePosters)
-            {
-                continue;
-            }
-
-            // keep 'full' size which will be used for downloads
-            if (scale.Width == int.MaxValue)
-            {
-                yield return (scale, false);
-                continue;
-            }
-
-            // if either dimension is greater than the scale bounds, scale it
-            if (width > scale.Width || height > scale.Height)
-            {
-                yield return (scale, false);
-            }
-            else if (maxScaleCode == null || string.Equals(scale.Code, maxScaleCode))
-            {
-                maxScaleCode = scale.Code;
-
-                // if we are here, the item fits in the scale bounds, return this last scale so that we can keep the
-                // highest res that fits.  it will match the 'full' dimensions, so it gets copied from 'full'
-                yield return (scale, true);
-            }
-        }
     }
 }

@@ -90,6 +90,12 @@ public static class AuthExtensions
                         .RequireAuthenticatedUser()
                         .RequireScope(oauth.Qualify(ApiScopes.FaceRecognitionRead))
                 )
+                // enough by itself, as whoever has it is a program and nobody in the database
+                .AddPolicy(
+                    AuthorizationPolicies.MediaProcessor, p => p
+                        .RequireAuthenticatedUser()
+                        .RequireScope(oauth.Qualify(ApiScopes.MediaProcess))
+                )
                 // the database decides this as well, for each change, and more closely.  here
                 // it turns away a read, which there would only find no rows
                 .AddPolicy(
