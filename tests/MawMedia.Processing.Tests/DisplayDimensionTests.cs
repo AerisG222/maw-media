@@ -1,9 +1,7 @@
 using System.Text.Json;
-using MawMedia.Publisher.Metadata;
-using MawMedia.Publisher.Models;
-using MawMedia.Publisher.Scale;
+using MawMedia.Processing.Metadata;
 
-namespace MawMedia.Publisher.Tests;
+namespace MawMedia.Processing.Tests;
 
 public class DisplayDimensionTests
 {
@@ -39,12 +37,7 @@ public class DisplayDimensionTests
             """
         );
 
-        var file = new MediaFile("/tmp/test.mp4", type)
-        {
-            Exif = new ExifInfo(json.RootElement)
-        };
-
-        var (width, height) = MediaScaler.GetDisplayDimensions(file);
+        var (width, height) = new ExifInfo(json.RootElement).GetDisplayDimensions(type);
 
         Assert.Equal(expectedWidth, width);
         Assert.Equal(expectedHeight, height);

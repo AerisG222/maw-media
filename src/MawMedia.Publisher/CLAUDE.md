@@ -10,23 +10,28 @@ It was a repository of its own, maw-media-publisher, until 2026-12-31. Its histo
 
 - `dotnet build -c Release src/MawMedia.Publisher` - the `mmp` alias in the README runs the Release build, so
   a change is not in use until this is run
-- `dotnet test --project tests/MawMedia.Publisher.Tests`
-- Some tests read sample media from `~/maw-media-publisher` (`Constants.cs`). They are skipped where that
-  directory does not exist, as in ci. `ScaleTests` is always skipped, because it is a slow manual run.
+- `dotnet test --project tests/MawMedia.Publisher.Tests`, and the same for `MawMedia.Processing.Tests`
+- Some of the latter read sample media from `~/maw-media-publisher` (`Constants.cs`). They are skipped where that
+  directory does not exist, as in ci. Scaling the samples is always skipped,
+  because it is a slow manual run.
 
 ## Layout
 
 - `Commands/FullProcessCommand.cs`: the whole pipeline (find, then exif, then scale, then SQL, then deploy, then
   archive). It also defines the exit codes and the parallelism limits.
 - `Finder/`: finds media. It pairs `abc.NEF` with `abc.dng` and `*.pp3`, assigns slugs and detects file clashes.
-- `Metadata/`: wraps exiftool and ffprobe. `OutputInspector` validates the scaled outputs.
-- `Scale/`: `AvifWriter` (photos and posters), `PhotoScaler` (rawtherapee then magick) and `VideoScaler` (ffmpeg with
-  svt-av1).
 - `Sql/`, `Deploy/`, `Archive/`: SQL generation, local or production deploy, and S3 Deep Archive.
+
+What it shares with the upload processor is in `src/MawMedia.Processing`, which knows nothing of categories, web
+paths or the database:
+
+- `Metadata/`: wraps exiftool and ffprobe. `OutputInspector` validates the scaled outputs.
+- `Scale/`: `MediaScaler` makes every scale, with `AvifWriter` (photos and posters), `PhotoScaler` (rawtherapee then
+  magick) and `VideoScaler` (ffmpeg with svt-av1).
 
 ## Conventions
 
-- Run external tools with `ExecuteWithErrorsAsync` (`CommandExtensions.cs`) so failures report stderr.
+- Run external tools with `ExecuteWithErrorsAsync` (`CommandExtensions.cs` in `MawMedia.Processing`) so failures report stderr.
 - Parse and format numbers and dates with `CultureInfo.InvariantCulture`.
 - One file failing is recorded and the others keep going. SQL, deploy and archive are skipped if anything failed.
 

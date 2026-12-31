@@ -1,6 +1,6 @@
-using MawMedia.Publisher.Metadata;
+using MawMedia.Processing.Metadata;
 
-namespace MawMedia.Publisher.Tests;
+namespace MawMedia.Processing.Tests;
 
 public class DurationTests
 {

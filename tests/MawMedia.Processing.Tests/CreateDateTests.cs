@@ -1,9 +1,7 @@
 using System.Text.Json;
-using MawMedia.Publisher.Metadata;
-using MawMedia.Publisher.Models;
-using MawMedia.Publisher.Sql;
+using MawMedia.Processing.Metadata;
 
-namespace MawMedia.Publisher.Tests;
+namespace MawMedia.Processing.Tests;
 
 public class CreateDateTests
 {
@@ -21,7 +19,7 @@ public class CreateDateTests
             var exif = new ExifInfo(JsonDocument.Parse(json).RootElement);
 
             // the zone given explicitly, so the expectations below hold on any machine
-            return MediaFile.ResolveCreateDate(exif, new FileInfo(path), MediaFile.AssumedTimeZone);
+            return CreateDate.Resolve(exif, new FileInfo(path), CreateDate.AssumedTimeZone);
         }
         finally
         {
@@ -75,13 +73,5 @@ public class CreateDateTests
         var second = Resolve("""{ "Composite": { "SubSecDateTimeOriginal": { "val": "2026:12:07 21:39:30.49-05:00" } } }""");
 
         Assert.True(first < second);
-    }
-
-    [Theory]
-    [InlineData("2026-12-08T02:21:00.30Z", "'2026-12-08 02:21:00.300000+00'")]
-    [InlineData("2025-10-04T14:29:04.75-04:00", "'2025-10-04 18:29:04.750000+00'")]
-    public void SqlInstant_IsUtcWithItsOffset(string instant, string expected)
-    {
-        Assert.Equal(expected, SqlWriter.SqlInstant(DateTimeOffset.Parse(instant)));
     }
 }

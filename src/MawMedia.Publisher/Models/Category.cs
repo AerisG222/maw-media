@@ -1,4 +1,5 @@
-using MawMedia.Publisher.Scale;
+using MawMedia.Processing;
+using MawMedia.Processing.Scale;
 
 namespace MawMedia.Publisher.Models;
 

@@ -1299,8 +1299,8 @@ stage 3 above all, as only 5 seconds of one video were tried.
 
 **Making the files**
 
-- **The publisher's scaling and metadata code becomes a shared library**, `MawMedia.Processing`, used
-  by it and by the upload processor. Its settings were tuned by measurement and must not fork. The
+- **The publisher's scaling and metadata code is a shared library**, `MawMedia.Processing`, used
+  by it and, once there is one, by the upload processor. Its settings were tuned by measurement and must not fork. The
   publisher is in this repo for that reason, since 2026-12-31. It stays a command run on the desktop:
   it asks questions, needs sign-ins and RawTherapee, and works on originals the server never has.
 - It makes all sizes in one go today, which decodes the whole photo and is why it needs up to 5 GB.
@@ -1509,7 +1509,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - one category for each photo, enforced (5.1)
 2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
    location for chunks first (maw-gateway, branch `upload-chunks`)
-3. the shared library, and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
+3. the shared library (**done**), and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
    uploading, and then photos can be looked at and videos play. With it, as there is a photo by then:
    moving one to another category, whoever approves it seeing its original, and what is uploaded
    for approval counting towards the 500 that may wait

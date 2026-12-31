@@ -1,9 +1,9 @@
 using System.Text;
 using CliWrap;
 
-namespace MawMedia.Publisher;
+namespace MawMedia.Processing;
 
-sealed class ExternalToolException(string tool, int exitCode, string error)
+public sealed class ExternalToolException(string tool, int exitCode, string error)
     : Exception(string.IsNullOrWhiteSpace(error)
         ? $"{tool} failed w/ exit code {exitCode}"
         : $"{tool} failed w/ exit code {exitCode}: {error}")
@@ -12,7 +12,7 @@ sealed class ExternalToolException(string tool, int exitCode, string error)
     public int ExitCode { get; } = exitCode;
 }
 
-static class CommandExtensions
+public static class CommandExtensions
 {
     const int MAX_ERROR_LINES = 10;
 

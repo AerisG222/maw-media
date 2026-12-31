@@ -1,6 +1,6 @@
-namespace MawMedia.Publisher.Scale;
+namespace MawMedia.Processing.Scale;
 
-public record ScaleSpec(
+public sealed record ScaleSpec(
     string Code,
     int Width,
     int Height,

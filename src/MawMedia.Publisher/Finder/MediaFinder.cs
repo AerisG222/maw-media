@@ -1,3 +1,4 @@
+using MawMedia.Processing;
 using MawMedia.Publisher.Models;
 
 namespace MawMedia.Publisher.Finder;

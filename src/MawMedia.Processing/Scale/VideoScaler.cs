@@ -1,8 +1,8 @@
 using CliWrap;
-using MawMedia.Publisher.Metadata;
-using MawMedia.Publisher.Models;
+using MawMedia.Processing;
+using MawMedia.Processing.Metadata;
 
-namespace MawMedia.Publisher.Scale;
+namespace MawMedia.Processing.Scale;
 
 sealed class VideoScaler
 {
@@ -10,7 +10,6 @@ sealed class VideoScaler
     DurationInspector _durationInspector = new();
 
     public async Task<List<ScaledFile>> Scale(
-        Category category,
         FileInfo src,
         string baseDir,
         IEnumerable<ScaleSpec> scales,
@@ -48,9 +47,8 @@ sealed class VideoScaler
             target.Dst.Refresh();
 
             results.Add(new ScaledFile(
-                Guid.CreateVersion7(),
                 target.Scale,
-                category.BuildMediaFilePath(target.Scale, target.Dst.Name),
+                target.Dst,
                 dims.Width,
                 dims.Height,
                 target.Dst.Length

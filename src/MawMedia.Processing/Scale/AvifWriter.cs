@@ -1,6 +1,6 @@
 using CliWrap;
 
-namespace MawMedia.Publisher.Scale;
+namespace MawMedia.Processing.Scale;
 
 // writes all requested scales of an image to avif using a single magick process.  used for photos and video posters.
 static class AvifWriter

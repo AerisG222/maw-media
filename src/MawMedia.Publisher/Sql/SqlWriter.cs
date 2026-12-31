@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using MawMedia.Processing;
 using MawMedia.Publisher.Models;
 
 namespace MawMedia.Publisher.Sql;
@@ -116,7 +117,7 @@ sealed class SqlWriter
 
     static async Task WriteMediaFiles(StreamWriter writer, MediaFile media)
     {
-        foreach (var file in media.ScaledFiles)
+        foreach (var file in media.Files)
         {
             await writer.WriteLineAsync(
                 $"""

@@ -1,8 +1,8 @@
 using System.IO.Compression;
 using CliWrap;
 using CliWrap.Buffered;
+using MawMedia.Processing.Scale;
 using MawMedia.Publisher.Models;
-using MawMedia.Publisher.Scale;
 using Spectre.Console;
 
 namespace MawMedia.Publisher.Deploy;

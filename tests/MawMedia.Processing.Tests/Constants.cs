@@ -1,4 +1,4 @@
-namespace MawMedia.Publisher.Tests;
+namespace MawMedia.Processing.Tests;
 
 public static class Constants
 {

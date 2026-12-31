@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace MawMedia.Publisher.Metadata;
+namespace MawMedia.Processing.Metadata;
 
-public class ExifInfo
+public sealed class ExifInfo
 {
     const string TAG_IMAGE_HEIGHT = "ImageHeight";
     const string TAG_IMAGE_WIDTH = "ImageWidth";
@@ -84,6 +84,18 @@ public class ExifInfo
 
             return 0;
         }
+    }
+
+    // exif reports the stored (unrotated) dimensions, but ffmpeg applies the rotation when encoding, so use the
+    // displayed dimensions when choosing scales.  otherwise portrait phone videos (stored as 1920x1080 w/ a 90
+    // rotation) look like they fit full-hd and get a full size copy, and never get a qhd scale.
+    public (int Width, int Height) GetDisplayDimensions(MediaType type)
+    {
+        var rotation = ((Rotation % 360) + 360) % 360;
+
+        return type == MediaType.Video && (rotation == 90 || rotation == 270)
+            ? (Height, Width)
+            : (Width, Height);
     }
 
     /*

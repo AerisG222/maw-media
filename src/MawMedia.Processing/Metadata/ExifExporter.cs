@@ -2,9 +2,9 @@ using System.Text.Json;
 using CliWrap;
 using CliWrap.Buffered;
 
-namespace MawMedia.Publisher.Metadata;
+namespace MawMedia.Processing.Metadata;
 
-sealed class ExifExporter
+public sealed class ExifExporter
 {
     public async Task<ExifInfo> Export(FileInfo file)
     {

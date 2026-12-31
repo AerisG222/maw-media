@@ -1,8 +1,8 @@
-using MawMedia.Publisher.Models;
+using MawMedia.Processing;
 
-namespace MawMedia.Publisher.Scale;
+namespace MawMedia.Processing.Scale;
 
-sealed class MediaScaler
+public sealed class MediaScaler
 {
     // videos up to this size are decoded once and all scales are encoded at the same time.  larger videos (ex: 4k)
     // use too much memory when all encoders run at once, so their scales are encoded one at a time
@@ -11,24 +11,12 @@ sealed class MediaScaler
     readonly PhotoScaler _photoScaler = new();
     readonly VideoScaler _videoScaler = new();
 
-    public async Task<IEnumerable<ScaledFile>> ScaleMedia(Category category, MediaFile file)
+    // makes every scale the media needs, each in a directory of dst named after the scale.  a file already there is
+    // kept if it is valid, so this can be run again after a failure.  intermediary files are written beside the source.
+    public async Task<IReadOnlyList<ScaledFile>> Scale(MediaSource source, DirectoryInfo dst)
     {
         var results = new List<ScaledFile>();
-        var srcFile = new FileInfo(file.FilepathToProcess);
-        var origDir = srcFile.Directory!;
-        var (width, height) = GetDisplayDimensions(file);
-        var scales = GetScalesForDimensions(width, height, file.MediaType == MediaType.Video);
-
-        var origFile = new FileInfo(file.OriginalFilepath);
-
-        results.Add(new ScaledFile(
-            Guid.CreateVersion7(),
-            ScaleSpec.Src,
-            category.BuildMediaFilePath(ScaleSpec.Src, origFile.Name),
-            width,
-            height,
-            origFile.Length
-        ));
+        var scales = GetScalesForDimensions(source.Width, source.Height, source.Type == MediaType.Video);
 
         // the max-fit scale (largest scale the media already fits within) has the same dimensions as 'full', so
         // rather than encoding it again, defer it and copy the 'full' output once that has been produced
@@ -48,12 +36,12 @@ sealed class MediaScaler
             toScale.Add(scale);
         }
 
-        var scaled = file.MediaType switch
+        var scaled = source.Type switch
         {
             // photos are scaled to all sizes in a single pass so the source is only decoded once
-            MediaType.Image => await _photoScaler.Scale(category, srcFile, origDir.FullName, toScale),
-            MediaType.Video => await _videoScaler.Scale(category, srcFile, origDir.FullName, toScale, file.VideoDuration, (long)width * height <= MAX_SINGLE_DECODE_PIXELS),
-            _ => throw new InvalidOperationException($"Unexpected media type: {file.MediaType}")
+            MediaType.Image => await _photoScaler.Scale(source.File, dst.FullName, toScale),
+            MediaType.Video => await _videoScaler.Scale(source.File, dst.FullName, toScale, source.Duration, (long)source.Width * source.Height <= MAX_SINGLE_DECODE_PIXELS),
+            _ => throw new InvalidOperationException($"Unexpected media type: {source.Type}")
         };
 
         results.AddRange(scaled);
@@ -67,18 +55,12 @@ sealed class MediaScaler
         foreach (var (index, scale) in deferred)
         {
             var full = fullResults[scale.IsPoster];
-            var filename = Path.GetFileName(full.Path);
-            var fullFile = Path.Combine(origDir.FullName, full.Scale.Code, filename);
-            var scaleDir = Path.Combine(origDir.FullName, scale.Code);
-            var dst = Path.Combine(scaleDir, filename);
-
-            CreateDir(scaleDir);
-            File.Copy(fullFile, dst, true);
+            var scaleDir = dst.CreateSubdirectory(scale.Code);
+            var copy = full.File.CopyTo(Path.Combine(scaleDir.FullName, full.File.Name), true);
 
             results.Insert(index, new ScaledFile(
-                Guid.CreateVersion7(),
                 scale,
-                category.BuildMediaFilePath(scale, filename),
+                copy,
                 full.Width,
                 full.Height,
                 full.Bytes
@@ -86,9 +68,9 @@ sealed class MediaScaler
         }
 
         // cleanup any intermediary tif files when processing raw files
-        if (file.MediaType == MediaType.Image && RecognizedExtensions.IsRaw(srcFile.Name))
+        if (source.Type == MediaType.Image && RecognizedExtensions.IsRaw(source.File.Name))
         {
-            var tif = $"{srcFile.FullName}.tif";
+            var tif = $"{source.File.FullName}.tif";
 
             if (File.Exists(tif))
             {
@@ -99,20 +81,7 @@ sealed class MediaScaler
         return results;
     }
 
-    // exif reports the stored (unrotated) dimensions, but ffmpeg applies the rotation when encoding, so use the
-    // displayed dimensions when choosing scales.  otherwise portrait phone videos (stored as 1920x1080 w/ a 90
-    // rotation) look like they fit full-hd and get a full size copy, and never get a qhd scale.
-    internal static (int Width, int Height) GetDisplayDimensions(MediaFile file)
-    {
-        var exif = file.Exif!;
-        var rotation = ((exif.Rotation % 360) + 360) % 360;
-
-        return file.MediaType == MediaType.Video && (rotation == 90 || rotation == 270)
-            ? (exif.Height, exif.Width)
-            : (exif.Width, exif.Height);
-    }
-
-    static IEnumerable<(ScaleSpec Scale, bool IsMaxFit)> GetScalesForDimensions(int width, int height, bool includePosters)
+    internal static IEnumerable<(ScaleSpec Scale, bool IsMaxFit)> GetScalesForDimensions(int width, int height, bool includePosters)
     {
         string? maxScaleCode = null;
 
@@ -143,14 +112,6 @@ sealed class MediaScaler
                 // highest res that fits.  it will match the 'full' dimensions, so it gets copied from 'full'
                 yield return (scale, true);
             }
-        }
-    }
-
-    static void CreateDir(string dir)
-    {
-        if (!Directory.Exists(dir))
-        {
-            Directory.CreateDirectory(dir);
         }
     }
 }

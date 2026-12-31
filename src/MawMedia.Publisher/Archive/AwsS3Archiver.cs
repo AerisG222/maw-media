@@ -4,8 +4,8 @@ using Amazon.Runtime.CredentialManagement;
 using Amazon.S3;
 using Amazon.S3.Transfer;
 using CliWrap;
+using MawMedia.Processing.Scale;
 using MawMedia.Publisher.Models;
-using MawMedia.Publisher.Scale;
 using Spectre.Console;
 
 namespace MawMedia.Publisher.Archive;

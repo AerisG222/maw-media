@@ -1,4 +1,4 @@
-namespace MawMedia.Publisher.Metadata;
+namespace MawMedia.Processing.Metadata;
 
 // when a media was captured, as the file records it: the clock time on the device, and its offset from utc when the
 // file says what that was.  most do - cameras and phones write OffsetTimeOriginal, and exiftool gives quicktime

@@ -1,11 +1,12 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
+using MawMedia.Processing;
+using MawMedia.Processing.Metadata;
+using MawMedia.Processing.Scale;
 using MawMedia.Publisher.Archive;
 using MawMedia.Publisher.Deploy;
 using MawMedia.Publisher.Finder;
-using MawMedia.Publisher.Metadata;
 using MawMedia.Publisher.Models;
-using MawMedia.Publisher.Scale;
 using MawMedia.Publisher.Sql;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -288,14 +289,45 @@ internal sealed class FullProcessCommand
         }
 
         // resolve now while the file is still in its original location (it is moved during the local deploy)
-        file.CreateDate = MediaFile.ResolveCreateDate(file.Exif, origFile);
+        file.CreateDate = CreateDate.Resolve(file.Exif, origFile);
 
         if (file.MediaType == MediaType.Video)
         {
             file.VideoDuration = await _durationInspector.Inspect(origFile);
         }
 
-        file.ScaledFiles = await _mediaScaler.ScaleMedia(category, file);
+        file.Files = await ScaleMedia(category, file);
+    }
+
+    static async Task<List<CategoryFile>> ScaleMedia(Category category, MediaFile file)
+    {
+        var srcFile = new FileInfo(file.FilepathToProcess);
+        var origFile = new FileInfo(file.OriginalFilepath);
+        var (width, height) = file.Exif!.GetDisplayDimensions(file.MediaType);
+
+        var scaled = await _mediaScaler.Scale(
+            new MediaSource(srcFile, file.MediaType, width, height, file.VideoDuration),
+            srcFile.Directory!
+        );
+
+        return [
+            new CategoryFile(
+                Guid.CreateVersion7(),
+                ScaleSpec.Src,
+                category.BuildMediaFilePath(ScaleSpec.Src, origFile.Name),
+                width,
+                height,
+                origFile.Length
+            ),
+            .. scaled.Select(s => new CategoryFile(
+                Guid.CreateVersion7(),
+                s.Scale,
+                category.BuildMediaFilePath(s.Scale, s.File.Name),
+                s.Width,
+                s.Height,
+                s.Bytes
+            ))
+        ];
     }
 
     static async Task ArchiveMedia(Category category)

@@ -1,3 +1,4 @@
+using MawMedia.Processing;
 using MawMedia.Publisher.Models;
 using MawMedia.Publisher.Sql;
 
@@ -77,5 +78,13 @@ public class SqlWriterTests
         {
             dir.Delete(recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("2026-12-08T02:21:00.30Z", "'2026-12-08 02:21:00.300000+00'")]
+    [InlineData("2025-10-04T14:29:04.75-04:00", "'2025-10-04 18:29:04.750000+00'")]
+    public void SqlInstant_IsUtcWithItsOffset(string instant, string expected)
+    {
+        Assert.Equal(expected, SqlWriter.SqlInstant(DateTimeOffset.Parse(instant)));
     }
 }

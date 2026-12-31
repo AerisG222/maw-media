@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace MawMedia.Publisher.Models;
+namespace MawMedia.Processing;
 
-public class SlugHelper
+public static class SlugHelper
 {
     public static string MakeSafeSlug(string value)
     {

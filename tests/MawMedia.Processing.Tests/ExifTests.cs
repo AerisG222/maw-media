@@ -1,7 +1,6 @@
-using MawMedia.Publisher.Metadata;
-using MawMedia.Publisher.Models;
+using MawMedia.Processing.Metadata;
 
-namespace MawMedia.Publisher.Tests;
+namespace MawMedia.Processing.Tests;
 
 public class ExifTests
 {
@@ -42,6 +41,6 @@ public class ExifTests
     {
         var exif = await new ExifExporter().Export(Constants.Sample(filename));
 
-        Assert.Equal(DateTimeOffset.Parse(expectedUtc), exif.CaptureTime?.ToInstant(MediaFile.AssumedTimeZone));
+        Assert.Equal(DateTimeOffset.Parse(expectedUtc), exif.CaptureTime?.ToInstant(CreateDate.AssumedTimeZone));
     }
 }
