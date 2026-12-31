@@ -1,5 +1,7 @@
 -- the caller's own photos that are in no category, and not waiting for one either, newest first.
 -- one row per file.  without this there would be no finding one again after withdrawing it.
+--
+-- one that was declined is among them, as it can go to any category but the one that did.
 CREATE OR REPLACE FUNCTION media.get_unfiled_media
 (
     _user_id UUID,
@@ -38,7 +40,7 @@ BEGIN
         AND (NOT _exclude_src_files OR md.file_scale <> 'src')
     WHERE m.owner_id = _user_id
         AND NOT EXISTS (SELECT 1 FROM media.category_media cm WHERE cm.media_id = m.id)
-        AND NOT EXISTS (SELECT 1 FROM media.category_submission s WHERE s.media_id = m.id)
+        AND NOT EXISTS (SELECT 1 FROM media.category_submission s WHERE s.media_id = m.id AND s.declined_at IS NULL)
     ORDER BY
         m.created DESC,
         m.id;

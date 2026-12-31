@@ -43,6 +43,7 @@
 --   21  too many photos are waiting to be approved
 --   22  the end date has passed already
 --   23  they joined by this link before, and were removed
+--   24  the photo is in another category, or waiting for one
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

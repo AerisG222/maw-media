@@ -139,7 +139,8 @@ BEGIN
         FROM pg_catalog.pg_indexes
         WHERE schemaname = 'media'
             AND tablename = 'category_media'
-            AND indexname = 'ix_media_category_media$media_id'
+            -- the second has replaced it since, see 2026-12-31
+            AND indexname IN ('ix_media_category_media$media_id', 'uq_media_category_media$media_id')
     )
     THEN
 
@@ -201,6 +202,37 @@ BEGIN
 END
 $$;
 -- 2026-12-22 - end - at most one teaser per category
+
+-- 2026-12-31 - begin - a photo is in one category at most
+--
+-- as all of them were by then.  otherwise whose a photo is, who sees it and what a restriction
+-- means would each have to be answered for several categories at once.  the same photo in
+-- another category is a copy.  see docs/content-management.md, section 5.1.
+--
+-- does what the plain index did as well, so that one goes.  should this ever fail, the error
+-- names a photo that is in two, and somebody has to choose.
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'category_media'
+            AND indexname = 'uq_media_category_media$media_id'
+    )
+    THEN
+
+        CREATE UNIQUE INDEX uq_media_category_media$media_id
+        ON media.category_media(media_id);
+
+    END IF;
+END
+$$;
+
+DROP INDEX IF EXISTS media.ix_media_category_media$media_id;
+-- 2026-12-31 - end - a photo is in one category at most
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.category_media

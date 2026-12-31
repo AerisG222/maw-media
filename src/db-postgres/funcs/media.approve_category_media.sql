@@ -1,13 +1,13 @@
 -- puts photos that are waiting into the category, all of them or none.  one that was declined can
--- be approved after all.
+-- be approved after all, unless it has gone to another category since.
 --
 --   0  done
 --   2  the caller does not decide about this category, or one is not waiting: somebody else
 --      decided, or it was withdrawn
---   4  one cannot be restricted by the caller, as it is in a category of somebody else's too, and
---      the restriction would apply there as well
+--   4  one cannot be restricted, as it is the cover of a place
 --   5  _group_ids is empty, or has a group the category is not shared with
 --  10  one is the cover of a place, which this category would hide the location of
+--  24  one is in another category, or waiting for one
 --
 -- with _group_ids they are restricted to those groups in the same transaction, so that the rest
 -- of those who see the category never do see them.  null leaves them unrestricted; empty is
@@ -66,6 +66,11 @@ BEGIN
         RETURN 5;
     END IF;
 
+    IF NOT media.reserve_media(_category_id, _media_ids) THEN
+        RAISE NOTICE 'a photo for category % is in another, or waiting for it', _category_id;
+        RETURN 24;
+    END IF;
+
     -- a block of its own, so that all of it is undone if they cannot be restricted
     BEGIN
         _status := media.publish_media(_user_id, _category_id, _media_ids);
@@ -81,7 +86,7 @@ BEGIN
         END IF;
     EXCEPTION
         WHEN SQLSTATE 'MW001' THEN
-            RAISE NOTICE 'user % may not restrict all of these', _user_id;
+            RAISE NOTICE 'not all of these can be restricted';
             RETURN 4;
     END;
 

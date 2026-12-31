@@ -450,6 +450,7 @@ function main() {
     queue "funcs/media.remove_sign_in.sql"
     queue "funcs/media.remove_user_sign_in.sql"
     queue "funcs/media.request_category_share.sql"
+    queue "funcs/media.reserve_media.sql"
     queue "funcs/media.resolve_place.sql"
     queue "funcs/media.revoke_invitation.sql"
     queue "funcs/media.revoke_share_link.sql"

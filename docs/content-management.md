@@ -5,7 +5,8 @@ and the email match fix (3.10). So is phase 2: managing users, api and screens (
 second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is phase 4, api and screens:
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
-view only links, and joining from one (4.9). The rest is proposed; what is settled and what still needs deciding is in section 9
+view only links, and joining from one (4.9). Phase 6 has begun, with one
+category for each photo (5.1). The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2026-12-31
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -623,8 +624,7 @@ Everybody else's is their own.
 **An admin can change whose it is later** (`media.set_category_owner`,
 `PUT /categories/{id}/owner`), to anybody or to the library:
 
-- The photos in it that had the same owner go with it, unless they are in another category too.
-  What somebody else added stays theirs.
+- The photos in it that had the same owner go with it. What somebody else added stays theirs.
 - Who it is shared with stays, but for the owner before, who then sees it only through a group.
 - A restricted photo stays restricted, to the new owner in place of the old. One that only its
   owner could see is left to the admins when it goes to the library.
@@ -815,7 +815,6 @@ everything that gives a location away goes through it:
 - search: a town finds the category for its owner only, by a second search vector without
   places in it. Hiding takes effect at once, without waiting for search to be refreshed
 
-A photo in two categories is located for whoever sees it through one that does not hide it.
 Whoever has `gps:edit` cannot change a location hidden from them: it would look missing.
 What this does not reach is what people write: a category's name, its comments, and a
 photo that shows where it is.
@@ -1030,12 +1029,11 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   clients fetch it, and has search refreshed. A name already used in the category gets a
   suffix.
 - A photo can be restricted while approving it, in one transaction, so it is never briefly
-  visible to the whole category. Not one that is in a category of somebody else's as well,
-  as a restriction belongs to the photo and would hide it there too.
+  visible to the whole category.
 - Declining keeps the photo for the person who added it, with the reason if one was given.
   It is not deleted: it is their photo, and may be the only copy here. They can add it
   elsewhere or bin it. They cannot add it again to the same category, but the approver can
-  still approve it.
+  still approve it, until it has gone elsewhere.
 - Approving and declining are written to the audit.
 
 **Whose photo is it?** Still the person's who added it.
@@ -1045,7 +1043,7 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   they take out is left as declined, so that whoever added it is told.
 - Taking out the teaser puts the earliest unrestricted photo in its place, and the first
   photo in a category becomes its teaser, as a category without one is in no listing.
-- A library photo cannot be taken out of its last category: nobody could find it again.
+- A library photo cannot be taken out of its category: nobody could find it again.
   That waits for the trash (section 6).
 - Whoever added it can withdraw it at any time, approved or not (once approved only through
   the api: there is no button for it yet), and always sees their own
@@ -1140,9 +1138,9 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 **Avoiding duplicates**
 
 **A photo is in one category, or in none yet, and never in two.** That is how all 174,892 were in
-December 2026, though the tables and the functions of phase 4 allow more. It keeps simple who owns
-a photo, who sees it, what a restriction means, and what deleting it does: none of them has to ask
-about the other categories it is in.
+December 2026, when it became a rule. It keeps simple who owns a photo, who sees it, what a
+restriction means, and what deleting it does: none of them has to ask about the other categories it
+is in.
 
 So the same file, byte for byte, is kept once **in each category, for each person**, whatever it is
 called.
@@ -1181,14 +1179,15 @@ What happens to one they have already:
   keeps theirs where it is.
 - A row stops counting for the unique index once its photo is no longer theirs.
 
-To enforce it, before uploading is built:
+How it is enforced (**done**):
 
-- `category_media` gets a unique index on `media_id`, in place of the plain one, and
-  `add_category_media` refuses a photo that is in another category, or waiting for one. One that was
-  declined is free again. The app only ever offers photos that are in none, so nobody loses anything.
-- What handles a photo in several categories, in `set_category_owner`, `remove_category_media`,
-  restrictions and hidden locations, can then go. The `DISTINCT` in the read functions does no harm,
-  and is to be taken out only where measuring shows that it helps.
+- `category_media` has a unique index on `media_id`, and `category_submission` one on those waiting.
+  `media.reserve_media` sees to a photo not waiting for one category while it is in another, which no
+  index can, and whatever adds a photo to either table asks it first.
+- Adding or approving one that is in another category, or waiting for one, is refused. One that was
+  declined is free again, and is offered with those in no category.
+- The `DISTINCT` in the read functions, from when there could be several, does no harm. It is to be
+  taken out only where measuring shows that it helps.
 
 Not caught by this, and accepted for now:
 
@@ -1476,7 +1475,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 
 ### Order within phase 6
 
-1. one category for each photo, enforced (5.1)
+1. **done** - one category for each photo, enforced (5.1)
 2. uploading: chunks, `media.upload`, allowances, and an upload screen that shows how far each is
 3. the shared library, and a worker on the server doing stages 1 to 3: thumbnails show soon after
    uploading, and then photos can be looked at and videos play

@@ -6,7 +6,8 @@
 --
 --   0  done
 --   2  one is not there, or not for the caller to take out
---  10  one belongs to the library and is in no other category, so nobody would find it again
+--  10  one belongs to the library, and is in no other category, as none is: nobody would find it
+--      again
 --
 -- somebody else's photo is left as declined, so that they are told, and it is not simply added
 -- again.  a declined one stays for the same reason.
@@ -27,9 +28,6 @@ BEGIN
     END IF;
 
     PERFORM 1 FROM media.category c WHERE c.id = _category_id FOR NO KEY UPDATE;
-
-    -- so that the last two categories a photo is in cannot both let go of it at once
-    PERFORM 1 FROM media.media m WHERE m.id = ANY(_media_ids) ORDER BY m.id FOR NO KEY UPDATE;
 
     _runs_it := media.can_approve_media(_user_id, _category_id);
 
@@ -63,16 +61,9 @@ BEGIN
         WHERE cm.category_id = _category_id
             AND cm.media_id = ANY(_media_ids)
             AND m.owner_id IS NULL
-            AND NOT EXISTS
-            (
-                SELECT 1
-                FROM media.category_media other
-                WHERE other.media_id = cm.media_id
-                    AND other.category_id <> _category_id
-            )
     )
     THEN
-        RAISE NOTICE 'a photo in category % is in no other', _category_id;
+        RAISE NOTICE 'a photo in category % belongs to the library', _category_id;
         RETURN 10;
     END IF;
 
@@ -94,11 +85,9 @@ BEGIN
         ON m.id = r.media_id
     WHERE m.owner_id <> _user_id;
 
-    -- a restriction narrows a category, so there is nothing left for it to narrow.  one that is
-    -- still in another category keeps its own: hiding too much is the safer mistake
+    -- a restriction narrows a category, so there is nothing left for it to narrow
     DELETE FROM media.media_group mg
-    WHERE mg.media_id = ANY(_media_ids)
-        AND NOT EXISTS (SELECT 1 FROM media.category_media cm WHERE cm.media_id = mg.media_id);
+    WHERE mg.media_id = ANY(_media_ids);
 
     PERFORM media.ensure_category_teaser(_user_id, _category_id);
 

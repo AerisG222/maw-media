@@ -248,18 +248,17 @@ public class CategoryOwnershipTests
         {
             var id = await Create(conn, u.Friend, "Mine");
 
-            // hers, somebody else's, and one of hers that is in another category as well
+            // hers, and somebody else's
             await Put(conn, id, u.Spare.Id, u.Friend);
             await Put(conn, id, u.Open.Id, u.Both);
-            await Put(conn, id, u.Covered.Id, u.Friend, alsoIn: u.Category);
 
             Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Outsider));
 
-            Assert.Equal((id, u.Outsider, true, 3L), Assert.Single((await Managed(conn, u.Outsider)).Select(c => (c.Id, c.Owner!.Value, c.IsDraft, c.Count))));
+            Assert.Equal((id, u.Outsider, true, 2L), Assert.Single((await Managed(conn, u.Outsider)).Select(c => (c.Id, c.Owner!.Value, c.IsDraft, c.Count))));
             Assert.Empty(await Managed(conn, u.Friend));
             Assert.False(await Sees(conn, u.Friend, id));
             Assert.True(await Sees(conn, u.Outsider, id));
-            Assert.Equal((u.Outsider, u.Both, u.Friend), (await OwnerOf(conn, u.Spare.Id), await OwnerOf(conn, u.Open.Id), await OwnerOf(conn, u.Covered.Id)));
+            Assert.Equal((u.Outsider, u.Both), (await OwnerOf(conn, u.Spare.Id), await OwnerOf(conn, u.Open.Id)));
 
             // so that a client which syncs lets go of it
             Assert.True(await conn.ExecuteScalarAsync<bool>("SELECT access_changed IS NOT NULL FROM media.user WHERE id = @id;", new { id = u.Friend }));
@@ -381,15 +380,15 @@ public class CategoryOwnershipTests
         (await conn.QueryAsync<Guid>("SELECT group_id FROM media.media_group WHERE media_id = @media;", new { media })).ToList();
 
     // moves a photo of the universe's into a category, as somebody's
-    static Task Put(NpgsqlConnection conn, Guid category, Guid media, Guid owner, Guid? alsoIn = null) =>
+    static Task Put(NpgsqlConnection conn, Guid category, Guid media, Guid owner) =>
         conn.ExecuteAsync(
             """
             UPDATE media.media SET owner_id = @owner WHERE id = @media;
-            DELETE FROM media.category_media WHERE media_id = @media AND category_id IS DISTINCT FROM @alsoIn;
+            DELETE FROM media.category_media WHERE media_id = @media;
             INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by)
             VALUES (@category, @media, @media::TEXT, FALSE, NOW(), @owner, NOW(), @owner);
             """,
-            new { category, media, owner, alsoIn });
+            new { category, media, owner });
 
     static Task<string?> Slug(NpgsqlConnection conn, Guid id) =>
         conn.ExecuteScalarAsync<string>("SELECT slug FROM media.category WHERE id = @id;", new { id });

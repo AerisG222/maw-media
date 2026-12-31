@@ -82,26 +82,6 @@ public class LocationHidingTests
         Assert.Equal(["ShutterSpeed"], metadata.GetProperty("Composite").EnumerateObject().Select(f => f.Name));
     });
 
-    // each category answers for those it is shared with
-    [Fact]
-    public async Task APhotoAlsoInACategoryThatShowsThemIsLocated() => await Run(async conn =>
-    {
-        await Hide(conn, _admin, true);
-        await Setup(
-            conn,
-            """
-            INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
-            VALUES (@other, 'Hiding Other', 'hiding-other', '1903-01-01', NOW(), @admin, NOW(), @admin);
-            INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@other, @friends, NOW(), @admin);
-            INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by)
-            VALUES (@other, @photo, 'photo', FALSE, NOW(), @admin, NOW(), @admin);
-            """);
-
-        Assert.Contains("coordinates", await Tells(conn, _john));
-        Assert.Contains("metadata", await Tells(conn, _john));
-        Assert.DoesNotContain("search by city", await Tells(conn, _john));
-    });
-
     // it would look as if it had none, and be given one
     [Fact]
     public async Task SomebodyWhoEditsLocationsCannotChangeOnesHiddenFromThem() => await Run(async conn =>

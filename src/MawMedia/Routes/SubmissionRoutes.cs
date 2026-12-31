@@ -141,7 +141,7 @@ public static class SubmissionRoutes
 
         return outcome == AccessOutcome.InUse
             ? TypedResults.Problem(
-                "Some of these photos are in no other category, so nobody could find them again. Add them to another first.",
+                "Some of these photos belong to the site's library, and nobody could find them again.",
                 statusCode: StatusCodes.Status409Conflict)
             : SubmissionAnswer(outcome);
     }

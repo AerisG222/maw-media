@@ -9,14 +9,13 @@
 --  12  the user is disabled
 --
 -- its photos go with it, or the new owner could not correct them: those that had the same owner
--- as the category, and are only here.  one that is in another category as well stays whose it
--- was, as does what somebody else added, which was never the owner's to give.
+-- as the category.  what somebody else added stays theirs, as it was never the owner's to give.
 --
 -- who it is shared with stays as it was, but for whoever had it: they saw it as its owner, and
 -- now only do through a group it is shared with.  an admin can share it with them again.
 --
 -- a restricted photo stays restricted.  a personal group in a restriction is its owner's, so it
--- is swapped for the new one's; see media.publish_media, which adds it in the first place.
+-- is swapped for the new one's; see media.set_media_groups, which adds it in the first place.
 --
 -- the numbers are among those in media.can_manage_user.
 CREATE OR REPLACE FUNCTION media.set_category_owner
@@ -75,7 +74,6 @@ BEGIN
         RAISE EXCEPTION 'there is no admin group to share category % with', _category_id;
     END IF;
 
-    -- one waiting for another category was offered to it by whoever has it now, so it stays theirs
     _moving := ARRAY
     (
         SELECT m.id
@@ -84,20 +82,6 @@ BEGIN
             ON m.id = cm.media_id
         WHERE cm.category_id = _category_id
             AND m.owner_id IS NOT DISTINCT FROM _old_owner_id
-            AND NOT EXISTS
-            (
-                SELECT 1
-                FROM media.category_media other
-                WHERE other.media_id = m.id
-                    AND other.category_id <> _category_id
-            )
-            AND NOT EXISTS
-            (
-                SELECT 1
-                FROM media.category_submission s
-                WHERE s.media_id = m.id
-                    AND s.category_id <> _category_id
-            )
         ORDER BY m.id
     );
 
@@ -169,23 +153,12 @@ BEGIN
     WHERE cg.category_id = _category_id
         AND cg.group_id = _old_personal;
 
-    -- unless it still says something: it is theirs, or in another category they see themselves
+    -- none of these is theirs any more: what was has just gone with the category
     DELETE FROM media.media_group mg
-    USING media.category_media cm, media.media m
+    USING media.category_media cm
     WHERE cm.category_id = _category_id
         AND mg.media_id = cm.media_id
-        AND m.id = cm.media_id
-        AND mg.group_id = _old_personal
-        AND m.owner_id IS DISTINCT FROM _old_owner_id
-        AND NOT EXISTS
-        (
-            SELECT 1
-            FROM media.category_media other
-            INNER JOIN media.category_group cg
-                ON cg.category_id = other.category_id
-            WHERE other.media_id = mg.media_id
-                AND cg.group_id = _old_personal
-        );
+        AND mg.group_id = _old_personal;
 
     -- what the owner before asked for, and was told, is not the new one's
     DELETE FROM media.share_request sr

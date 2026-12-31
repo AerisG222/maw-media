@@ -6,9 +6,6 @@
 -- gives away where a photo was taken goes through this: coordinates, places, landmarks, the
 -- metadata of the file, and search.
 --
--- a media in two categories is located for whoever sees it through one that does not hide it:
--- each category answers for the people it is shared with.
---
 -- the filter is plain column tests on joined rows, and admins is a handful of rows hashed
 -- once, for the reasons media.user_media gives: anything else costs every place listing its
 -- parallel plan.

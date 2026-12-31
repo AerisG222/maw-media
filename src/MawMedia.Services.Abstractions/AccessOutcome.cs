@@ -27,5 +27,6 @@ public enum AccessOutcome
     DeclinedBefore = 20,
     TooManySubmissions = 21,
     EndsInThePast = 22,
-    RemovedBefore = 23
+    RemovedBefore = 23,
+    InAnotherCategory = 24
 }

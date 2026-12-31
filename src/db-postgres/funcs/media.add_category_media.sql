@@ -8,6 +8,7 @@
 --  10  one is the cover of a place, which this category would hide the location of
 --  20  one was declined before.  whoever runs the category can still approve it
 --  21  the caller would have more than 500 waiting
+--  24  one is in another category, or waiting for one
 --
 -- only photos that are the caller's own: adding one shows it to people whoever it belongs to did
 -- not choose, so being able to see it, or even to edit it, is not enough.  the library's take an
@@ -60,6 +61,11 @@ BEGIN
     THEN
         RAISE NOTICE 'not all of these photos are for user % to add', _user_id;
         RETURN 2;
+    END IF;
+
+    IF NOT media.reserve_media(_category_id, _media_ids) THEN
+        RAISE NOTICE 'a photo for category % is in another, or waiting for it', _category_id;
+        RETURN 24;
     END IF;
 
     _publish := _mode = 'publish' AND NOT COALESCE(_wait, FALSE);

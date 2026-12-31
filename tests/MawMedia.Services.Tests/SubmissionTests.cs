@@ -189,6 +189,8 @@ public class SubmissionTests
         // all or nothing
         Assert.False(await SeesPhoto(conn, u.Friend, own));
 
+        // an admin may, were it not in a category already
+        await Unfile(conn, u.Spare.Id);
         Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Admin, second, u.Spare.Id));
     });
 
@@ -285,39 +287,129 @@ public class SubmissionTests
         Assert.True(await SeesPhoto(conn, u.Both, photo));
     });
 
-    // a restriction is of the photo, so it would hide it there as well
+    // ------------------------------------------------------------------ one category each
+
     [Fact]
-    public async Task APhotoInSomebodyElsesCategoryIsNotRestricted() => await Run(async (conn, u, category, group) =>
+    public async Task APhotoIsInOneCategoryOrWaitingForOne() => await Run(async (conn, u, category, _) =>
     {
-        var photo = await Photo(conn, u.Outsider);
-        var theirs = Guid.CreateVersion7();
+        var second = await Category(conn, u.Friend, "second");
+        var filed = await Photo(conn, u.Friend, "a");
+        var waiting = await Photo(conn, u.Outsider, "b");
+        var free = await Photo(conn, u.Friend, "c");
+        await Add(conn, u.Friend, category, filed);
+        await Add(conn, u.Outsider, category, waiting);
+
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Add(conn, u.Friend, second, filed));
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Add(conn, u.Admin, second, waiting));
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Add(conn, u.Admin, category, u.Spare.Id));
+
+        // all or nothing
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Add(conn, u.Friend, second, free, filed));
+        Assert.Empty(await InCategory(conn, second));
+
+        // where it is already is no other
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Friend, category, filed));
+
+        // out of the first, it can go to the second
+        await Remove(conn, u.Friend, category, filed);
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Friend, second, filed));
+    });
+
+    [Fact]
+    public async Task ADeclinedPhotoCanGoElsewhereAndIsThenNotApprovedAfterAll() => await Run(async (conn, u, category, _) =>
+    {
         await Permit(conn, u.Outsider, Permissions.CategoryCreate);
-        await conn.ExecuteAsync("SELECT media.create_category(@user, @theirs, 'theirs', '2027-07-04');", new { user = u.Outsider, theirs });
-        await Add(conn, u.Outsider, theirs, photo);
-        await Add(conn, u.Outsider, category, photo);
-
-        Assert.Equal(AccessOutcome.Protected, await Approve(conn, u.Friend, category, [group], photo));
-        Assert.Empty(await InCategory(conn, category));
-        Assert.Equal([(photo, true, false)], await Submissions(conn, u.Friend));
-
-        Assert.Equal(AccessOutcome.Applied, await Approve(conn, u.Friend, category, null, photo));
-        Assert.Equal(["not_admin"], await conn.QueryAsync<string>("SELECT outcome FROM media.set_media_groups(@user, ARRAY[@photo], ARRAY[@group]);", new { user = u.Friend, photo, group }));
-    });
-
-    // its list names groups of the category it came from
-    [Fact]
-    public async Task APhotoRestrictedElsewhereIsStillSeenByTheCategorysOwner() => await Run(async (conn, u, category, _) =>
-    {
+        var theirs = await Category(conn, u.Outsider, "theirs");
         var photo = await Photo(conn, u.Outsider);
-        await conn.ExecuteAsync("INSERT INTO media.media_group (media_id, group_id, created, created_by) VALUES (@photo, @group, NOW(), @user);", new { photo, group = u.OutsiderGroup, user = u.Outsider });
 
         await Add(conn, u.Outsider, category, photo);
-        await Approve(conn, u.Friend, category, null, photo);
+        Assert.Empty(await Unfiled(conn, u.Outsider));
 
-        Assert.True(await SeesPhoto(conn, u.Friend, photo));
-        Assert.False(await SeesPhoto(conn, u.Both, photo));
-        Assert.False((await InCategory(conn, category)).Single().IsTeaser);
+        await Decline(conn, u.Friend, category, photo);
+        Assert.Equal([photo], await Unfiled(conn, u.Outsider));
+
+        // waiting there, and then in it
+        Assert.Equal(AccessOutcome.Applied, await conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.add_category_media(@user, @theirs, @ids, TRUE);", new { user = u.Outsider, theirs, ids = new[] { photo } }));
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Approve(conn, u.Friend, category, null, photo));
+
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, theirs, photo));
+        Assert.Equal(AccessOutcome.InAnotherCategory, await Approve(conn, u.Friend, category, null, photo));
+
+        Assert.Empty(await InCategory(conn, category));
+        Assert.Empty(await Unfiled(conn, u.Outsider));
     });
+
+    // whatever writes to the tables without asking the functions, as the publisher does
+    [Theory]
+    [InlineData("INSERT INTO media.category_media (category_id, media_id, slug, is_teaser, created, created_by, modified, modified_by) VALUES (@category, @photo, 'x', FALSE, NOW(), @user, NOW(), @user);", "uq_media_category_media$media_id")]
+    [InlineData("INSERT INTO media.category_submission (category_id, media_id, submitted_by, created) VALUES (@category, @photo, @user, NOW());", "uq_media_category_submission$media_id$waiting")]
+    public async Task TheTablesHoldToItAsWell(string insert, string index) => await Run(async (conn, u, category, _) =>
+    {
+        var photo = await Photo(conn, u.Friend);
+
+        await conn.ExecuteAsync(insert, new { category, photo, user = u.Friend });
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => conn.ExecuteAsync(insert, new { category = u.Category, photo, user = u.Friend }));
+        Assert.Equal(index, ex.ConstraintName);
+    });
+
+    // one waits while the other has it, and may not
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddedToTwoAtOnceItGoesIntoOne(bool wait)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var u = await RestrictionUniverse.Create(_fixture);
+        var second = Guid.CreateVersion7();
+        Guid photo;
+
+        // committed, as each connection has to see them.  not with media.create_category, which
+        // would show the second to the admins of other tests
+        await using (var setup = await _fixture.SetupDataSource.OpenConnectionAsync(token))
+        await using (var made = await setup.BeginTransactionAsync(token))
+        {
+            photo = await Photo(setup, u.Admin);
+
+            await setup.ExecuteAsync(
+                """
+                RESET ROLE;
+
+                INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by)
+                VALUES (@second, 'second ' || @second, 'second-' || @second, '2001-01-01', NOW(), @admin, NOW(), @admin);
+
+                INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@second, @group, NOW(), @admin);
+                """,
+                new { second, admin = u.Admin, group = u.AdminGroup });
+
+            await made.CommitAsync(token);
+        }
+
+        const string add = "SELECT media.add_category_media(@user, @category, ARRAY[@photo], @wait);";
+
+        await using var one = await _fixture.DataSource.OpenConnectionAsync(token);
+        await using var two = await _fixture.DataSource.OpenConnectionAsync(token);
+        await using var tran = await one.BeginTransactionAsync(token);
+
+        Assert.Equal(AccessOutcome.Applied, await one.ExecuteScalarAsync<AccessOutcome>(add, new { user = u.Admin, category = u.Category, photo, wait }));
+
+        // to the other table, where no index would notice
+        var other = two.ExecuteScalarAsync<AccessOutcome>(add, new { user = u.Admin, category = second, photo, wait = !wait });
+
+        await using var watch = await _fixture.SetupDataSource.OpenConnectionAsync(token);
+
+        while (!other.IsCompleted && !await watch.ExecuteScalarAsync<bool>("SELECT CARDINALITY(pg_blocking_pids(@pid)) > 0;", new { pid = two.ProcessID }))
+        {
+            await Task.Delay(10, token);
+        }
+
+        Assert.False(other.IsCompleted);
+        await tran.CommitAsync(token);
+
+        Assert.Equal(AccessOutcome.InAnotherCategory, await other);
+    }
+
+    // ------------------------------------------------------------------ declining
 
     [Fact]
     public async Task ADeclinedPhotoStaysTheirsAndIsNotSimplyAddedAgain() => await Run(async (conn, u, category, _) =>
@@ -384,17 +476,15 @@ public class SubmissionTests
 
         await Approve(conn, u.Friend, category, null, guests);
         await Add(conn, u.Friend, category, own);
-        await Add(conn, u.Admin, category, u.Spare.Id);
 
-        Assert.Equal(AccessOutcome.Applied, await Remove(conn, u.Friend, category, guests, own, u.Spare.Id));
+        Assert.Equal(AccessOutcome.Applied, await Remove(conn, u.Friend, category, guests, own));
         Assert.Empty(await InCategory(conn, category));
 
         Assert.Equal([(guests, false, true)], await Submissions(conn, u.Outsider));
         Assert.Equal(AccessOutcome.DeclinedBefore, await Add(conn, u.Outsider, category, guests));
         Assert.Equal([own], await Unfiled(conn, u.Friend));
 
-        // it is still in the library, where it was, and has to stay somewhere
-        Assert.True(await SeesPhoto(conn, u.Both, u.Spare.Id));
+        // nobody has the library's among their own, so it would be lost
         Assert.Equal(AccessOutcome.InUse, await Remove(conn, u.Admin, u.Category, u.Spare.Id));
     });
 
@@ -405,6 +495,7 @@ public class SubmissionTests
     {
         await conn.ExecuteAsync("SELECT media.set_category_hide_locations(@user, @category, TRUE);", new { user = u.Friend, category });
 
+        await Unfile(conn, u.Covered.Id, u.Spare.Id);
         Assert.Equal(AccessOutcome.InUse, await Add(conn, u.Admin, category, u.Covered.Id));
         Assert.Empty(await InCategory(conn, category));
         Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Admin, category, u.Spare.Id));
@@ -489,6 +580,19 @@ public class SubmissionTests
 
     static Task<AccessOutcome> Add(NpgsqlConnection conn, Guid user, Guid category, params Guid[] ids) =>
         conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.add_category_media(@user, @category, @ids);", new { user, category, ids });
+
+    static async Task<Guid> Category(NpgsqlConnection conn, Guid user, string name)
+    {
+        var id = Guid.CreateVersion7();
+
+        Assert.Equal(0, await conn.ExecuteScalarAsync<int>("SELECT media.create_category(@user, @id, @name, '2027-07-04');", new { user, id, name = $"{name} {id:N}" }));
+
+        return id;
+    }
+
+    // as nothing in the app would leave one of the library's
+    static Task Unfile(NpgsqlConnection conn, params Guid[] ids) =>
+        conn.ExecuteAsync("DELETE FROM media.category_media WHERE media_id = ANY(@ids);", new { ids });
 
     static Task<AccessOutcome> Remove(NpgsqlConnection conn, Guid user, Guid category, params Guid[] ids) =>
         conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.remove_category_media(@user, @category, @ids);", new { user, category, ids });

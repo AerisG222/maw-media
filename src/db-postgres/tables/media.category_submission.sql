@@ -75,6 +75,32 @@ BEGIN
 END
 $$;
 
+-- 2026-12-31 - begin - a photo waits for one category at most
+--
+-- see tables/media.category_media.sql.  that it does not wait for one while it is in another is
+-- up to media.reserve_media.  any number may have declined it
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'category_submission'
+            AND indexname = 'uq_media_category_submission$media_id$waiting'
+    )
+    THEN
+
+        CREATE UNIQUE INDEX uq_media_category_submission$media_id$waiting
+        ON media.category_submission(media_id)
+        WHERE declined_at IS NULL;
+
+    END IF;
+END
+$$;
+-- 2026-12-31 - end - a photo waits for one category at most
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.category_submission
 TO maw_media;

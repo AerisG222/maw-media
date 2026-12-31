@@ -6,8 +6,8 @@
 --      media.set_category_hide_locations
 --
 -- called only by media.add_category_media and media.approve_category_media, which have checked
--- that the caller may, and locked the category.  they also see to its teaser, once they know
--- whether these are to be restricted.
+-- that the caller may, locked the category, and asked media.reserve_media.  they also see to
+-- its teaser, once they know whether these are to be restricted.
 CREATE OR REPLACE FUNCTION media.publish_media
 (
     _user_id UUID,
@@ -69,22 +69,6 @@ BEGIN
     DELETE FROM media.category_submission s
     WHERE s.category_id = _category_id
         AND s.media_id = ANY(_media_ids);
-
-    -- one that is restricted already names nobody here, so whoever owns the category would not
-    -- see what is in it
-    INSERT INTO media.media_group (media_id, group_id, created, created_by)
-    SELECT DISTINCT mg.media_id, g.id, NOW(), _user_id
-    FROM media.media_group mg
-    INNER JOIN media.category c
-        ON c.id = _category_id
-    INNER JOIN media.group g
-        ON g.owner_id = c.owner_id
-        AND g.kind = 'personal'
-    INNER JOIN media.category_group cg
-        ON cg.category_id = c.id
-        AND cg.group_id = g.id
-    WHERE mg.media_id = ANY(_media_ids)
-    ON CONFLICT (media_id, group_id) DO NOTHING;
 
     -- clients that sync go by this
     UPDATE media.category c

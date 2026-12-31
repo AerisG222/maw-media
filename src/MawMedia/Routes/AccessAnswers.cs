@@ -101,10 +101,11 @@ static class AccessAnswers
         {
             AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You can not add photos to this category."),
             AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "Some of this no longer exists, has been dealt with already, or is not yours to change."),
-            AccessOutcome.Protected => (StatusCodes.Status409Conflict, "Some of these photos are in a category of somebody else's too, so you can not choose which groups see them."),
+            AccessOutcome.Protected => (StatusCodes.Status409Conflict, "Some of these photos are the cover of a place, which everybody sees, so you can not choose which groups see them."),
             AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "Choose from the groups this category is shared with."),
             AccessOutcome.DeclinedBefore => (StatusCodes.Status409Conflict, "Some of these photos were declined for this category before. Whoever runs it can still approve them."),
             AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too many photos waiting for approval. Wait until some of those have been looked at."),
+            AccessOutcome.InAnotherCategory => (StatusCodes.Status409Conflict, "Some of these photos are in another category, or waiting for one. A photo can only be in one."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
         };
 

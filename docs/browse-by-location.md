@@ -456,7 +456,7 @@ aggregate. Callers needing the category join `media.user_media` themselves.
 The `DISTINCT` is **defensive, not currently load-bearing** - worth stating so
 nobody removes it after measuring that it changes nothing. Every media in the
 library belongs to exactly one category today (167,202 `category_media` rows over
-167,202 distinct media), so there is no duplication to absorb yet. The other
+167,202 distinct media), and since 2026-12-31 a unique index holds it to that. The other
 fan-out source, a category reachable via two of a user's groups, is already
 absorbed by `media.user_category`'s own `DISTINCT` - which matters, because
 `media.category_group` averages two groups per category.
