@@ -107,7 +107,7 @@ systemctl --user start maw-media-landmarks.service     # run a pass now
 
 `~/maw-media/scripts/logs.sh` shows one part's log, newest first: `api` (the
 default), `db`, `pod` (both, with the pod's start and stop), `landmarks`,
-`location-correction`, `reverse-geocode`, `pg-maintenance`, `rclone`, or the
+`location-correction`, `reverse-geocode`, `upload-processor`, `pg-maintenance`, `rclone`, or the
 groups `jobs` and `all`. Anything after the name goes to journalctl - `-f` to
 follow, `--since today`, `-p warning`.
 
@@ -124,6 +124,23 @@ Reverse geocoding used to be the separate ReverseGeocode tool, which worked
 through the api with its own Auth0 client. A deploy removes its old
 `reverse-geocode` unit, timer and secrets, and of the `revgeo_*` vars only
 `revgeo_google_api_key` is still read.
+
+## Upload processor
+
+`maw-media-upload-processor.service` makes thumbnails and the like from what people upload
+(`src/MawMedia.UploadProcessor`, `docs/content-management.md` section 5.2). It is always running, takes one file at a
+time in at most 2 GB, and asks the api for work through the gateway.
+
+It is installed everywhere, and runs where it can sign in. To turn it on in an environment:
+
+1. in Auth0, add the permission `media:process` to that environment's api, make a "Machine to Machine" application,
+   and give it that permission and no other
+2. put its id and secret in `~/maw-media/<env>/ansible/vars.yml`, as `upload_processor_client_id` and
+   `upload_processor_client_secret`
+3. deploy. `~/maw-media/scripts/logs.sh upload-processor` should end with `takes Preview, View, Play from ...`
+
+Without it uploads wait in the list of work, and nothing is lost. `systemctl --user stop maw-media-upload-processor`
+pauses it: it finishes the photo it is at, and gives back anything longer.
 
 ## Upgrading Postgres
 

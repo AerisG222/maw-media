@@ -53,6 +53,7 @@
         - "{{ dir_mediaplacecovers }}"
         - "{{ dir_mediadownload }}"
         - "{{ dir_mediaupload }}"
+        - "{{ dir_uploadscratch }}"
         - "{{ dir_rcloneconf }}"
         - "{{ dir_rclonesecrets }}"
         - "{{ dir_scripts }}"
@@ -177,6 +178,12 @@
         src: maw-media-reverse-geocode.env.j2
         mode: "0600"
 
+    - name: Write Upload Processor Env
+      ansible.builtin.template:
+        dest: "{{ file_upload_processor_env }}"
+        src: maw-media-upload-processor.env.j2
+        mode: "0600"
+
     # reverse geocoding was the ReverseGeocode tool, run through the api by its own
     # unit; it is now the reverse-geocode job (MawMedia.Jobs).  stop and remove the
     # old unit, timer and secrets wherever a host still has them - a no-op after
@@ -220,6 +227,7 @@
         - { "src": "maw-media-location-correction.timer.j2",   "dest": "maw-media-location-correction.timer" }
         - { "src": "maw-media-reverse-geocode.service.j2",     "dest": "maw-media-reverse-geocode.service" }
         - { "src": "maw-media-reverse-geocode.timer.j2",       "dest": "maw-media-reverse-geocode.timer" }
+        - { "src": "maw-media-upload-processor.service.j2",    "dest": "maw-media-upload-processor.service" }
 
     - name: Enable Maintenance Systemd Timers
       ansible.builtin.systemd_service:
@@ -243,6 +251,16 @@
         scope: user
         enabled: "{{ landmarks_enabled | bool }}"
         state: "{{ 'started' if landmarks_enabled | bool else 'stopped' }}"
+
+    # only where it can sign in (vars/maw-media.yml).  restarted, which is what fetches the image that goes with
+    # the api just deployed
+    - name: Start or Stop Upload Processor
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+        name: "maw-media-upload-processor.service"
+        scope: user
+        enabled: "{{ upload_processor_enabled | bool }}"
+        state: "{{ 'restarted' if upload_processor_enabled | bool else 'stopped' }}"
 
     - name: Prepare Admin Scripts
       ansible.builtin.template:

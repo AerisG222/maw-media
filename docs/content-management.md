@@ -1224,7 +1224,7 @@ Not caught by this, and accepted for now:
 
 ### 5.2 Processing
 
-The list of work and the routes to it are **done**. The program that does the work is next.
+The list of work, the routes to it, and the program that does the work are **done**. Stage 4 has nobody to do it yet.
 
 The api never processes anything itself. It keeps a list of work, and **upload processors** ask it
 for some: one program, `MawMedia.UploadProcessor`, in one image, that can run beside the api, on
@@ -1260,7 +1260,18 @@ So the server's processor does stages 1 to 3, in a container limited to 2 GB tha
 only stage 4 needs a large computer. A video plays without waiting for one. It takes one task at a
 time, and in stage 3 makes one size at a time: the publisher encodes several at once, which took it
 4.5 GB. The server will be slower than this. The memory is what to rely on; measure the rest there,
-stage 3 above all, as only 5 seconds of one video were tried.
+stage 3 above all.
+
+The program itself, in its container with 2 GB and 4 threads, same day and desktop, fetching and sending included:
+
+| | preview | view | play |
+|---|---|---|---|
+| jpeg of 50 or 200 megapixels | 2 s | 2 s | |
+| heic, avif, png or webp of about 50 megapixels | 6 s | 3 s | |
+| video of a phone, 1080p, 100 MB | 2 s | 1 s | 52 s |
+
+It never took more than 1.1 GB. That is with `magick` going on in a file once it has used 768 MB
+(`imagemagick-policy.xml`), which only the largest photos need.
 
 **Handing out work**
 
@@ -1303,8 +1314,8 @@ stage 3 above all, as only 5 seconds of one video were tried.
   it does not know alone.
 - To let one in: in Auth0, add the permission `media:process` to the api, make a "Machine to Machine"
   application, and allow it that permission and no other.
-- One on another machine sends its chunks through the gateway, which needs a location for
-  `/processing/claims/{id}/files/`, like the one for uploads.
+- All of them go through the gateway, the server's too, and send chunks of 1 MB, which it lets through without a
+  location of its own.
 - So it has **no database access and no volumes**, only scratch space. That matters because this is
   what opens files from strangers: if one breaks in, there is little there. It is also why the one
   beside the api goes the same way as the others, though it could read the disk.
@@ -1317,17 +1328,22 @@ stage 3 above all, as only 5 seconds of one video were tried.
 **Making the files**
 
 - **The publisher's scaling and metadata code is a shared library**, `MawMedia.Processing`, used
-  by it and, once there is one, by the upload processor. Its settings were tuned by measurement and must not fork. The
+  by it and by the upload processor. Its settings were tuned by measurement and must not fork. The
   publisher is in this repo for that reason, since 2026-12-31. It stays a command run on the desktop:
   it asks questions, needs sign-ins and RawTherapee, and works on originals the server never has.
 - It makes all sizes in one go today, which decodes the whole photo and is why it needs up to 5 GB.
   Split by stage a photo is decoded more than once, which costs seconds, and buys thumbnails that
-  do not wait. The small sizes from a partly decoded jpeg are not byte for byte the same: compare
-  them by ssimulacra2, as was done for the others, before settling. If they are as good they are
-  final, and not made again.
+  do not wait. The small sizes come from a partly decoded jpeg, and are final: by ssimulacra2 they are
+  as good (`AvifWriter`).
+- **Photos stored on their side**, as many phones do, are turned before they are scaled, since 2026-12-31.
+  Before, they showed the right way up, but their boxes were sideways: a `qvg-fill` of 240x320. This goes for the
+  publisher as well. None of the 173,000 photos published until then were like that, and those that are
+  upright come out the same to the byte.
 - Uploaded files are untrusted: detect the type from content, allow a fixed list of
-  formats, limit pixels, duration and run time, and restrict ffmpeg to local files. Stage 1 does
-  this, and nothing else is handed out for a file it refuses.
+  formats, limit pixels and run time. Stage 1 does this, and nothing else is handed out for a file it refuses.
+  Only what is certainly no photo or video is refused, as that deletes it. Whatever could be down to the
+  processor is tried again, and it waits longer after each failure in a row, so that a full disk
+  does not use up the attempts of everything there is.
 - Files go to `/assets/uploads/{media id}/{scale}/{slug}.avif`. Not year and category name as
   now, since both can be edited; and still ending in the slug, because category
   downloads name the files in the zip from it.
@@ -1529,8 +1545,9 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - one category for each photo, enforced (5.1)
 2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
    location for chunks first (maw-gateway, branch `upload-chunks`)
-3. the shared library and the list of work (**done**), and an upload processor on the server doing stages 1 to 3: thumbnails show soon after
-   uploading, and then photos can be looked at and videos play. With it, as there is a photo by then:
+3. the shared library, the list of work, and an upload processor on the server doing stages 1 to 3 (**done**, and to be
+   deployed: `deploy/README.md`): thumbnails show soon after
+   uploading, and then photos can be looked at and videos play. Still to do, as there is a photo by then:
    moving one to another category, whoever approves it seeing its original, and what is uploaded
    for approval counting towards the 500 that may wait
 4. the app managing with sizes missing, and the screen for admins

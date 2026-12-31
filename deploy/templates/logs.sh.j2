@@ -23,14 +23,15 @@ declare -A matches=(
     [landmarks]="UNIT=maw-media-landmarks.service CONTAINER_NAME={{ container_landmarks }}"
     [location-correction]="UNIT=maw-media-location-correction.service CONTAINER_NAME={{ container_location_correction }}"
     [reverse-geocode]="UNIT=maw-media-reverse-geocode.service CONTAINER_NAME={{ container_reverse_geocode }}"
+    [upload-processor]="UNIT=maw-media-upload-processor.service CONTAINER_NAME={{ container_upload_processor }}"
     [pg-maintenance]="UNIT=pg-maintenance.service"
     [rclone]="UNIT=rclone-archive.service CONTAINER_NAME={{ container_rclone }}"
 )
 groups_jobs="landmarks location-correction reverse-geocode"
-groups_all="pod $groups_jobs pg-maintenance rclone"
+groups_all="pod $groups_jobs upload-processor pg-maintenance rclone"
 
 usage() {
-    echo "usage: logs.sh [api | db | pod | ${groups_jobs// / | } | pg-maintenance | rclone | jobs | all] [journalctl options]" >&2
+    echo "usage: logs.sh [api | db | pod | ${groups_jobs// / | } | upload-processor | pg-maintenance | rclone | jobs | all] [journalctl options]" >&2
     exit 2
 }
 

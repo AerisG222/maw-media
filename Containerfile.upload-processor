@@ -1,0 +1,52 @@
+# the maw-media-upload-processor image: makes thumbnails and the like from what people upload
+# (src/MawMedia.UploadProcessor, docs/content-management.md section 5.2).  built from the same commit as the api's
+# image (Containerfile), so the two always make files the same way
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-amd64 AS build
+WORKDIR /maw-media
+
+# restore
+COPY Directory.Build.props .
+COPY Directory.Packages.props .
+COPY nuget.config .
+COPY src/MawMedia.Processing/MawMedia.Processing.csproj src/MawMedia.Processing/
+COPY src/MawMedia.UploadProcessor/MawMedia.UploadProcessor.csproj src/MawMedia.UploadProcessor/
+RUN dotnet restore --runtime linux-x64 src/MawMedia.UploadProcessor/MawMedia.UploadProcessor.csproj
+
+# build
+COPY src/. src/
+RUN dotnet publish \
+        --no-restore \
+        --no-self-contained \
+        -c Release \
+        -r linux-x64 \
+        -o /build \
+        src/MawMedia.UploadProcessor/MawMedia.UploadProcessor.csproj
+
+
+# build runtime image - not a chiseled one like the others, as it needs what apt installs.  the plugins are what
+# libheif reads and writes heic and avif with, and are only recommended by the packages that need them
+FROM mcr.microsoft.com/dotnet/runtime:11.0-resolute-amd64
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ffmpeg \
+        imagemagick \
+        libheif-plugin-aomdec \
+        libheif-plugin-aomenc \
+        libheif-plugin-libde265 \
+        libimage-exiftool-perl \
+    && rm -rf /var/lib/apt/lists/*
+
+# the formats it may open, and how much memory it may use: see the file
+COPY src/MawMedia.UploadProcessor/imagemagick-policy.xml /etc/maw-media/policy.xml
+ENV MAGICK_CONFIGURE_PATH=/etc/maw-media
+
+# where the source and what is made of it go for a while, and what does not fit in magick's memory.  to be mounted
+ENV MAW_MEDIA_UploadProcessor__ScratchDirectory=/scratch MAGICK_TEMPORARY_PATH=/scratch
+
+WORKDIR /maw-media-upload-processor
+
+COPY --from=build /build .
+
+USER $APP_UID
+
+ENTRYPOINT [ "/maw-media-upload-processor/MawMedia.UploadProcessor" ]

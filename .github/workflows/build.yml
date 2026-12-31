@@ -20,8 +20,8 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
-  # one tag for the run, so the api and jobs images built from a commit carry
-  # the same one
+  # one tag for the run, so all images built from a commit carry the same
+  # one
   tag:
     runs-on: ubuntu-latest
     outputs:
@@ -36,7 +36,8 @@ jobs:
     needs: [checks, tag]
     runs-on: ubuntu-latest
 
-    # the api, and the background jobs that run beside it (src/MawMedia.Jobs)
+    # the api, the background jobs that run beside it (src/MawMedia.Jobs), and what makes
+    # thumbnails from uploads (src/MawMedia.UploadProcessor)
     strategy:
       matrix:
         include:
@@ -44,6 +45,8 @@ jobs:
             containerfile: Containerfile
           - image: maw-media-jobs
             containerfile: Containerfile.jobs
+          - image: maw-media-upload-processor
+            containerfile: Containerfile.upload-processor
 
     steps:
       - uses: actions/checkout@v7

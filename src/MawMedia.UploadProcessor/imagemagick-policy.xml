@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    what magick may do in the upload processor's container (Containerfile.upload-processor).
+
+    the program only hands it what begins like one of these formats.  this is for what gets past that: magick reads
+    hundreds of others, some of which run programs or fetch files.  of two rules that match, the last one counts.
+-->
+<policymap>
+    <policy domain="delegate" rights="none" pattern="*" />
+    <policy domain="filter" rights="none" pattern="*" />
+    <policy domain="path" rights="none" pattern="@*" />
+    <policy domain="coder" rights="none" pattern="*" />
+    <policy domain="coder" rights="read | write" pattern="{JPEG,JPG,PNG,WEBP,HEIC,HEIF,AVIF,MPR,NULL}" />
+
+    <!-- beyond this much memory it goes on in a file, which is slower but works.  the container has 2 GB (deploy), of
+         which some is not counted here: what a heic is decoded into, and all that encoding an avif takes -->
+    <policy domain="resource" name="memory" value="768MiB" />
+    <policy domain="resource" name="map" value="768MiB" />
+    <policy domain="resource" name="disk" value="16GiB" />
+    <policy domain="resource" name="width" value="32KP" />
+    <policy domain="resource" name="height" value="32KP" />
+</policymap>

@@ -10,11 +10,13 @@
         <Project Path="src/MawMedia.Publisher/MawMedia.Publisher.csproj" />
         <Project Path="src/MawMedia.Services/MawMedia.Services.csproj" />
         <Project Path="src/MawMedia.Services.Abstractions/MawMedia.Services.Abstractions.csproj" />
+        <Project Path="src/MawMedia.UploadProcessor/MawMedia.UploadProcessor.csproj" />
         <Project Path="src/MawMedia/MawMedia.csproj" />
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/MawMedia.Processing.Tests/MawMedia.Processing.Tests.csproj" />
         <Project Path="tests/MawMedia.Publisher.Tests/MawMedia.Publisher.Tests.csproj" />
         <Project Path="tests/MawMedia.Services.Tests/MawMedia.Services.Tests.csproj" />
+        <Project Path="tests/MawMedia.UploadProcessor.Tests/MawMedia.UploadProcessor.Tests.csproj" />
     </Folder>
 </Solution>
