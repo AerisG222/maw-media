@@ -1,4 +1,4 @@
-using MawMedia.Processing;
+using MawMedia.Processing.Work;
 
 namespace MawMedia.Processing.Scale;
 
@@ -13,10 +13,29 @@ public sealed class MediaScaler
 
     // makes every scale the media needs, each in a directory of dst named after the scale.  a file already there is
     // kept if it is valid, so this can be run again after a failure.  intermediary files are written beside the source.
-    public async Task<IReadOnlyList<ScaledFile>> Scale(MediaSource source, DirectoryInfo dst)
+    public Task<IReadOnlyList<ScaledFile>> Scale(MediaSource source, DirectoryInfo dst, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return Scale(
+            source,
+            dst,
+            [.. ScalePlan.For(source.Width, source.Height, source.Type == MediaType.Video)],
+            (long)source.Width * source.Height <= MAX_SINGLE_DECODE_PIXELS,
+            token);
+    }
+
+    // only what one stage makes.  one size of a video at a time, as the program that does this has little memory
+    public Task<IReadOnlyList<ScaledFile>> Scale(ProcessingStage stage, MediaSource source, DirectoryInfo dst, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return Scale(source, dst, [.. ScalePlan.PlanStage(stage, source.Type, source.Width, source.Height)], singleDecode: false, token);
+    }
+
+    async Task<IReadOnlyList<ScaledFile>> Scale(MediaSource source, DirectoryInfo dst, IReadOnlyList<(ScaleSpec Scale, bool IsMaxFit)> scales, bool singleDecode, CancellationToken token)
     {
         var results = new List<ScaledFile>();
-        var scales = ScalePlan.For(source.Width, source.Height, source.Type == MediaType.Video);
 
         // the max-fit scale (largest scale the media already fits within) has the same dimensions as 'full', so
         // rather than encoding it again, defer it and copy the 'full' output once that has been produced
@@ -27,7 +46,8 @@ public sealed class MediaScaler
 
         foreach (var (scale, isMaxFit) in scales)
         {
-            if (isMaxFit)
+            // unless there is no 'full' to copy, as in all stages but the last
+            if (isMaxFit && scales.Any(s => s.Scale.Width == int.MaxValue && s.Scale.IsPoster == scale.IsPoster))
             {
                 deferred.Add((results.Count + toScale.Count + deferred.Count, scale));
                 continue;
@@ -39,8 +59,8 @@ public sealed class MediaScaler
         var scaled = source.Type switch
         {
             // photos are scaled to all sizes in a single pass so the source is only decoded once
-            MediaType.Image => await _photoScaler.Scale(source.File, dst.FullName, toScale),
-            MediaType.Video => await _videoScaler.Scale(source.File, dst.FullName, toScale, source.Duration, (long)source.Width * source.Height <= MAX_SINGLE_DECODE_PIXELS),
+            MediaType.Image => await _photoScaler.Scale(source.File, dst.FullName, toScale, token),
+            MediaType.Video => await _videoScaler.Scale(source.File, dst.FullName, toScale, source.Duration, singleDecode, token),
             _ => throw new InvalidOperationException($"Unexpected media type: {source.Type}")
         };
 

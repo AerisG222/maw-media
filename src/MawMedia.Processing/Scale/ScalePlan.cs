@@ -50,9 +50,11 @@ public static class ScalePlan
     // none, where there is nothing for it to do: a photo is not played, and a small one has nothing
     // large
     public static IReadOnlyList<ScaleSpec> ForStage(ProcessingStage stage, MediaType type, int width, int height) =>
-        [.. For(width, height, includePosters: type == MediaType.Video)
-            .Select(s => s.Scale)
-            .Where(s => GetStage(s, type) == stage)];
+        [.. PlanStage(stage, type, width, height).Select(s => s.Scale)];
+
+    internal static IEnumerable<(ScaleSpec Scale, bool IsMaxFit)> PlanStage(ProcessingStage stage, MediaType type, int width, int height) =>
+        For(width, height, includePosters: type == MediaType.Video)
+            .Where(s => GetStage(s.Scale, type) == stage);
 
     static ProcessingStage GetStage(ScaleSpec scale, MediaType type)
     {

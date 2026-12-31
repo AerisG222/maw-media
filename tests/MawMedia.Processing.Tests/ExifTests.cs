@@ -19,7 +19,7 @@ public class ExifTests
         var file = Constants.Sample(filename);
 
         var e = new ExifExporter();
-        var exif = await e.Export(file);
+        var exif = await e.Export(file, TestContext.Current.CancellationToken);
 
         Assert.Equal(height, exif.Height);
         Assert.Equal(width, exif.Width);
@@ -39,7 +39,7 @@ public class ExifTests
     [MemberData(nameof(CaptureInstantSamples))]
     public async Task ValidMedia_HasItsCaptureInstant(string filename, string expectedUtc)
     {
-        var exif = await new ExifExporter().Export(Constants.Sample(filename));
+        var exif = await new ExifExporter().Export(Constants.Sample(filename), TestContext.Current.CancellationToken);
 
         Assert.Equal(DateTimeOffset.Parse(expectedUtc), exif.CaptureTime?.ToInstant(CreateDate.AssumedTimeZone));
     }

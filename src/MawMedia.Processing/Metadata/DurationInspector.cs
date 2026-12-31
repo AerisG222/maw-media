@@ -6,7 +6,7 @@ namespace MawMedia.Processing.Metadata;
 
 public sealed class DurationInspector
 {
-    public async Task<float> Inspect(FileInfo src)
+    public async Task<float> Inspect(FileInfo src, CancellationToken token = default)
     {
         using var cmd = Cli
             .Wrap("ffprobe")
@@ -19,7 +19,7 @@ public sealed class DurationInspector
             ])
             // a failure produces no output, which is reported below w/ the file name
             .WithValidation(CommandResultValidation.None)
-            .ExecuteBufferedAsync();
+            .ExecuteBufferedAsync(token);
 
         var result = await cmd;
         var output = result.StandardOutput.Trim();

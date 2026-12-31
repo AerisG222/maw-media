@@ -14,6 +14,8 @@ public sealed class ExifInfo
     const string TAG_SUBSEC_DATETIME_ORIGINAL = "SubSecDateTimeOriginal";
     const string TAG_GPS_LATITUDE = "GPSLatitude";
     const string TAG_GPS_LONGITUDE = "GPSLongitude";
+    const string GROUP_EXIF = "EXIF";
+    const string TAG_ORIENTATION = "Orientation";
     const string GROUP_COMPOSITE = "Composite";
     const string TAG_ROTATION = "Rotation";
 
@@ -86,14 +88,27 @@ public sealed class ExifInfo
         }
     }
 
-    // exif reports the stored (unrotated) dimensions, but ffmpeg applies the rotation when encoding, so use the
+    // whether a photo is stored on its side, which magick undoes when scaling (see AvifWriter), and rawtherapee too.
+    // 1 to 4 are upright, upside down or mirrored, and 5 to 8 a quarter turn, w/ or w/o being mirrored
+    bool IsOnItsSide =>
+        Json.ValueKind == JsonValueKind.Object &&
+        Json.TryGetProperty(GROUP_EXIF, out var exif) &&
+        exif.ValueKind == JsonValueKind.Object &&
+        exif.TryGetProperty(TAG_ORIENTATION, out var orientation) &&
+        GetDecimalFromNum(orientation) is >= 5 and <= 8;
+
+    // exif reports the stored (unrotated) dimensions, but the rotation is applied when scaling, so use the
     // displayed dimensions when choosing scales.  otherwise portrait phone videos (stored as 1920x1080 w/ a 90
     // rotation) look like they fit full-hd and get a full size copy, and never get a qhd scale.
     public (int Width, int Height) GetDisplayDimensions(MediaType type)
     {
         var rotation = ((Rotation % 360) + 360) % 360;
 
-        return type == MediaType.Video && (rotation == 90 || rotation == 270)
+        var turned = type == MediaType.Video
+            ? rotation is 90 or 270
+            : IsOnItsSide;
+
+        return turned
             ? (Height, Width)
             : (Width, Height);
     }

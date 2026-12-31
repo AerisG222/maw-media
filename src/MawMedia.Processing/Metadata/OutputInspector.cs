@@ -15,10 +15,11 @@ public sealed class OutputInspector
     public async Task<Dictionary<string, OutputInfo>> InspectWithRetry<T>(
         IReadOnlyList<T> items,
         Func<T, FileInfo> getFile,
-        Func<IReadOnlyList<T>, Task> rebuild
+        Func<IReadOnlyList<T>, Task> rebuild,
+        CancellationToken token = default
     )
     {
-        var info = await Inspect(items.Select(getFile));
+        var info = await Inspect(items.Select(getFile), token);
         var invalid = items.Where(i => !info.ContainsKey(getFile(i).FullName)).ToList();
 
         if (invalid.Count == 0)
@@ -34,7 +35,7 @@ public sealed class OutputInspector
 
         await rebuild(invalid);
 
-        var retry = await Inspect(invalid.Select(getFile));
+        var retry = await Inspect(invalid.Select(getFile), token);
 
         foreach (var item in invalid)
         {
@@ -52,7 +53,7 @@ public sealed class OutputInspector
     }
 
     // returns entries only for files that exist, are valid, and have dimensions
-    public async Task<Dictionary<string, OutputInfo>> Inspect(IEnumerable<FileInfo> files)
+    public async Task<Dictionary<string, OutputInfo>> Inspect(IEnumerable<FileInfo> files, CancellationToken token = default)
     {
         var valid = new Dictionary<string, OutputInfo>();
         var paths = files.Select(f => f.FullName).ToList();
@@ -76,7 +77,7 @@ public sealed class OutputInspector
                 .. paths
             ])
             .WithValidation(CommandResultValidation.None)
-            .ExecuteBufferedAsync();
+            .ExecuteBufferedAsync(token);
 
         var result = await cmd;
 

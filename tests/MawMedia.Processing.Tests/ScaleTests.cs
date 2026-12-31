@@ -69,9 +69,9 @@ public class ScaleTests
             foreach (var (path, type) in new[] { (Constants.JPG, MediaType.Image), (Constants.MP4, MediaType.Video) })
             {
                 var file = Constants.Sample(path);
-                var (width, height) = (await new ExifExporter().Export(file)).GetDisplayDimensions(type);
+                var (width, height) = (await new ExifExporter().Export(file, TestContext.Current.CancellationToken)).GetDisplayDimensions(type);
 
-                var scaled = await new MediaScaler().Scale(new MediaSource(file, type, width, height), dst);
+                var scaled = await new MediaScaler().Scale(new MediaSource(file, type, width, height), dst, TestContext.Current.CancellationToken);
 
                 Assert.All(scaled, s => Assert.True(s.File.Exists));
                 Assert.Contains(scaled, s => s.Scale.Code == "full");

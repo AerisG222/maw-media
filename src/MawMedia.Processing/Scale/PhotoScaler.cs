@@ -11,7 +11,8 @@ sealed class PhotoScaler
     public async Task<List<ScaledFile>> Scale(
         FileInfo src,
         string baseDir,
-        IEnumerable<ScaleSpec> scales
+        IEnumerable<ScaleSpec> scales,
+        CancellationToken token = default
     )
     {
         var dstFilename = $"{Path.GetFileNameWithoutExtension(src.Name)}.avif";
@@ -29,10 +30,10 @@ sealed class PhotoScaler
 
         if (missing.Count > 0)
         {
-            await ScaleImage(src, missing);
+            await ScaleImage(src, missing, token);
         }
 
-        var info = await _inspector.InspectWithRetry(targets, t => t.Dst, invalid => ScaleImage(src, invalid));
+        var info = await _inspector.InspectWithRetry(targets, t => t.Dst, invalid => ScaleImage(src, invalid, token), token);
         var results = new List<ScaledFile>();
 
         foreach (var target in targets)
@@ -53,7 +54,7 @@ sealed class PhotoScaler
         return results;
     }
 
-    static async Task ScaleImage(FileInfo src, IReadOnlyList<ScaleTarget> targets)
+    static async Task ScaleImage(FileInfo src, IReadOnlyList<ScaleTarget> targets, CancellationToken token)
     {
         if (RecognizedExtensions.IsRaw(src.Name))
         {
@@ -64,13 +65,13 @@ sealed class PhotoScaler
                 await Cli
                     .Wrap("rawtherapee-cli")
                     .WithArguments(GetRawTherapeeArgs(src.FullName, tif))
-                    .ExecuteWithErrorsAsync();
+                    .ExecuteWithErrorsAsync(token);
             }
 
             src = new FileInfo(tif);
         }
 
-        await AvifWriter.Write(src.FullName, targets, AvifWriter.PHOTO_QUALITY);
+        await AvifWriter.Write(src.FullName, targets, AvifWriter.PHOTO_QUALITY, token);
     }
 
     static IEnumerable<string> GetRawTherapeeArgs(string src, string dstTif)

@@ -6,12 +6,12 @@ namespace MawMedia.Processing.Metadata;
 
 public sealed class ExifExporter
 {
-    public async Task<ExifInfo> Export(FileInfo file)
+    public async Task<ExifInfo> Export(FileInfo file, CancellationToken token = default)
     {
-        return await ExtractExif(file);
+        return await ExtractExif(file, token);
     }
 
-    async Task<ExifInfo> ExtractExif(FileInfo file)
+    async Task<ExifInfo> ExtractExif(FileInfo file, CancellationToken token)
     {
         using var cmd = Cli
             .Wrap("exiftool")
@@ -27,7 +27,7 @@ public sealed class ExifExporter
             ])
             // exiftool returns non-zero when it can't read a file, but reports why in the json (see GetError)
             .WithValidation(CommandResultValidation.None)
-            .ExecuteBufferedAsync();
+            .ExecuteBufferedAsync(token);
 
         var cmdResult = await cmd;
 

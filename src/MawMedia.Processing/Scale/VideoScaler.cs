@@ -14,7 +14,8 @@ sealed class VideoScaler
         string baseDir,
         IEnumerable<ScaleSpec> scales,
         float? duration,
-        bool singleDecode
+        bool singleDecode,
+        CancellationToken token = default
     )
     {
         var targets = scales
@@ -34,9 +35,9 @@ sealed class VideoScaler
         }
 
         // see if they exist as we may be trying to reprocess
-        await Encode(src, targets.Where(t => !t.Dst.Exists).ToList(), duration, singleDecode);
+        await Encode(src, targets.Where(t => !t.Dst.Exists).ToList(), duration, singleDecode, token);
 
-        var info = await _inspector.InspectWithRetry(targets, t => t.Dst, invalid => Encode(src, invalid, duration, singleDecode));
+        var info = await _inspector.InspectWithRetry(targets, t => t.Dst, invalid => Encode(src, invalid, duration, singleDecode, token), token);
 
         var results = new List<ScaledFile>();
 
@@ -58,19 +59,19 @@ sealed class VideoScaler
         return results;
     }
 
-    async Task Encode(FileInfo src, IReadOnlyList<ScaleTarget> targets, float? duration, bool singleDecode)
+    async Task Encode(FileInfo src, IReadOnlyList<ScaleTarget> targets, float? duration, bool singleDecode, CancellationToken token)
     {
         var videos = targets.Where(t => !t.Scale.IsPoster).ToList();
 
         if (singleDecode && videos.Count > 1)
         {
-            await ScaleVideos(src, videos);
+            await ScaleVideos(src, videos, token);
         }
         else
         {
             foreach (var target in videos)
             {
-                await ScaleVideo(src, target.Dst, target.Scale);
+                await ScaleVideo(src, target.Dst, target.Scale, token);
             }
         }
 
@@ -78,48 +79,48 @@ sealed class VideoScaler
 
         if (posters.Count > 0)
         {
-            await ScalePosters(src, posters, duration);
+            await ScalePosters(src, posters, duration, token);
         }
     }
 
-    static async Task ScaleVideo(FileInfo src, FileInfo dst, ScaleSpec scale)
+    static async Task ScaleVideo(FileInfo src, FileInfo dst, ScaleSpec scale, CancellationToken token)
     {
         await Cli
             .Wrap("ffmpeg")
             .WithArguments(GetFfmpegArgs(src.FullName, dst.FullName, scale))
-            .ExecuteWithErrorsAsync();
+            .ExecuteWithErrorsAsync(token);
     }
 
     // decode the source once and encode all scales from a single ffmpeg process (w/ the split filter).  tested on a
     // 1080p source: ~31% faster for a single video (27.5s -> 18.8s) and ~18% faster for a batch of 4, but all
     // encoders run at once so it uses more memory (1080p: ~4.5GB vs ~3.3GB, 4k: ~17.5GB vs ~10GB), which is why
     // it is only used for sources up to 1080p.
-    static async Task ScaleVideos(FileInfo src, IReadOnlyList<ScaleTarget> targets)
+    static async Task ScaleVideos(FileInfo src, IReadOnlyList<ScaleTarget> targets, CancellationToken token)
     {
         await Cli
             .Wrap("ffmpeg")
             .WithArguments(GetMultiOutputFfmpegArgs(src.FullName, targets))
-            .ExecuteWithErrorsAsync();
+            .ExecuteWithErrorsAsync(token);
     }
 
     // posters are produced by extracting a single (lossless) frame and then scaling that like a photo, rather than
     // running ffmpeg for each poster size.  this is faster and lets us use the same avif encoder as photos, which
     // gives noticeably better quality for the same size than encoding the poster w/ svt-av1.
-    async Task ScalePosters(FileInfo src, IReadOnlyList<ScaleTarget> posters, float? duration)
+    async Task ScalePosters(FileInfo src, IReadOnlyList<ScaleTarget> posters, float? duration, CancellationToken token)
     {
         var frame = $"{src.FullName}.poster.png";
 
         // use the duration already captured for the media file, only probe if it wasn't provided
-        duration ??= await _durationInspector.Inspect(src);
+        duration ??= await _durationInspector.Inspect(src, token);
 
         try
         {
             await Cli
                 .Wrap("ffmpeg")
                 .WithArguments(GetFrameExtractArgs(src.FullName, frame, duration > 2))
-                .ExecuteWithErrorsAsync();
+                .ExecuteWithErrorsAsync(token);
 
-            await AvifWriter.Write(frame, posters, AvifWriter.POSTER_QUALITY);
+            await AvifWriter.Write(frame, posters, AvifWriter.POSTER_QUALITY, token);
         }
         finally
         {

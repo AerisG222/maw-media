@@ -14,12 +14,17 @@ static class AvifWriter
     // for ~40-45% larger posters (~90-100KB more per 1080p video, all poster files combined)
     public const int POSTER_QUALITY = 62;
 
-    public static async Task Write(string src, IReadOnlyList<ScaleTarget> targets, int quality)
+    // how much of a jpeg to decode for the small sizes, at least.  compared by ssimulacra2 with decoding all of it,
+    // for one photo of a phone and three of a 45mp camera: nhd and qvg were within 0.9 of it, and 0.3 lower
+    // on average.  1280 was 2 lower
+    const int MIN_DECODED = 2560;
+
+    public static async Task Write(string src, IReadOnlyList<ScaleTarget> targets, int quality, CancellationToken token = default)
     {
         await Cli
             .Wrap("magick")
             .WithArguments(GetImageMagickArgs(src, targets, quality))
-            .ExecuteWithErrorsAsync();
+            .ExecuteWithErrorsAsync(token);
     }
 
     // https://usage.imagemagick.org/resize/
@@ -29,16 +34,31 @@ static class AvifWriter
     // once.  the source is kept in memory (mpr:orig) for the 'full' size, and a linear RGB copy (mpr:lin) is kept
     // for resizing, then each scale is resized / written from that copy inside its own parentheses.  output is
     // identical to running magick separately for each scale.
+    //
+    // -auto-orient: many phones store a photo as the sensor saw it, and note which way is up.  it has to be turned
+    // before it is scaled: it would show the right way up otherwise as well, as avif can say the same, but the
+    // boxes to fit in would be sideways too (a 'fill' thumbnail of 240x320), and so would the size recorded for it.
+    // nothing happens to one that is upright already.
     static IEnumerable<string> GetImageMagickArgs(string src, IReadOnlyList<ScaleTarget> targets, int quality)
     {
         var full = targets.Where(t => t.Scale.Width == int.MaxValue).ToList();
         var resized = targets.Where(t => t.Scale.Width != int.MaxValue).ToList();
 
-        List<string> args = [
-            "-respect-parentheses",
-            src,
-            "-write", "mpr:orig"
-        ];
+        List<string> args = ["-respect-parentheses"];
+
+        if (full.Count == 0)
+        {
+            args.AddRange(["-define", GetJpegSize(resized)]);
+        }
+
+        // the first, as an animated webp has many
+        args.AddRange([$"{src}[0]", "-auto-orient"]);
+
+        // a copy in memory, so only when there is a use for it
+        if (full.Count > 0)
+        {
+            args.AddRange(["-write", "mpr:orig"]);
+        }
 
         if (resized.Count > 0)
         {
@@ -87,6 +107,15 @@ static class AvifWriter
         args.Add("null:");
 
         return args;
+    }
+
+    // a jpeg can be decoded at a half, a quarter or an eighth of its size, which takes far less time and memory.
+    // ignored for anything else.  a square, as it goes by the photo as it is stored
+    static string GetJpegSize(IReadOnlyList<ScaleTarget> targets)
+    {
+        var size = Math.Max(MIN_DECODED, targets.Max(t => Math.Max(t.Scale.Width, t.Scale.Height)) * 2);
+
+        return $"jpeg:size={size}x{size}";
     }
 
     static IEnumerable<string> GetAvifArgs(string dst, int quality) => [
