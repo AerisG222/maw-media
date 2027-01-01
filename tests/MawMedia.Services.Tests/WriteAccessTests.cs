@@ -107,6 +107,9 @@ public class WriteAccessTests
         // by who has a claim on the work, which are programs rather than people: ProcessingTests
         "claim_processing_task", "complete_processing_task", "fail_processing_task", "note_processor", "renew_processing_claim",
 
+        // by the job that makes second copies, which is no person either: UploadArchiverTests
+        "set_upload_archived",
+
         // for admins, with no permission for it: ProcessingTests
         "retry_processing_tasks",
 

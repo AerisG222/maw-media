@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using MawMedia.Jobs;
+using MawMedia.Jobs.ArchiveUploads;
 using MawMedia.Jobs.Landmarks;
 using MawMedia.Jobs.LocationCorrection;
 using MawMedia.Jobs.ReverseGeocode;
@@ -15,6 +16,7 @@ using Microsoft.Extensions.Logging;
 // only serves requests, a deploy or restart of it never cuts a pass short, and
 // a job is turned on, off or paused with its timer.
 //
+//     MawMedia.Jobs archive-uploads        a second copy of what people upload, on aws
 //     MawMedia.Jobs landmarks              see docs/landmarks.md
 //     MawMedia.Jobs location-correction
 //     MawMedia.Jobs reverse-geocode        google's address and points of interest
@@ -50,7 +52,8 @@ builder.Services
     .AddJobRepositories()
     .AddLandmarkUpdater(builder.Configuration)
     .AddLocationFixer(builder.Configuration)
-    .AddReverseGeocodeUpdater(builder.Configuration);
+    .AddReverseGeocodeUpdater(builder.Configuration)
+    .AddUploadArchiver(builder.Configuration);
 
 // built but never started: a job is one pass, run below, not a hosted service
 using var host = builder.Build();

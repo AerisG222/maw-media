@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\MawMedia.Services\MawMedia.Services.csproj" />
+        <ProjectReference Include="..\MawMedia.Services.Abstractions\MawMedia.Services.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AWSSDK.S3" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Microsoft.Extensions.Hosting" />
+        <PackageReference Include="Microsoft.Extensions.Logging" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="MawMedia.Services.Tests" />
+    </ItemGroup>
+</Project>

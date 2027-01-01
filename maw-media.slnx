@@ -4,6 +4,7 @@
         <Project Path="src/MawMedia.Jobs/MawMedia.Jobs.csproj" />
         <Project Path="src/MawMedia.Jobs.Landmarks/MawMedia.Jobs.Landmarks.csproj" />
         <Project Path="src/MawMedia.Jobs.LocationCorrection/MawMedia.Jobs.LocationCorrection.csproj" />
+        <Project Path="src/MawMedia.Jobs.ArchiveUploads/MawMedia.Jobs.ArchiveUploads.csproj" />
         <Project Path="src/MawMedia.Jobs.ReverseGeocode/MawMedia.Jobs.ReverseGeocode.csproj" />
         <Project Path="src/MawMedia.Models/MawMedia.Models.csproj" />
         <Project Path="src/MawMedia.Processing/MawMedia.Processing.csproj" />

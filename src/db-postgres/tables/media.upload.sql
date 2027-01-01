@@ -141,6 +141,37 @@ BEGIN
 END
 $$;
 
+-- 2027-01-01 - begin - the second copy of each, outside the server
+-- archived is when it was made, and stays whatever becomes of the category or the photo, as the copy
+-- does.  archive_error is why it was not, the last time that was tried.  which ones it is for is up to
+-- views/media.upload_to_archive.sql
+ALTER TABLE media.upload
+    ADD COLUMN IF NOT EXISTS archived TIMESTAMPTZ;
+
+ALTER TABLE media.upload
+    ADD COLUMN IF NOT EXISTS archive_error TEXT;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'upload'
+            AND indexname = 'ix_media_upload$unarchived'
+    )
+    THEN
+        -- asked for every few minutes, and next to none of them
+        CREATE INDEX ix_media_upload$unarchived
+        ON media.upload(media_id)
+        WHERE archived IS NULL AND media_id IS NOT NULL;
+    END IF;
+END
+$$;
+-- 2027-01-01 - end - the second copy of each, outside the server
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON media.upload
 TO maw_media;

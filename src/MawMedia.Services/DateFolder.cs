@@ -9,7 +9,7 @@ namespace MawMedia.Services;
 // the day is read from the id, which begins with when it was made (uuid v7).  so a file is found by its id
 // alone, and never has to move.  in utc for that reason as well: a day that went by a time zone would be
 // another one if that were ever changed.  what is sent in the evening in america is under the day after
-static class DateFolder
+public static class DateFolder
 {
     public static string For(Guid id)
     {

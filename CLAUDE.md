@@ -13,7 +13,8 @@ maw-media-ai - here they are a read-mostly projection, not the system of record.
 | `src/MawMedia.Services/` | repositories (Dapper over `media.*` functions), file stores, upload, zip downloads |
 | `src/MawMedia.Services.Abstractions/`, `src/MawMedia.Models/` | interfaces and models shared across projects |
 | `src/MawMedia.Authorization/` | scope and static asset authorization handlers |
-| `src/MawMedia.Jobs/` | the background jobs, one pass per run: `landmarks`, `location-correction`, `reverse-geocode`. Its own image (`Containerfile.jobs`), run by systemd timers beside the api; `tools/jobs-dev-run.sh <job>` on dev |
+| `src/MawMedia.Jobs/` | the background jobs, one pass per run: `archive-uploads`, `landmarks`, `location-correction`, `reverse-geocode`. Its own image (`Containerfile.jobs`), run by systemd timers beside the api; `tools/jobs-dev-run.sh <job>` on dev |
+| `src/MawMedia.Jobs.ArchiveUploads/` | the archive-uploads pass: a second copy, on aws, of what people upload once it is published - see `docs/content-management.md` section 5.3 |
 | `src/MawMedia.Jobs.Landmarks/` | the landmarks pass: finds landmarks near photos from wikipedia / wikidata - see `docs/landmarks.md` |
 | `src/MawMedia.Jobs.LocationCorrection/` | the location-correction pass: fixes inaccurate gps locations |
 | `src/MawMedia.Jobs.ReverseGeocode/` | the reverse-geocode pass: google's address and points of interest for locations without them |

@@ -264,6 +264,8 @@ public class ProcessingRoutesTests
         var failure = Assert.Single(status.Failures, f => f.Id == task);
         Assert.Equal(("photo.jpg", 1, "no room"), (failure.FileName, failure.Stage, failure.Error));
 
+        Assert.True(status.Archive.Waiting >= status.Archive.Failed);
+
         Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync(root, Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await friend.PostAsJsonAsync(retry, new { }, JsonOptions, Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(root, Token)).StatusCode);

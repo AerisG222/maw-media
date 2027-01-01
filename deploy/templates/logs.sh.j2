@@ -20,6 +20,7 @@ declare -A matches=(
     [api]="CONTAINER_NAME={{ www_container_name }}"
     [db]="CONTAINER_NAME={{ pg_container_name }}"
     [pod]="UNIT={{ pod }}.service CONTAINER_NAME={{ www_container_name }} CONTAINER_NAME={{ pg_container_name }}"
+    [archive-uploads]="UNIT=maw-media-archive-uploads.service CONTAINER_NAME={{ container_archive_uploads }}"
     [landmarks]="UNIT=maw-media-landmarks.service CONTAINER_NAME={{ container_landmarks }}"
     [location-correction]="UNIT=maw-media-location-correction.service CONTAINER_NAME={{ container_location_correction }}"
     [reverse-geocode]="UNIT=maw-media-reverse-geocode.service CONTAINER_NAME={{ container_reverse_geocode }}"
@@ -28,7 +29,7 @@ declare -A matches=(
     [pg-maintenance]="UNIT=pg-maintenance.service"
     [rclone]="UNIT=rclone-archive.service CONTAINER_NAME={{ container_rclone }}"
 )
-groups_jobs="landmarks location-correction reverse-geocode"
+groups_jobs="archive-uploads landmarks location-correction reverse-geocode"
 groups_processors="upload-processor-quick upload-processor-heavy"
 groups_all="pod $groups_jobs $groups_processors pg-maintenance rclone"
 

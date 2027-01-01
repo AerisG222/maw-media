@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using MawMedia.Jobs.ArchiveUploads;
 using MawMedia.Jobs.Landmarks;
 using MawMedia.Jobs.LocationCorrection;
 using MawMedia.Jobs.ReverseGeocode;
@@ -16,6 +17,7 @@ internal sealed record Job(
 {
     static readonly Job[] All =
     [
+        new("archive-uploads", RunArchiveUploads),
         new("landmarks", RunLandmarks),
         new("location-correction", RunLocationCorrection),
         new("reverse-geocode", RunReverseGeocode)
@@ -28,6 +30,34 @@ internal sealed record Job(
         job = All.FirstOrDefault(j => j.Name == name);
 
         return job != null;
+    }
+
+    static async Task<int> RunArchiveUploads(IServiceProvider services, ILogger log, CancellationToken token)
+    {
+        var missing = services.GetRequiredService<IOptions<ArchiveConfig>>().Value.FindMissing().ToList();
+
+        if (missing.Count > 0)
+        {
+            log.LogError("archive-uploads has to be told where to, and with what key: set {Settings}.", string.Join(", ", missing.Select(m => $"Archive:{m}")));
+            return 1;
+        }
+
+        var pass = await services.GetRequiredService<IUploadArchiver>().RunAsync(token);
+
+        // every few minutes, and mostly with nothing to do
+        if (pass.Waiting > 0)
+        {
+            log.LogInformation(
+                "Archive pass: {Waiting} uploads waiting, {Archived} archived ({Megabytes} MB), {Failed} failed{Stopped}.",
+                pass.Waiting,
+                pass.Archived,
+                pass.Bytes / 1_000_000,
+                pass.Failed,
+                pass.StoppedBecause == null ? "" : $", stopped early: {pass.StoppedBecause}"
+            );
+        }
+
+        return pass.Failed > 0 ? 1 : 0;
     }
 
     static async Task<int> RunLandmarks(IServiceProvider services, ILogger log, CancellationToken token)

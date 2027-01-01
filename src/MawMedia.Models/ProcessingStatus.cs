@@ -7,7 +7,8 @@ namespace MawMedia.Models;
 public sealed record ProcessingStatus(
     IReadOnlyList<ProcessingStageStatus> Stages,
     IReadOnlyList<ProcessorStatus> Processors,
-    IReadOnlyList<ProcessingFailureDetail> Failures
+    IReadOnlyList<ProcessingFailureDetail> Failures,
+    ArchiveStatus Archive
 );
 
 public sealed record ProcessingStageStatus(
@@ -42,4 +43,16 @@ public sealed record ProcessingFailureDetail(
     string? Error,
     string? ClaimedBy,
     Instant? Finished
+);
+
+// second copies of what people uploaded, outside the server
+public sealed record ArchiveStatus(
+    long Waiting,
+    long Bytes,
+    long Failed,
+    string? Error,
+    Instant? Oldest,
+    bool IsLate,
+    long Archived,
+    Instant? LastArchived
 );

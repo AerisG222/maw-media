@@ -1,5 +1,12 @@
 {
     "profiles": {
+        "archive-uploads": {
+            "commandName": "Project",
+            "commandLineArgs": "archive-uploads",
+            "environmentVariables": {
+                "DOTNET_ENVIRONMENT": "Development"
+            }
+        },
         "landmarks": {
             "commandName": "Project",
             "commandLineArgs": "landmarks",

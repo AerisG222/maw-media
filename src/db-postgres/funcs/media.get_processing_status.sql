@@ -9,6 +9,10 @@
 --                5 minutes at the very most.  working_on: the stages it has claims in
 --   failures     given up on, the latest first.  200 at most: with that many it is not the files, and
 --                stages has how many there are.  media_id is null where there is nothing to show yet
+--   archive      second copies, of what is to have one (views/media.upload_to_archive.sql).  failed are
+--                those waiting that did not work the last time, and error is why one of them did not.
+--                is_late: something has waited for a day, when the job runs every few minutes, so it is
+--                not running, or is not getting anywhere
 --
 -- jsonb for the reason media.get_admin_summary gives.  the shape is MawMedia.Models.ProcessingStatus,
 -- which refuses to load if a key is missing.
@@ -129,6 +133,20 @@ BEGIN
                 ORDER BY t.finished DESC, t.id
                 LIMIT 200
             ) f
+        ),
+
+        'archive', (
+            SELECT jsonb_build_object(
+                'waiting', COUNT(1),
+                'bytes', COALESCE(SUM(a.file_size), 0),
+                'failed', COUNT(a.archive_error),
+                'error', MIN(a.archive_error),
+                'oldest', to_char(MIN(a.since) AT TIME ZONE 'UTC', _instant),
+                'is_late', COALESCE(MIN(a.since) < NOW() - INTERVAL '1 day', FALSE),
+                'archived', (SELECT COUNT(1) FROM media.upload up WHERE up.archived IS NOT NULL),
+                'last_archived', (SELECT to_char(MAX(up.archived) AT TIME ZONE 'UTC', _instant) FROM media.upload up)
+            )
+            FROM media.upload_to_archive a
         )
     );
 END;

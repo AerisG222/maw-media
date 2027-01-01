@@ -1,0 +1,9 @@
+[Unit]
+Description=Make a second copy of what people upload
+
+# until there is one, the server has the only copy.  a pass that is still going is left to it
+[Timer]
+OnCalendar=*:07/15
+
+[Install]
+WantedBy=timers.target

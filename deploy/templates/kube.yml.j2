@@ -78,7 +78,8 @@ spec:
           name: media-faces
         - mountPath: /media-place-covers:Z
           name: media-place-covers
-        - mountPath: /media-upload:Z
+        # z, as the job that makes second copies reads it too (maw-media-archive-uploads.service.j2)
+        - mountPath: /media-upload:z
           name: media-upload
 
   volumes:

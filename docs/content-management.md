@@ -1147,8 +1147,8 @@ browser / android --chunks--> api --> /media-upload + media.upload row
   copying, up to 20 GB. It also stays apart from everything `/assets` can serve: an original
   carries gps and more, and is only handed out by a route that checks who asks.
 - An upload nobody has added to for 7 days is removed, with what had arrived.
-- The archive (5.3) has the same folders, with the file under its own name, and a small json
-  file beside it saying who, when, and which category. So it makes sense without the database.
+- The archive (5.3) has the same folders, with the file under its own name, and `upload.json`
+  beside it saying who, when, and which category. So it makes sense without the database.
 - The old routes, `/upload`, stay until the Android app uses the new ones. They put files directly in
   the user's folder, by name, so the two do not meet. Production had none on 2026-12-31.
 
@@ -1421,14 +1421,24 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
   many changes. One still pending when the api stops is left to the nightly timer. So are
   comments, names of people and places, as before.
 - **Locations** need nothing: the existing jobs pick up new media.
-- **Archiving does need work, and faces later.** Both run on the desktop from the local asset tree,
-  including the originals, which the publisher never sends to the server. Uploaded
-  originals exist *only* on the server until a sync brings them down (5.1).
-  Until that sync runs, there is one copy of someone's photos, so it ships in the same
-  phase as uploading, not later.
-  It can be one more kind of task, `archive`, that only a processor with a folder for it takes: that
-  gives it the retries, and shows which originals have no second copy yet.
-  What it keeps can be another file than the sizes were made from, once RAW is taken (5.2).
+- **A second copy of originals**: **done**, and to be turned on (`deploy/README.md`). Uploaded originals exist only on
+  the server, as the publisher's never do. The job `archive-uploads` sends them to S3 Deep Archive, beside the
+  publisher's, every 15 minutes.
+  - **Straight from the server**, not by way of the desktop, which would leave one copy for as long as that is off. The
+    desktop can have them as well later, and will need them to scan for faces.
+  - **Only what is published**: approved if it had to be, and in a category that is no draft
+    (`views/media.upload_to_archive.sql`). What is never shown to anybody is not worth keeping twice, and Deep Archive
+    charges for 180 days at the least. The app tells the owner of a draft to keep their own copies until then. In a
+    category of the library that only admins see it counts as published, as those are meant to be that way. In one that
+    is shared by nothing but a view only link it does not, as that is still shown as a draft.
+  - **What was sent stays**, whatever becomes of the photo or its category. Nobody can take it back from here.
+  - **A job of its own, with a key of its own** that can only add, in one folder, and a rule on the bucket that refuses
+    to replace anything. The upload processors open files from strangers, so they do not get it. Versioning of the
+    bucket would have undone damage rather than prevented it, and kept every file the publisher sends again.
+  - A file is hashed again before it is sent, and one that is no longer what was uploaded is not.
+  - Admin, Processing says what has no second copy yet, and warns after a day.
+  - What is kept can be another file than the sizes were made from, once RAW is taken (5.2).
+- **Faces later**: that runs on the desktop, from the local asset tree, where uploaded originals are not (5.4).
 
 ### 5.4 Faces: deferred
 
@@ -1604,11 +1614,11 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
    admins uploads: what is uploaded for approval counting towards the 500 that may wait while it is
    no photo yet
 4. **done** - the app managing with sizes missing, and the screen for admins
-5. a second upload processor on the server, for videos and the largest sizes (**done**, and to be deployed with the
-   first), and `archive`, still to do
+5. **done**, and to be deployed - a second upload processor on the server, for videos and the largest sizes, and
+   second copies of originals (5.3)
 
-Not for anybody but admins until all five are done, as until then there is one copy of what they
-upload.
+Not for anybody but admins until all five are in production, and what 3 still has to do is done, as until then there is
+one copy of what they upload.
 
 ### Phase 3
 

@@ -282,6 +282,8 @@ erDiagram
         TEXT source_id "nullable, unique with user_id and source"
         JSONB source_metadata "nullable"
         UUID media_id FK "nullable, what was made of it"
+        TIMESTAMPTZ archived "nullable, when its second copy was made"
+        TEXT archive_error "nullable, why it has none"
         TIMESTAMPTZ created
         TIMESTAMPTZ modified
     }

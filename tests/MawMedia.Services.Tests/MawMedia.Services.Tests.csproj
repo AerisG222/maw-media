@@ -30,6 +30,7 @@
         <ProjectReference Include="..\..\src\MawMedia\MawMedia.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.Services\MawMedia.Services.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.Jobs.Landmarks\MawMedia.Jobs.Landmarks.csproj" />
+        <ProjectReference Include="..\..\src\MawMedia.Jobs.ArchiveUploads\MawMedia.Jobs.ArchiveUploads.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.Jobs.ReverseGeocode\MawMedia.Jobs.ReverseGeocode.csproj" />
         <ProjectReference Include="..\..\src\MawMedia.UploadProcessor\MawMedia.UploadProcessor.csproj" Aliases="UploadProcessor" />
     </ItemGroup>

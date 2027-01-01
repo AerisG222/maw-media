@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\MawMedia.Services\MawMedia.Services.csproj" />
+        <ProjectReference Include="..\MawMedia.Jobs.ArchiveUploads\MawMedia.Jobs.ArchiveUploads.csproj" />
         <ProjectReference Include="..\MawMedia.Jobs.Landmarks\MawMedia.Jobs.Landmarks.csproj" />
         <ProjectReference Include="..\MawMedia.Jobs.LocationCorrection\MawMedia.Jobs.LocationCorrection.csproj" />
         <ProjectReference Include="..\MawMedia.Jobs.ReverseGeocode\MawMedia.Jobs.ReverseGeocode.csproj" />

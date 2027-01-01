@@ -179,6 +179,12 @@
         src: maw-media-reverse-geocode.env.j2
         mode: "0600"
 
+    - name: Write Archive Uploads Env
+      ansible.builtin.template:
+        dest: "{{ file_archive_uploads_env }}"
+        src: maw-media-archive-uploads.env.j2
+        mode: "0600"
+
     - name: Write Upload Processor Env
       ansible.builtin.template:
         dest: "{{ file_upload_processor_env }}"
@@ -222,6 +228,8 @@
         - { "src": "pg-maintenance.timer.j2",    "dest": "pg-maintenance.timer" }
         - { "src": "rclone-archive.service.j2",  "dest": "rclone-archive.service" }
         - { "src": "rclone-archive.timer.j2",    "dest": "rclone-archive.timer" }
+        - { "src": "maw-media-archive-uploads.service.j2",     "dest": "maw-media-archive-uploads.service" }
+        - { "src": "maw-media-archive-uploads.timer.j2",       "dest": "maw-media-archive-uploads.timer" }
         - { "src": "maw-media-landmarks.service.j2",           "dest": "maw-media-landmarks.service" }
         - { "src": "maw-media-landmarks.timer.j2",             "dest": "maw-media-landmarks.timer" }
         - { "src": "maw-media-location-correction.service.j2", "dest": "maw-media-location-correction.service" }
@@ -253,6 +261,15 @@
         scope: user
         enabled: "{{ landmarks_enabled | bool }}"
         state: "{{ 'started' if landmarks_enabled | bool else 'stopped' }}"
+
+    # only where there is a key to send them with (vars/maw-media.yml)
+    - name: Enable or Disable Archive Uploads Systemd Timer
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+        name: "maw-media-archive-uploads.timer"
+        scope: user
+        enabled: "{{ archive_uploads_enabled | bool }}"
+        state: "{{ 'started' if archive_uploads_enabled | bool else 'stopped' }}"
 
     # only where they can sign in (vars/maw-media.yml).  restarted, which is what fetches the image that goes with
     # the api just deployed

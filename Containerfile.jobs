@@ -9,6 +9,7 @@ COPY Directory.Build.props .
 COPY Directory.Packages.props .
 COPY nuget.config .
 COPY src/MawMedia.Jobs/MawMedia.Jobs.csproj src/MawMedia.Jobs/
+COPY src/MawMedia.Jobs.ArchiveUploads/MawMedia.Jobs.ArchiveUploads.csproj src/MawMedia.Jobs.ArchiveUploads/
 COPY src/MawMedia.Jobs.Landmarks/MawMedia.Jobs.Landmarks.csproj src/MawMedia.Jobs.Landmarks/
 COPY src/MawMedia.Jobs.LocationCorrection/MawMedia.Jobs.LocationCorrection.csproj src/MawMedia.Jobs.LocationCorrection/
 COPY src/MawMedia.Jobs.ReverseGeocode/MawMedia.Jobs.ReverseGeocode.csproj src/MawMedia.Jobs.ReverseGeocode/

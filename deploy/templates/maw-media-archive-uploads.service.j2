@@ -1,0 +1,15 @@
+[Unit]
+Description=maw-media job to make a second copy of what people upload, on aws
+# postgres is reached through the pod - with the pod down there is nothing to do, and
+# this should not be what starts it
+After={{ pod }}.service
+Requisite={{ pod }}.service
+
+[Service]
+Type=oneshot
+# the most somebody can have uploaded, 50 GB, over a home line.  a pass that is cut short loses only the file it
+# was at
+TimeoutStartSec=24h
+# --restart no / --replace: see rclone-archive.service.j2.  the only container with the aws key, which comes in
+# through --env-file (see maw-media-archive-uploads.env.j2).  the uploads are read only, and :z as the api has them too
+ExecStart=podman run --rm --restart no --replace --authfile {{ podman_authfile }} --pull newer --pod {{ pod }} --name {{ container_archive_uploads }} --user 1654 --tmpfs /tmp --read-only --cap-drop all --security-opt no-new-privileges --env-file {{ file_archive_uploads_env }} --volume {{ dir_jobssecrets }}:/jobs-secrets:ro,Z --volume {{ dir_mediaupload }}:/media-upload:ro,z {{ img_maw_media_jobs }} archive-uploads

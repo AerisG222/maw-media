@@ -95,6 +95,7 @@ by the same workflow as the api. Each is a one shot container in the api's pod
 | ----- | ---- | ----- |
 | `maw-media-location-correction.timer` | every 15 minutes | everywhere |
 | `maw-media-reverse-geocode.timer` | daily, 02:12 | everywhere |
+| `maw-media-archive-uploads.timer` | every 15 minutes | where there is an aws key - prod, see below |
 | `maw-media-landmarks.timer` | hourly | where `landmarks_enabled` (vars/maw-media.yml) is true - prod |
 
 A deploy leaves each timer as the table says. Between deploys:
@@ -106,7 +107,7 @@ systemctl --user start maw-media-landmarks.service     # run a pass now
 ```
 
 `~/maw-media/scripts/logs.sh` shows one part's log, newest first: `api` (the
-default), `db`, `pod` (both, with the pod's start and stop), `landmarks`,
+default), `db`, `pod` (both, with the pod's start and stop), `archive-uploads`, `landmarks`,
 `location-correction`, `reverse-geocode`, `upload-processor-quick`, `upload-processor-heavy`,
 `pg-maintenance`, `rclone`, or the groups `jobs`, `upload-processors` and `all`. Anything after the name goes to journalctl - `-f` to
 follow, `--since today`, `-p warning`.
@@ -124,6 +125,81 @@ Reverse geocoding used to be the separate ReverseGeocode tool, which worked
 through the api with its own Auth0 client. A deploy removes its old
 `reverse-geocode` unit, timer and secrets, and of the `revgeo_*` vars only
 `revgeo_google_api_key` is still read.
+
+## Second copies of uploads
+
+`maw-media-archive-uploads.timer` sends the original of what people upload to S3 Deep Archive, once it is published
+(`src/MawMedia.Jobs.ArchiveUploads`, `docs/content-management.md` section 5.3). They go to `uploads/` in the bucket the
+publisher uses, which has its own by year. The job can only add to that folder, never read, replace or delete, so a
+stolen key can not touch what is there. It is installed everywhere, and runs where there is a key.
+
+To turn it on, which is for production only, as what is sent can not be taken back with this key:
+
+1. **Make the key.** In AWS, IAM, Users, create `maw-media-archive` without access to the console. Under Permissions,
+   "Create inline policy", JSON:
+
+   ```json
+   {
+       "Version": "2012-10-17",
+       "Statement": [
+           {
+               "Sid": "AddUploads",
+               "Effect": "Allow",
+               "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+               "Resource": "arn:aws:s3:::mikeandwan-us-assets/uploads/*"
+           }
+       ]
+   }
+   ```
+
+   Then under Security credentials, "Create access key", for an application outside AWS.
+2. **Refuse to overwrite.** In S3, the bucket, Permissions, "Bucket policy". If there is one already, add only what is
+   in `Statement` to it:
+
+   ```json
+   {
+       "Version": "2012-10-17",
+       "Statement": [
+           {
+               "Sid": "NeverReplaceUploads",
+               "Effect": "Deny",
+               "Principal": "*",
+               "Action": "s3:PutObject",
+               "Resource": "arn:aws:s3:::mikeandwan-us-assets/uploads/*",
+               "Condition": {
+                   "Null": { "s3:if-none-match": "true" },
+                   "Bool": { "s3:ObjectCreationOperation": "true" }
+               }
+           }
+       ]
+   }
+   ```
+
+   The second condition leaves out the steps of sending a large file in parts, which can not say it. The last of
+   them, which makes the file, can, and has to.
+3. **Clear away what was cut short.** In the bucket, Management, create a lifecycle rule for the prefix `uploads/` with
+   only "Delete expired object delete markers or incomplete multipart uploads", incomplete uploads after 7 days. Parts
+   of a file that never arrived whole are otherwise paid for and not shown.
+4. **Try it**, with the new key. The first has to work, and the second and third have to be refused, with
+   `PreconditionFailed` and `AccessDenied`. The little file stays, as this key can not delete it:
+
+   ```
+   read -rp 'key id: ' AWS_ACCESS_KEY_ID; read -rsp 'secret: ' AWS_SECRET_ACCESS_KEY; export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   echo test > /tmp/archive-test.txt
+   put() { aws s3api put-object --region <region> --bucket mikeandwan-us-assets --key uploads/test.txt --body /tmp/archive-test.txt "$@"; }
+   put --if-none-match '*'
+   put --if-none-match '*'
+   put
+   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   ```
+5. put `archive_aws_region` (the bucket's), `archive_aws_access_key_id` and `archive_aws_secret_access_key` in
+   `~/maw-media/prod/ansible/vars.yml`, and deploy
+
+Admin, Processing shows how many have no second copy yet, and warns when one has waited for a day.
+
+**Getting something back**: find it in `uploads/{user id}/{year}/{date}/{upload id}/`. `upload.json` beside each says who
+sent it, when, and for which category, and can be read at once. The original has to be restored first, in the S3
+console or with `aws s3api restore-object`, which takes up to two days. Use an account of your own, as the key can not.
 
 ## Upload processors
 
