@@ -106,7 +106,7 @@ static class AccessAnswers
             AccessOutcome.DeclinedBefore => (StatusCodes.Status409Conflict, "Some of these photos were declined for this category before. Whoever runs it can still approve them."),
             AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too many photos waiting for approval. Wait until some of those have been looked at."),
             AccessOutcome.InAnotherCategory => (StatusCodes.Status409Conflict, "Some of these photos are in another category, or waiting for one. A photo can only be in one."),
-            AccessOutcome.CopyIsThere => (StatusCodes.Status409Conflict, "That category has a copy of some of these photos already, or had one that was taken out of it."),
+            AccessOutcome.CopyIsThere => (StatusCodes.Status409Conflict, "That category has a copy of some of these photos already, or had one that was removed from it."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
         };
 

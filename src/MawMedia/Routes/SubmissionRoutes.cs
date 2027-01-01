@@ -59,7 +59,7 @@ public static class SubmissionRoutes
             .MapPost("/{id:guid}/media/remove", RemoveMedia)
             .WithName("category-remove-media")
             .WithSummary("Take Photos Out of a Category")
-            .WithDescription("Takes out your own photos, approved or not, or any that are in a category you run. The photos are kept")
+            .WithDescription("Removes your own photos, approved or not, or any that are in a category you run. The photos are kept")
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
