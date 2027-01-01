@@ -21,7 +21,17 @@ public sealed record Submission(
     bool CanDecide,
 
     // to withdraw
-    bool IsYours
+    bool IsYours,
+
+    // the original, when there is one that the caller may download
+    OriginalFile? Original
+);
+
+// as it was sent, and under the name it had.  FileName is for a program that can not read the one that
+// comes with the file
+public sealed record OriginalFile(
+    Guid UploadId,
+    string FileName
 );
 
 // what the caller may do in one category, and what is waiting there as far as they may know

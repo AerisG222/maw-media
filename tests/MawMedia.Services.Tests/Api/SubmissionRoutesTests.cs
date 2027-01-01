@@ -81,7 +81,7 @@ public class SubmissionRoutesTests
         // signed in, and not let in yet
         using var stranger = Client(s.PendingExternalId, ApiScopes.MediaWrite);
 
-        foreach (var path in (string[])["media", "media/remove", "submissions/approve", "submissions/decline"])
+        foreach (var path in (string[])["media", "media/remove", "media/move", "submissions/approve", "submissions/decline"])
         {
             var full = $"categories/{s.Category}/{path}";
 
@@ -95,6 +95,40 @@ public class SubmissionRoutesTests
         Assert.Equal(HttpStatusCode.BadRequest, await Send(owner, HttpMethod.Post, $"categories/{s.Category}/submissions/decline", new { mediaIds = s.Photos, reason = new string('a', SubmissionRoutes.MAX_REASON_LENGTH + 1) }));
         Assert.Equal(HttpStatusCode.BadRequest, await Send(owner, HttpMethod.Put, $"categories/{s.Category}/groups/{s.U.FriendGroup}/can-contribute", new { canContribute = true }));
         Assert.Equal(HttpStatusCode.NotFound, await Send(reader, HttpMethod.Get, $"categories/{Guid.CreateVersion7()}/submissions"));
+    }
+
+    [Fact]
+    public async Task AnOwnerMovesTheirPhotosToAnotherCategory()
+    {
+        var s = await Setup();
+        using var owner = Client(s.U.FriendExternalId, ApiScopes.MediaWrite);
+        using var reads = Client(s.U.FriendExternalId, ApiScopes.MediaRead);
+        var second = Guid.CreateVersion7();
+
+        await using (var conn = _fixture.SetupDataSource.CreateConnection())
+        {
+            await conn.ExecuteAsync(
+                "SELECT media.create_category(@friend, @second, @tag || ' second', '2027-07-04'); UPDATE media.media SET owner_id = @friend WHERE id = ANY(@photos);",
+                new { friend = s.U.Friend, second, tag = s.U.Tag, photos = s.Photos });
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await Send(owner, HttpMethod.Post, $"categories/{s.Category}/media", new { mediaIds = s.Photos }));
+
+        var move = $"categories/{s.Category}/media/move";
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(owner, HttpMethod.Post, move, new { mediaIds = s.Photos, categoryId = s.Category }));
+        Assert.Equal(HttpStatusCode.NotFound, await Send(owner, HttpMethod.Post, move, new { mediaIds = s.Photos, categoryId = Guid.CreateVersion7() }));
+
+        // only for the group the first one is shared with
+        Assert.Equal(HttpStatusCode.NoContent, await Send(owner, HttpMethod.Post, move, new { mediaIds = new[] { s.Photos[0] }, categoryId = second }));
+
+        await using (var conn = _fixture.SetupDataSource.CreateConnection())
+        {
+            await conn.ExecuteAsync("INSERT INTO media.media_group (media_id, group_id, created, created_by) VALUES (@photo, @group, NOW(), @friend);", new { photo = s.Photos[1], group = s.Group, friend = s.U.Friend });
+        }
+
+        Assert.Equal(HttpStatusCode.Conflict, await Send(owner, HttpMethod.Post, move, new { mediaIds = new[] { s.Photos[1] }, categoryId = second }));
+        Assert.Equal([s.Photos[0]], (await Get<Media[]>(reads, $"categories/{second}/media")).Select(m => m.Id));
     }
 
     sealed record Scene(Universe U, string GuestExternalId, string PendingExternalId, Guid Category, Guid Group, Guid[] Photos);

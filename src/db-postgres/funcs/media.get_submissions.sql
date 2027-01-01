@@ -2,6 +2,12 @@
 -- decides about, and those they added or that are theirs.  one row per file.
 --
 -- nobody else is told that anything is waiting, not even how much.
+--
+-- upload_id and file_name are the original, where there is one and the caller may have it: see
+-- media.get_uploads.
+-- 2026-12-31 - add upload_id and file_name to return
+DROP FUNCTION IF EXISTS media.get_submissions(UUID, UUID, BOOLEAN);
+
 CREATE OR REPLACE FUNCTION media.get_submissions
 (
     _user_id UUID,
@@ -28,9 +34,13 @@ RETURNS TABLE
     declined_at TIMESTAMPTZ,
     reason TEXT,
     can_decide BOOLEAN,
-    is_yours BOOLEAN
+    is_yours BOOLEAN,
+    upload_id UUID,
+    file_name TEXT
 )
 AS $$
+DECLARE
+    _is_admin BOOLEAN = media.get_is_admin(_user_id);
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM media.user u WHERE u.id = _user_id AND u.disabled_at IS NULL) THEN
         RETURN;
@@ -93,7 +103,9 @@ BEGIN
         p.declined_at,
         p.reason,
         p.can_decide,
-        p.is_yours
+        p.is_yours,
+        up.id,
+        up.file_name
     FROM photos p
     INNER JOIN media.category c
         ON c.id = p.category_id
@@ -102,6 +114,10 @@ BEGIN
     INNER JOIN media.media_detail md
         ON md.media_id = p.media_id
         AND (NOT _exclude_src_files OR md.file_scale <> 'src')
+    LEFT OUTER JOIN media.upload up
+        ON up.media_id = p.media_id
+        AND up.status = 'received'
+        AND (up.user_id = _user_id OR _is_admin OR (p.can_decide AND p.declined_at IS NULL))
     ORDER BY
         c.effective_date DESC,
         c.id,

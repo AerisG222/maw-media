@@ -1043,6 +1043,8 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
   they take out is left as declined, so that whoever added it is told.
 - Taking out the teaser puts the earliest unrestricted photo in its place, and the first
   photo in a category becomes its teaser, as a category without one is in no listing.
+- **Moving** one to another category takes deciding about both (5.1), and is for the owner's own
+  photos. An admin can move anybody's, and the library's.
 - A library photo cannot be taken out of its category: nobody could find it again.
   That waits for the trash (section 6).
 - Whoever added it can withdraw it at any time, approved or not (once approved only through
@@ -1058,6 +1060,7 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
 | `PUT /categories/{id}/groups/{groupId}/can-contribute` | let a group add photos, or stop |
 | `GET /categories/{id}/submissions` | whether you may add, and what is waiting there as far as you may know |
 | `POST /categories/{id}/media`, `POST /categories/{id}/media/remove` | add photos, or take them out or withdraw them |
+| `POST /categories/{id}/media/move` | put photos that are in it into another category instead |
 | `POST /categories/{id}/submissions/approve`, `/decline` | decide, for some groups only or with a reason |
 | `GET /submissions` | everything waiting for you, and what you added |
 | `GET /submissions/unfiled` | your own photos that are in no category: the beginning of the tray |
@@ -1151,7 +1154,10 @@ browser / android --chunks--> api --> /media-upload + media.upload row
   refuse accents, brackets, and so `IMG_1234 (1).jpg`. Only a path in front of it is dropped, and
   one with control characters, or over 255 characters, is refused.
 - Whoever uploaded it, whoever approves it, and admins see it, and downloading the original gives it
-  back under that name.
+  back under that name. Whoever approves it only until they have decided: the original says where it
+  was taken and more, and looking first is all they need it for. In the app that is a button while
+  looking closer at a photo that waits. The browser holds the whole file before saving it, so a very
+  large video shows nothing for a while.
 - The **slug**, which is in addresses and so seen by everybody, is made from it as the publisher
   does: `IMG_1234 (1).jpg` becomes `img-1234-1`. One with nothing left, such as a name in Chinese,
   gets when it was taken instead, or else `photo` or `video`. One already used in the category gets
@@ -1186,14 +1192,18 @@ What happens to one they have already:
 | it is | then |
 |---|---|
 | in this category | nothing, and it says so |
-| in no category yet | that one is added here *(with step 3)* |
-| in another category of theirs | it says which, and offers to **skip** it, **move** it here *(with step 3)*, or add a **copy** |
+| in no category | that one is added here |
+| in another category of theirs | it says which, and offers to **skip** it, **move** it here where they may, or add a **copy** |
 | in the trash (section 6) | it is offered back |
 | no longer theirs, or was refused or deleted for good | it is uploaded as if new |
 
 - **A move** keeps everything about it: comments, favorites, people, corrections. It takes being the
   one who decides for both categories, and is refused while the photo is restricted to a group the
-  new one is not shared with.
+  new one is not shared with. `media.move_category_media` does it, from the upload dialog and from
+  bulk edit.
+- The upload goes with its photo, so `media.upload.category_id` is where the photo is, or where it was
+  last. So a move, or adding one from no category, is refused where the other category has the same
+  file already, and also where that one was since taken out. Adding that one again is what to do then.
 - **A copy** is a photo of its own from then on, and nothing is sent twice. Its file is a hard link: a
   second name for the same bytes, which takes no time and no room, and stays when the first is
   deleted. It counts towards the quota again. It has the name, date and place of the first, but
@@ -1215,6 +1225,9 @@ How it is enforced (**done**):
 
 Not caught by this, and accepted for now:
 
+- **A file over 200 MB that was taken out of the category**, sent again to the same one: it is only known
+  to be the same once it has arrived, and is then called a duplicate, though the category does not show
+  it. It is among the photos in no category, to be added from there.
 - **The same picture in a different file**: edited, resized, sent through a chat, or turned from heic
   into jpeg, which iPhones may do while uploading from a browser. To be tried on one. Finding ones
   that *look* alike belongs with culling (section 6), where a person decides.
@@ -1547,9 +1560,10 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
    location for chunks first (maw-gateway, branch `upload-chunks`)
 3. the shared library, the list of work, and an upload processor on the server doing stages 1 to 3 (**done**, and to be
    deployed: `deploy/README.md`): thumbnails show soon after
-   uploading, and then photos can be looked at and videos play. Still to do, as there is a photo by then:
-   moving one to another category, whoever approves it seeing its original, and what is uploaded
-   for approval counting towards the 500 that may wait
+   uploading, and then photos can be looked at and videos play. Also **done**: moving a photo to
+   another category, and whoever approves it seeing its original. Still to do, before anybody but
+   admins uploads: what is uploaded for approval counting towards the 500 that may wait while it is
+   no photo yet
 4. the app managing with sizes missing, and the screen for admins
 5. the same program on another machine, for stage 4, and `archive`
 

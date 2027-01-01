@@ -41,7 +41,9 @@ public sealed record UploadMatch(
     string Answer,
     Guid? UploadId,
     Guid? CategoryId,
-    string? CategoryName
+    string? CategoryName,
+    Guid? MediaId,
+    bool CanMove
 );
 
 // Status as it is after a chunk: 'checking' once that was the last one

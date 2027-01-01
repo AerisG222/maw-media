@@ -129,6 +129,34 @@ public class UploadTests
     });
 
     [Fact]
+    public async Task SaysWhetherAPhotoCanBeMovedHereOrIsInNoCategory() => await Run(async (conn, u) =>
+    {
+        var other = await Category(conn, u.Admin);
+        var upload = await Received(conn, u.Admin, u.Category, _hash);
+
+        Assert.Equal(("elsewhere", null, false), await FindOne(other));
+
+        // as what an admin uploads to the library becomes the library's
+        await conn.ExecuteAsync("UPDATE media.upload SET media_id = @media WHERE id = @upload;", new { media = u.Spare.Id, upload });
+
+        Assert.Equal(("elsewhere", u.Spare.Id, true), await FindOne(other));
+        Assert.Equal(("here", u.Spare.Id, false), await FindOne(u.Category));
+
+        // not by somebody who decides about neither
+        await conn.ExecuteAsync("UPDATE media.upload SET user_id = @friend WHERE id = @upload;", new { friend = u.Friend, upload });
+        Assert.Equal(("elsewhere", u.Spare.Id, false), await FindOne(other, u.Friend));
+
+        await AsPostgres(conn, "UPDATE media.media SET owner_id = @friend WHERE id = @media; DELETE FROM media.category_media WHERE media_id = @media;", new { friend = u.Friend, media = u.Spare.Id });
+        Assert.Equal(("unfiled", u.Spare.Id, false), await FindOne(other, u.Friend));
+        Assert.Equal(("unfiled", u.Spare.Id, false), await FindOne(u.Category, u.Friend));
+
+        Task<(string, Guid?, bool)> FindOne(Guid category, Guid? user = null) =>
+            conn.QuerySingleAsync<(string, Guid?, bool)>(
+                "SELECT answer, media_id, can_move FROM media.find_uploads(@user, @category, @files::JSONB);",
+                new { user = user ?? u.Admin, category, files = JsonSerializer.Serialize(new[] { new { name = "any.jpg", size = 1, sha256 = Convert.ToHexString(_hash) } }) });
+    });
+
+    [Fact]
     public async Task NobodyElseCanTouchAnUpload() => await Run(async (conn, u) =>
     {
         var (_, id) = await Create(conn, u.Admin, u.Category, size: 10);

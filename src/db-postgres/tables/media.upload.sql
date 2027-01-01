@@ -123,6 +123,21 @@ BEGIN
         ON media.upload(status, modified)
         WHERE status IN ('uploading', 'checking');
     END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_indexes
+        WHERE schemaname = 'media'
+            AND tablename = 'upload'
+            AND indexname = 'ix_media_upload$media_id'
+    )
+    THEN
+        -- for the original of a photo, and to have it follow the photo to another category
+        CREATE INDEX ix_media_upload$media_id
+        ON media.upload(media_id)
+        WHERE media_id IS NOT NULL;
+    END IF;
 END
 $$;
 

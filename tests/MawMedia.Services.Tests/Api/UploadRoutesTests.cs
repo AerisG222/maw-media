@@ -213,6 +213,47 @@ public class UploadRoutesTests
         Assert.Equal(0, (await Get(client, partial.Id)).ReceivedBytes);
     }
 
+    // the file is somebody else's, in their folder
+    [Fact]
+    public async Task WhoeverDecidesAboutAPhotoCanLookAtItsOriginal()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+        using var client = Client(u.AdminExternalId, ApiScopes.MediaWrite);
+        using var friend = Client(u.FriendExternalId, ApiScopes.MediaWrite);
+        var photo = Guid.CreateVersion7();
+        var category = Guid.CreateVersion7();
+        var upload = await Send(client, u.Category, "IMG_1 (1).jpg", [1, 2, 3]);
+
+        await using (var conn = _fixture.SetupDataSource.CreateConnection())
+        {
+            await conn.ExecuteAsync(
+                """
+                INSERT INTO media.media (id, type_id, created, created_by, modified, modified_by, owner_id) VALUES (@photo, @type, NOW(), @admin, NOW(), @admin, @admin);
+                INSERT INTO media.file (id, media_id, type_id, scale_id, width, height, bytes, path)
+                VALUES (uuidv7(), @photo, @type, @scale, 320, 240, 1, '/assets/uploads/' || @photo || '/qvg-fill/photo.avif');
+                INSERT INTO media.category (id, name, slug, effective_date, created, created_by, modified, modified_by, owner_id)
+                VALUES (@category, @category, @category, '2001-01-01', NOW(), @friend, NOW(), @friend, @friend);
+                INSERT INTO media.category_group (category_id, group_id, created, created_by) VALUES (@category, media.ensure_personal_group(@friend), NOW(), @friend);
+                INSERT INTO media.category_submission (category_id, media_id, submitted_by, created) VALUES (@category, @photo, @admin, NOW());
+                UPDATE media.upload SET media_id = @photo, category_id = @category WHERE id = @upload;
+                """,
+                new { photo, type = Constants.TYPE_PHOTO, scale = Constants.SCALE_QVG_FILL, admin = u.Admin, friend = u.Friend, category, upload });
+        }
+
+        using var reads = Client(u.FriendExternalId, ApiScopes.MediaRead);
+        var waiting = await reads.GetFromJsonAsync<Submission[]>(new Uri("/api/v1/submissions", UriKind.Relative), JsonOptions, Token);
+
+        Assert.Equal(new OriginalFile(upload, "IMG_1 (1).jpg"), Assert.Single(waiting!).Original);
+
+        var original = await friend.GetAsync(Uri($"/{upload}/original"), Token);
+
+        Assert.Equal([1, 2, 3], await original.Content.ReadAsByteArrayAsync(Token));
+        Assert.Equal("IMG_1 (1).jpg", original.Content.Headers.ContentDisposition?.FileNameStar ?? original.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+
+        // to look at, and no more
+        Assert.Equal(HttpStatusCode.NotFound, (await friend.PostAsJsonAsync(Uri($"/{upload}/copy"), new { categoryId = category }, Token)).StatusCode);
+    }
+
     [Fact]
     public async Task WhatWasNeverFinishedIsDeleted()
     {

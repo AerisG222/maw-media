@@ -20,6 +20,9 @@ public interface ISubmissionRepository
     // for whoever added them, or runs the category
     Task<AccessOutcome> Remove(Guid userId, Guid categoryId, Guid[] mediaIds, CancellationToken token = default);
 
+    // from one category to another, for whoever decides about both
+    Task<AccessOutcome> Move(Guid userId, Guid categoryId, Guid[] mediaIds, Guid toCategoryId, CancellationToken token = default);
+
     // groupIds restricts them to some of the groups the category is shared with, or null does not
     Task<AccessOutcome> Approve(Guid userId, Guid categoryId, Guid[] mediaIds, Guid[]? groupIds, CancellationToken token = default);
     Task<AccessOutcome> Decline(Guid userId, Guid categoryId, Guid[] mediaIds, string? reason, CancellationToken token = default);

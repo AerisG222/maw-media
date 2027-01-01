@@ -99,7 +99,7 @@ public class WriteAccessTests
         "open_share_link",
 
         // adding photos to a category, and approving them: SubmissionTests
-        "add_category_media", "approve_category_media", "decline_category_media", "remove_category_media", "set_category_contribute",
+        "add_category_media", "approve_category_media", "decline_category_media", "move_category_media", "remove_category_media", "set_category_contribute",
 
         // files people send, by whose they are, and the api itself once they are here: UploadTests
         "create_upload", "delete_abandoned_uploads", "delete_upload", "finish_upload", "set_upload_progress",

@@ -24,6 +24,8 @@ sealed class SubmissionRecord
     public string? Reason { get; set; }
     public bool CanDecide { get; set; }
     public bool IsYours { get; set; }
+    public Guid? UploadId { get; set; }
+    public string? FileName { get; set; }
 }
 
 sealed class UnfiledMediaRecord

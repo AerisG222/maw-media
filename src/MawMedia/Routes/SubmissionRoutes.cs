@@ -63,6 +63,13 @@ public static class SubmissionRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
+            .MapPost("/{id:guid}/media/move", MoveMedia)
+            .WithName("category-move-media")
+            .WithSummary("Move Photos to Another Category")
+            .WithDescription("Moves your own photos from one category you run to another, with everything about them. An admin can move any")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
             .MapPost("/{id:guid}/submissions/approve", Approve)
             .WithName("category-approve-media")
             .WithSummary("Approve Photos")
@@ -144,6 +151,36 @@ public static class SubmissionRoutes
                 "Some of these photos belong to the site's library, and nobody could find them again.",
                 statusCode: StatusCodes.Status409Conflict)
             : SubmissionAnswer(outcome);
+    }
+
+    static async Task<Results<NoContent, ProblemHttpResult>> MoveMedia(
+        ISubmissionRepository repo,
+        ClaimsPrincipal user,
+        [FromRoute] Guid id,
+        [FromBody] MoveMediaRequest request,
+        CancellationToken token
+    )
+    {
+        if (Validate(request.MediaIds) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request.CategoryId == id)
+        {
+            return Invalid("Choose another category to move them to.");
+        }
+
+        var outcome = await repo.Move(Caller(user), id, request.MediaIds!, request.CategoryId, token);
+
+        return outcome switch
+        {
+            AccessOutcome.InUse => IsPlaceCover(),
+            AccessOutcome.UnknownGroup => TypedResults.Problem(
+                "Some of these photos are only for groups that the other category is not shared with. Share it with those groups first, or change who sees the photos.",
+                statusCode: StatusCodes.Status409Conflict),
+            _ => SubmissionAnswer(outcome)
+        };
     }
 
     static async Task<Results<NoContent, ProblemHttpResult>> Approve(

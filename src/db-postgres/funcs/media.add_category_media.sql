@@ -9,6 +9,7 @@
 --  20  one was declined before.  whoever runs the category can still approve it
 --  21  the caller would have more than 500 waiting
 --  24  one is in another category, or waiting for one
+--  26  this category has a copy of one already
 --
 -- only photos that are the caller's own: adding one shows it to people whoever it belongs to did
 -- not choose, so being able to see it, or even to edit it, is not enough.  the library's take an
@@ -29,10 +30,13 @@ AS $$
 DECLARE
     _mode TEXT;
     _is_admin BOOLEAN;
+    _is_free BOOLEAN;
     _publish BOOLEAN;
     _new UUID[];
     _status INTEGER;
 BEGIN
+    _is_free := media.reserve_uploads(_category_id, _media_ids);
+
     -- so that the same photo added twice at once, or while it is decided, is handled in turn
     PERFORM 1 FROM media.category c WHERE c.id = _category_id FOR NO KEY UPDATE;
 
@@ -66,6 +70,11 @@ BEGIN
     IF NOT media.reserve_media(_category_id, _media_ids) THEN
         RAISE NOTICE 'a photo for category % is in another, or waiting for it', _category_id;
         RETURN 24;
+    END IF;
+
+    IF NOT _is_free THEN
+        RAISE NOTICE 'category % has a copy of one of these', _category_id;
+        RETURN 26;
     END IF;
 
     _publish := _mode = 'publish' AND NOT COALESCE(_wait, FALSE);
@@ -140,6 +149,13 @@ BEGIN
         INSERT INTO media.category_submission (category_id, media_id, submitted_by, created)
         SELECT _category_id, n.id, _user_id, NOW()
         FROM UNNEST(_new) AS n(id);
+
+        -- as media.publish_media does
+        UPDATE media.upload up
+        SET category_id = _category_id,
+            modified = NOW()
+        WHERE up.media_id = ANY(_new)
+            AND up.category_id <> _category_id;
     END IF;
 
     INSERT INTO media.audit_event (user_id, action, subject_type, subject_id, detail)

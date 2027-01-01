@@ -10,6 +10,11 @@ public sealed record RemoveMediaRequest(
     Guid[]? MediaIds
 );
 
+public sealed record MoveMediaRequest(
+    Guid[]? MediaIds,
+    Guid CategoryId
+);
+
 // with Groups, only those of the groups the category is shared with see them
 public sealed record ApproveMediaRequest(
     Guid[]? MediaIds,

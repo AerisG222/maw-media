@@ -5,9 +5,10 @@
 --  10  one is the cover of a place, and this category hides where its photos were taken - see
 --      media.set_category_hide_locations
 --
--- called only by media.add_category_media and media.approve_category_media, which have checked
--- that the caller may, locked the category, and asked media.reserve_media.  they also see to
--- its teaser, once they know whether these are to be restricted.
+-- called only by media.add_category_media, media.approve_category_media and
+-- media.move_category_media, which have checked that the caller may, asked media.reserve_uploads,
+-- locked the category, and seen to the photos being in no other.  they also see to its teaser,
+-- once they know whether these are to be restricted.
 CREATE OR REPLACE FUNCTION media.publish_media
 (
     _user_id UUID,
@@ -69,6 +70,13 @@ BEGIN
     DELETE FROM media.category_submission s
     WHERE s.category_id = _category_id
         AND s.media_id = ANY(_media_ids);
+
+    -- the file is this category's now, which is what sending it again is compared with
+    UPDATE media.upload up
+    SET category_id = _category_id,
+        modified = NOW()
+    WHERE up.media_id = ANY(_media_ids)
+        AND up.category_id <> _category_id;
 
     -- clients that sync go by this
     UPDATE media.category c

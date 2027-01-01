@@ -8,6 +8,7 @@
 --   5  _group_ids is empty, or has a group the category is not shared with
 --  10  one is the cover of a place, which this category would hide the location of
 --  24  one is in another category, or waiting for one
+--  26  this category has a copy of one already
 --
 -- with _group_ids they are restricted to those groups in the same transaction, so that the rest
 -- of those who see the category never do see them.  null leaves them unrestricted; empty is
@@ -23,7 +24,10 @@ RETURNS INTEGER
 AS $$
 DECLARE
     _status INTEGER;
+    _is_free BOOLEAN;
 BEGIN
+    _is_free := media.reserve_uploads(_category_id, _media_ids);
+
     PERFORM 1 FROM media.category c WHERE c.id = _category_id FOR NO KEY UPDATE;
 
     IF NOT media.can_approve_media(_user_id, _category_id)
@@ -69,6 +73,11 @@ BEGIN
     IF NOT media.reserve_media(_category_id, _media_ids) THEN
         RAISE NOTICE 'a photo for category % is in another, or waiting for it', _category_id;
         RETURN 24;
+    END IF;
+
+    IF NOT _is_free THEN
+        RAISE NOTICE 'category % has a copy of one of these', _category_id;
+        RETURN 26;
     END IF;
 
     -- a block of its own, so that all of it is undone if they cannot be restricted

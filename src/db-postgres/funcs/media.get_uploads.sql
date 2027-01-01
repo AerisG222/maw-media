@@ -1,5 +1,8 @@
--- what somebody uploaded that nothing was made of yet, or one of them whatever became of it.  an
--- admin can have anybody's by its id.
+-- what somebody uploaded that nothing was made of yet, or one of them whatever became of it.
+--
+-- by its id an admin can have anybody's, and whoever decides about a category can have those of
+-- the photos waiting for it, to look at the original first.  not once they have decided: it says
+-- where the photo was taken and more, which the category may show to nobody.
 CREATE OR REPLACE FUNCTION media.get_uploads
 (
     _user_id UUID,
@@ -44,7 +47,19 @@ AS $$
         OR
         (
             up.id = _upload_id
-            AND (up.user_id = _user_id OR media.get_is_admin(_user_id))
+            AND
+            (
+                up.user_id = _user_id
+                OR media.get_is_admin(_user_id)
+                OR EXISTS
+                (
+                    SELECT 1
+                    FROM media.category_submission s
+                    WHERE s.media_id = up.media_id
+                        AND s.declined_at IS NULL
+                        AND media.can_approve_media(_user_id, s.category_id)
+                )
+            )
         )
     ORDER BY up.created DESC, up.id DESC;
 $$ LANGUAGE sql STABLE;

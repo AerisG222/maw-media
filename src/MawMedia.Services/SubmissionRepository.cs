@@ -69,6 +69,9 @@ public sealed class SubmissionRepository
     public async Task<AccessOutcome> Remove(Guid userId, Guid categoryId, Guid[] mediaIds, CancellationToken token = default) =>
         await Run("SELECT media.remove_category_media(@userId, @categoryId, @mediaIds);", new { userId, categoryId, mediaIds = Once(mediaIds) }, token);
 
+    public async Task<AccessOutcome> Move(Guid userId, Guid categoryId, Guid[] mediaIds, Guid toCategoryId, CancellationToken token = default) =>
+        await Run("SELECT media.move_category_media(@userId, @categoryId, @mediaIds, @toCategoryId);", new { userId, categoryId, mediaIds = Once(mediaIds), toCategoryId }, token);
+
     public async Task<AccessOutcome> Approve(Guid userId, Guid categoryId, Guid[] mediaIds, Guid[]? groupIds, CancellationToken token = default) =>
         await Run("SELECT media.approve_category_media(@userId, @categoryId, @mediaIds, @groupIds);", new { userId, categoryId, mediaIds = Once(mediaIds), groupIds }, token);
 
@@ -101,7 +104,8 @@ public sealed class SubmissionRepository
                     first.DeclinedAt,
                     first.Reason,
                     first.CanDecide,
-                    first.IsYours
+                    first.IsYours,
+                    first.UploadId is { } uploadId ? new OriginalFile(uploadId, first.FileName!) : null
                 );
             })
             .ToList();
