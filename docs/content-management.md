@@ -6,7 +6,7 @@ second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
 view only links, and joining from one (4.9). Phase 6 has begun, with one
-category for each photo, uploading (5.1), and processing what is uploaded up to full hd (5.2), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
+category for each photo, uploading (5.1), and processing what is uploaded (5.2), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
 Last updated: 2027-01-01
 
 Let people other than the primary admin create categories, upload photos and videos,
@@ -1079,8 +1079,8 @@ browser / android --chunks--> api --> /media-upload + media.upload row
               send results     |
                                |
         +----------------------+----------------------+
-  upload processor on the server            upload processor on another machine
-  always on, little memory                  when it is on: large photos and videos
+  upload processors on the server           upload processor on another machine
+  one for thumbnails, one for the rest      only if the server turns out too slow
 ```
 
 ### 5.1 Getting files in
@@ -1237,7 +1237,8 @@ Not caught by this, and accepted for now:
 
 ### 5.2 Processing
 
-The list of work, the routes to it, and the program that does the work are **done**. Stage 4 has nobody to do it yet.
+**Done**, and to be deployed: the list of work, the routes to it, the program that does the work, and two of it on the
+server, which between them do all stages.
 
 The api never processes anything itself. It keeps a list of work, and **upload processors** ask it
 for some: one program, `MawMedia.UploadProcessor`, in one image, that can run beside the api, on
@@ -1256,7 +1257,7 @@ later stage is handed out while one of an earlier stage is waiting that the proc
 Within a stage the tasks alternate between people, so that one adding 2,000 photos does not hold up
 another adding three.
 
-**What it takes**, measured on the desktop on 2026-12-31 with made-up files, a 48 megapixel photo
+**What the first stages take**, measured on the desktop on 2026-12-31 with made-up files, a 48 megapixel photo
 and a 4K video, and two threads for the photos:
 
 | | time | memory |
@@ -1265,15 +1266,39 @@ and a 4K video, and two threads for the photos:
 | thumbnail of a heic, which has to be decoded whole | 2.5 s | 790 MB |
 | `full-hd` of a jpeg, likewise | 0.5 s | 230 MB |
 | frame for the poster of a 4K video | 2.8 s | 230 MB |
-| `full` of a photo | 2.0 s | 1.6 GB |
 | 5 s of video at `nhd` | 2.7 s, on 32 threads | 1.0 GB |
-| a 4K video at `full`, by the publisher's notes | | 10 GB |
 
-So the server's processor does stages 1 to 3, in a container limited to 2 GB that is always running, and
-only stage 4 needs a large computer. A video plays without waiting for one. It takes one task at a
-time, and in stage 3 makes one size at a time: the publisher encodes several at once, which took it
-4.5 GB. The server will be slower than this. The memory is what to rely on; measure the rest there,
-stage 3 above all.
+**What stages 3 and 4 take**, measured there on 2027-01-01 in the container, with real photos and a real 4K video
+at 60 frames a second:
+
+| | cores | time | memory |
+|---|---|---|---|
+| play, a 4K video | 4 | 8 s for each second of it | 0.8 GB |
+| | 8 | 4 s | 0.9 GB |
+| the rest, a 4K video | 4 | 30 s for each second of it | 11.6 GB |
+| | 8 | 18 s | 11.7 GB |
+| | 16 | 8 to 15 s, by what is in it | 12.1 GB |
+| | 32 | 9 s | 11.9 GB |
+| the rest, a 4K video in 10 bit, as phones make for hdr | 8 | 20 s | 11.3 GB |
+| the rest, a photo of 12 megapixels | 4 | 11 s | 0.5 GB |
+| the rest, a photo of 48 megapixels, jpeg or heic | 4 | 25 s | 1.9 GB |
+| the rest, a photo of 200 megapixels | 4 | 47 s | 4.1 GB |
+
+The memory hardly depends on the cores or on how long a video is, so it is what to rely on. The time on the server is
+still to be measured. At the 4 core figure the longest 4K video there is, 7 minutes, would take under 5 hours for
+both stages. Few are 4K: 45 of 1,647.
+
+**So the server does all of it**, in two containers that are always running (`deploy/README.md`). It has 31 GB, of
+which 28 are free:
+
+| | stages | memory, at most | share of the cores when they are busy |
+|---|---|---|---|
+| quick | preview, view | 2 GB | half that of the site |
+| heavy | play, the rest | 16 GB | an eighth of it |
+
+Two, as each takes one task at a time, and a long video would hold up everybody's thumbnails for hours. Another
+machine can still take stages 3 and 4 as well, if the server turns out to be too slow: it is the same program.
+It makes one size of a video at a time in stage 3: the publisher encodes several at once, which took it 4.5 GB.
 
 The program itself, in its container with 2 GB and 4 threads, same day and desktop, fetching and sending included:
 
@@ -1283,7 +1308,7 @@ The program itself, in its container with 2 GB and 4 threads, same day and deskt
 | heic, avif, png or webp of about 50 megapixels | 6 s | 3 s | |
 | video of a phone, 1080p, 100 MB | 2 s | 1 s | 52 s |
 
-It never took more than 1.1 GB. That is with `magick` going on in a file once it has used 768 MB
+Up to there it never took more than 1.1 GB. That is with `magick` going on in a file once it has used 768 MB
 (`imagemagick-policy.xml`), which only the largest photos need.
 
 **Handing out work**
@@ -1294,11 +1319,10 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
   What it is for is an upload, but leave room for a photo of the library, which was never one:
   scanning for faces (5.4) will want those too.
 - **Processors ask; nothing calls them.** They need no open port, can be behind a home router, and
-  can be switched off at any time. The server's asks every few seconds and is always running, not on
-  a timer like the other jobs, or thumbnails would wait for it.
-- A processor says which stages it takes, and is only given those. The one on the server takes the
-  first three, and what is left waits for one that takes the fourth, while the app says the larger
-  sizes are still to come. Going by the memory each needs as well was dropped: it would have been a
+  can be switched off at any time. The server's ask every few seconds and are always running, not on
+  a timer like the other jobs, or thumbnails would wait for them.
+- A processor says which stages it takes, and is only given those. What nobody takes waits, while the app
+  says the larger sizes are still to come. Going by the memory each needs as well was dropped: it would have been a
   guess, and the stages already are what decides it.
 - **A claim is a lease** of a few minutes, which the processor renews as it goes. A computer that is
   switched off half way loses it, and somebody else gets the task. What it sends after that is
@@ -1361,7 +1385,10 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
 - Files go to `/assets/uploads/{media id}/{scale}/{slug}.avif`. Not year and category name as
   now, since both can be edited; and still ending in the slug, because category
   downloads name the files in the zip from it.
-- Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher.
+- Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher for now, and
+  will probably be wanted here later. There the NEF from the camera is what is backed up, and a DNG made from it, which
+  can be made again, is what the sizes are made from. So nothing here should assume that the file kept is the one that
+  is shown: `archive` (5.3) above all.
 
 **In the app**
 
@@ -1380,8 +1407,7 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
   it ask again about a category it has open.
 - **Done**: whoever uploaded sees how far each is. Admins have a screen, Admin > Processing, with what is waiting, what
   failed, to be tried again, and when each processor last asked for work (`media.processor`), or nobody would notice
-  that one had stopped. It warns when something waits that no processor still running would take, which is so
-  for stage 4 until there is one.
+  that one had stopped. It warns when something waits that no processor still running would take.
 
 ### 5.3 Afterwards
 
@@ -1398,6 +1424,7 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
   phase as uploading, not later.
   It can be one more kind of task, `archive`, that only a processor with a folder for it takes: that
   gives it the retries, and shows which originals have no second copy yet.
+  What it keeps can be another file than the sizes were made from, once RAW is taken (5.2).
 
 ### 5.4 Faces: deferred
 
@@ -1566,14 +1593,15 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 1. **done** - one category for each photo, enforced (5.1)
 2. **done** - uploading: chunks, `media.upload`, allowances, and how far each is. The gateway needs its
    location for chunks first (maw-gateway, branch `upload-chunks`)
-3. the shared library, the list of work, and an upload processor on the server doing stages 1 to 3 (**done**, and to be
+3. the shared library, the list of work, and the upload processor (**done**, and to be
    deployed: `deploy/README.md`): thumbnails show soon after
    uploading, and then photos can be looked at and videos play. Also **done**: moving a photo to
    another category, and whoever approves it seeing its original. Still to do, before anybody but
    admins uploads: what is uploaded for approval counting towards the 500 that may wait while it is
    no photo yet
 4. **done** - the app managing with sizes missing, and the screen for admins
-5. the same program on another machine, for stage 4, and `archive`
+5. a second upload processor on the server, for videos and the largest sizes (**done**, and to be deployed with the
+   first), and `archive`, still to do
 
 Not for anybody but admins until all five are done, as until then there is one copy of what they
 upload.
@@ -1636,7 +1664,8 @@ Settled:
   (5.1).
 - Imports come later; phase 6 leaves room for them (5.5).
 - Uploads are processed outside the api, on the server or elsewhere, thumbnails first
-  (5.2). The server has 2 GB for its own, which does all but the largest sizes.
+  (5.2). The server does all of it, with two processors: 2 GB for thumbnails, and up to 16 GB for videos and the
+  largest sizes.
 
 Still needed. The recommendation is what the plan above assumes.
 
@@ -1656,4 +1685,4 @@ To check, as none of these can be seen from the code:
   is safe either way once permissions exist, but it decides how `users:manage` is set up.
 - **Auth0 sign-in methods**: which are enabled, does anybody have a password there, and is
   anything linking accounts by email?
-- **The server**: free disk and cores. It has the 2 GB of memory that 5.2 needs.
+- **The server**: free disk and cores. It has the memory that 5.2 needs.

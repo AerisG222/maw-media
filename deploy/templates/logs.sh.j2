@@ -23,15 +23,17 @@ declare -A matches=(
     [landmarks]="UNIT=maw-media-landmarks.service CONTAINER_NAME={{ container_landmarks }}"
     [location-correction]="UNIT=maw-media-location-correction.service CONTAINER_NAME={{ container_location_correction }}"
     [reverse-geocode]="UNIT=maw-media-reverse-geocode.service CONTAINER_NAME={{ container_reverse_geocode }}"
-    [upload-processor]="UNIT=maw-media-upload-processor.service CONTAINER_NAME={{ container_upload_processor }}"
+    [upload-processor-quick]="UNIT=maw-media-upload-processor-quick.service CONTAINER_NAME={{ container_upload_processor_quick }}"
+    [upload-processor-heavy]="UNIT=maw-media-upload-processor-heavy.service CONTAINER_NAME={{ container_upload_processor_heavy }}"
     [pg-maintenance]="UNIT=pg-maintenance.service"
     [rclone]="UNIT=rclone-archive.service CONTAINER_NAME={{ container_rclone }}"
 )
 groups_jobs="landmarks location-correction reverse-geocode"
-groups_all="pod $groups_jobs upload-processor pg-maintenance rclone"
+groups_processors="upload-processor-quick upload-processor-heavy"
+groups_all="pod $groups_jobs $groups_processors pg-maintenance rclone"
 
 usage() {
-    echo "usage: logs.sh [api | db | pod | ${groups_jobs// / | } | upload-processor | pg-maintenance | rclone | jobs | all] [journalctl options]" >&2
+    echo "usage: logs.sh [api | db | pod | ${groups_jobs// / | } | ${groups_processors// / | } | pg-maintenance | rclone | jobs | upload-processors | all] [journalctl options]" >&2
     exit 2
 }
 
@@ -44,6 +46,7 @@ fi
 case "$what" in
     -h|--help|help) usage ;;
     jobs) names=$groups_jobs ;;
+    upload-processors) names=$groups_processors ;;
     all) names=$groups_all ;;
     *) [[ -v matches[$what] ]] || usage; names=$what ;;
 esac

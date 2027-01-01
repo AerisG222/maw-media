@@ -1,0 +1,14 @@
+{# what takes long: videos, and the sizes larger than full hd of everything.
+   memory: a 4k video took 12.1 GB, much the same on 4 cores as on 32, and a photo of 200 megapixels 4.1 GB
+   (docs/content-management.md, section 5.2).  it has that only while it is at one.  one that needs more fails, and
+   nothing else on the server does #}
+{% set processor = {
+    'name': 'heavy',
+    'description': 'makes videos and the larger sizes from uploads',
+    'container': container_upload_processor_heavy,
+    'stages': 'play,rest',
+    'memory': '16g',
+    'cpu_shares': 128,
+    'scratch': dir_uploadscratch_heavy,
+} %}
+{% include 'partials/upload-processor.service.j2' %}

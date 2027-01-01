@@ -1,0 +1,13 @@
+{# what somebody is waiting for: thumbnails, and photos large enough to look at.  on its own, as a processor does one
+   file at a time, and a long video would hold these up for hours.
+   memory: the most it took was 1.1 GB, for a 50 megapixel heic (docs/content-management.md, section 5.2) #}
+{% set processor = {
+    'name': 'quick',
+    'description': 'makes thumbnails and the like from uploads',
+    'container': container_upload_processor_quick,
+    'stages': 'preview,view',
+    'memory': '2g',
+    'cpu_shares': 512,
+    'scratch': dir_uploadscratch_quick,
+} %}
+{% include 'partials/upload-processor.service.j2' %}

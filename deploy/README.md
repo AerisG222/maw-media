@@ -107,8 +107,8 @@ systemctl --user start maw-media-landmarks.service     # run a pass now
 
 `~/maw-media/scripts/logs.sh` shows one part's log, newest first: `api` (the
 default), `db`, `pod` (both, with the pod's start and stop), `landmarks`,
-`location-correction`, `reverse-geocode`, `upload-processor`, `pg-maintenance`, `rclone`, or the
-groups `jobs` and `all`. Anything after the name goes to journalctl - `-f` to
+`location-correction`, `reverse-geocode`, `upload-processor-quick`, `upload-processor-heavy`,
+`pg-maintenance`, `rclone`, or the groups `jobs`, `upload-processors` and `all`. Anything after the name goes to journalctl - `-f` to
 follow, `--since today`, `-p warning`.
 
 `~/maw-media/scripts/clean-face-images.sh` lists the face crops whose face is no
@@ -125,22 +125,31 @@ through the api with its own Auth0 client. A deploy removes its old
 `reverse-geocode` unit, timer and secrets, and of the `revgeo_*` vars only
 `revgeo_google_api_key` is still read.
 
-## Upload processor
+## Upload processors
 
-`maw-media-upload-processor.service` makes thumbnails and the like from what people upload
-(`src/MawMedia.UploadProcessor`, `docs/content-management.md` section 5.2). It is always running, takes one file at a
-time in at most 2 GB, and asks the api for work through the gateway.
+Two containers make what the site shows from what people upload (`src/MawMedia.UploadProcessor`,
+`docs/content-management.md` section 5.2). They are the same image, always running, and ask the api for work through
+the gateway. There are two as each takes one file at a time, and a long video would hold up everybody's thumbnails.
 
-It is installed everywhere, and runs where it can sign in. To turn it on in an environment:
+| unit | makes | memory, at most |
+| ---- | ----- | --------------- |
+| `maw-media-upload-processor-quick` | thumbnails, and photos up to full hd | 2 GB |
+| `maw-media-upload-processor-heavy` | videos, and everything larger | 16 GB, and only while at a 4K video does it need most of that |
+
+The site and the database go first when the cores are busy (`--cpu-shares`).
+
+They are installed everywhere, and run where they can sign in. To turn them on in an environment:
 
 1. in Auth0, add the permission `media:process` to that environment's api, make a "Machine to Machine" application,
    and give it that permission and no other
 2. put its id and secret in `~/maw-media/<env>/ansible/vars.yml`, as `upload_processor_client_id` and
    `upload_processor_client_secret`
-3. deploy. `~/maw-media/scripts/logs.sh upload-processor` should end with `takes Preview, View, Play from ...`
+3. deploy. `~/maw-media/scripts/logs.sh upload-processors` should have `takes Preview, View from ...` and
+   `takes Play, Rest from ...`
 
-Without it uploads wait in the list of work, and nothing is lost. `systemctl --user stop maw-media-upload-processor`
-pauses it: it finishes the photo it is at, and gives back anything longer.
+Without them uploads wait in the list of work, and nothing is lost. `systemctl --user stop
+maw-media-upload-processor-heavy` pauses one: it finishes the photo it is at, and gives back anything longer, which
+is then begun again from the start.
 
 ## Upgrading Postgres
 

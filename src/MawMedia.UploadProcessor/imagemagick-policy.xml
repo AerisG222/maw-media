@@ -12,8 +12,8 @@
     <policy domain="coder" rights="none" pattern="*" />
     <policy domain="coder" rights="read | write" pattern="{JPEG,JPG,PNG,WEBP,HEIC,HEIF,AVIF,MPR,NULL}" />
 
-    <!-- beyond this much memory it goes on in a file, which is slower but works.  the container has 2 GB (deploy), of
-         which some is not counted here: what a heic is decoded into, and all that encoding an avif takes -->
+    <!-- beyond this much memory it goes on in a file, which is slower but works.  the smaller of the
+         containers has 2 GB (deploy), of which some is not counted here: what a heic is decoded into, and all that encoding an avif takes -->
     <policy domain="resource" name="memory" value="768MiB" />
     <policy domain="resource" name="map" value="768MiB" />
     <policy domain="resource" name="disk" value="16GiB" />

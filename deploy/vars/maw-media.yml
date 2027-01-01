@@ -24,8 +24,9 @@ container_rclone: rclone-archive
 container_landmarks: maw-media-landmarks
 container_location_correction: maw-media-location-correction
 container_reverse_geocode: maw-media-reverse-geocode
-container_upload_processor: maw-media-upload-processor
-# it runs where it has something to sign in with: a "machine to machine" application in auth0 with the permission
+container_upload_processor_quick: maw-media-upload-processor-quick
+container_upload_processor_heavy: maw-media-upload-processor-heavy
+# they run where they have something to sign in with: a "machine to machine" application in auth0 with the permission
 # media:process and no other, whose id and secret are upload_processor_client_id and upload_processor_client_secret
 # in that environment's vars.yml
 upload_processor_enabled: "{{ upload_processor_client_id | default('') | length > 0 }}"
@@ -96,8 +97,10 @@ dir_jobssecrets: "{{ dir_approot }}/jobs-secrets"
 # made from uploads, and the only part of media-assets the api can write to
 dir_mediaassetsuploads: "{{ dir_mediaassets }}/uploads"
 dir_mediaupload: "{{ dir_approot }}/media-upload"
-# the upload processor's: a copy of the upload it is working on, and what it makes of it
-dir_uploadscratch: "{{ dir_approot }}/upload-processor-scratch"
+# the upload processors': a copy of the upload each is working on, and what it makes of it.  never one for both, as
+# each clears out its own when it starts
+dir_uploadscratch_quick: "{{ dir_approot }}/upload-processor-scratch/quick"
+dir_uploadscratch_heavy: "{{ dir_approot }}/upload-processor-scratch/heavy"
 dir_rcloneconf: "{{ dir_approot }}/rclone-config"
 dir_rclonesecrets: "{{ dir_approot }}/rclone-secrets"
 dir_scripts: "{{ dir_approot }}/scripts"
