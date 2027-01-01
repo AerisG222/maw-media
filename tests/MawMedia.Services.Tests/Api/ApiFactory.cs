@@ -42,21 +42,15 @@ public class ApiFactory
 
     static readonly Lock _envLock = new();
 
-    readonly string _scratchDir;
-
     public ApiFactory(string connectionString)
     {
-        _scratchDir = Path.Combine(Path.GetTempPath(), $"maw-media-api-tests-{Guid.CreateVersion7()}");
-
-        var dataProtection = CreateDir("data-protection");
-
         lock (_envLock)
         {
             Set("Npgsql__ConnectionString", connectionString);
             Set("CorsOriginUrls__0", ORIGIN);
             Set("OAuth__Authority", "https://test-login.mikeandwan.us");
             Set("OAuth__Audience", AUDIENCE);
-            Set("DataProtection__Path", dataProtection);
+            Set("DataProtection__Path", SharedKeyRoot.Value);
             Set("Assets__RootDirectory", SharedAssetRoot.Value);
             Set("Faces__RootDirectory", SharedFaceRoot.Value);
             // a sibling of the asset root, never inside it - PlaceCoverStore refuses
@@ -72,8 +66,8 @@ public class ApiFactory
         }
     }
 
-    // the asset and cover roots are shared by every factory, unlike the per-test
-    // scratch directories above, and they have to be.
+    // the asset and cover roots are shared by every factory, as is every directory
+    // here by now, and they have to be.
     //
     // these settings reach the host as environment variables, which are global to
     // the process: with tests running 32 wide, one factory can overwrite
@@ -114,6 +108,11 @@ public class ApiFactory
     // between, taking the first upload with it, and the duplicate was accepted.
     // the test names its file with a fresh guid, so sharing cannot collide.
     static readonly Lazy<string> SharedUploadRoot = new(() => SharedDir("upload"));
+
+    // the keys for cookies and links were the last.  a host that had read another
+    // factory's variable did not start at all when that one's directory was deleted
+    // first.  any number of hosts can use the same keys.
+    static readonly Lazy<string> SharedKeyRoot = new(() => SharedDir("data-protection"));
 
     // where the test host keeps uploads, for a test that looks at what is left there
     public static string UploadRoot => SharedUploadRoot.Value;
@@ -214,24 +213,5 @@ public class ApiFactory
         });
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-
-        if (disposing && Directory.Exists(_scratchDir))
-        {
-            Directory.Delete(_scratchDir, true);
-        }
-    }
-
     static void Set(string key, string value) => Environment.SetEnvironmentVariable(key, value);
-
-    string CreateDir(string name)
-    {
-        var path = Path.Combine(_scratchDir, name);
-
-        Directory.CreateDirectory(path);
-
-        return path;
-    }
 }
