@@ -112,7 +112,7 @@ public static class CategorySharingRoutes
 
         return outcome == AccessOutcome.InUse
             ? TypedResults.Problem(
-                "One of these photos is the cover of a place, and only the library's photos can be. Choose another cover first.",
+                "Some of this media is the cover of a place, and only the library's can be. Choose another cover first.",
                 statusCode: StatusCodes.Status409Conflict)
             : Answer(outcome);
     }
@@ -129,7 +129,7 @@ public static class CategorySharingRoutes
 
         return outcome == AccessOutcome.InUse
             ? TypedResults.Problem(
-                "One of these photos is the cover of a place, which shows everybody where it was taken. Choose another cover first.",
+                "Some of this media is the cover of a place, which shows everybody where it was taken. Choose another cover first.",
                 statusCode: StatusCodes.Status409Conflict)
             : SharingAnswer(outcome);
     }

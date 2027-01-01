@@ -421,7 +421,7 @@ public static class CategoryRoutes
             CategoryTeaserOutcome.Ok =>
                 TypedResults.Ok(await repo.GetCategory(userId.Value, id, request.GetBaseUrl(), token)),
             CategoryTeaserOutcome.MediaRestricted =>
-                TypedResults.BadRequest("That photo is restricted to fewer groups than the category, so it cannot be the teaser everyone sees."),
+                TypedResults.BadRequest("That media is restricted to fewer groups than the category, so it cannot be the teaser everyone sees."),
             _ => TypedResults.NotFound()
         };
     }

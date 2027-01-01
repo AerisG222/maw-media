@@ -29,7 +29,7 @@ static class AccessAnswers
             AccessOutcome.Self => (StatusCodes.Status400BadRequest, "It is theirs, so they can always see it."),
             AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "Sharing with this group does not need to be asked for, or is not possible."),
             AccessOutcome.DuplicateName => (StatusCodes.Status409Conflict, "You already have a group with that name."),
-            AccessOutcome.InUse => (StatusCodes.Status409Conflict, "Some photos are restricted to this group, and would no longer be. Change those first."),
+            AccessOutcome.InUse => (StatusCodes.Status409Conflict, "Some media is restricted to this group, and would no longer be. Change that first."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
         };
 
@@ -99,14 +99,14 @@ static class AccessAnswers
 
         var (status, detail) = outcome switch
         {
-            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You can not add photos to this category."),
+            AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You can not add media to this category."),
             AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "Some of this no longer exists, has been dealt with already, or is not yours to change."),
-            AccessOutcome.Protected => (StatusCodes.Status409Conflict, "Some of these photos are the cover of a place, which everybody sees, so you can not choose which groups see them."),
+            AccessOutcome.Protected => (StatusCodes.Status409Conflict, "Some of this media is the cover of a place, which everybody sees, so you can not choose which groups see it."),
             AccessOutcome.UnknownGroup => (StatusCodes.Status400BadRequest, "Choose from the groups this category is shared with."),
-            AccessOutcome.DeclinedBefore => (StatusCodes.Status409Conflict, "Some of these photos were declined for this category before. Whoever runs it can still approve them."),
-            AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too many photos waiting for approval. Wait until some of those have been looked at."),
-            AccessOutcome.InAnotherCategory => (StatusCodes.Status409Conflict, "Some of these photos are in another category, or waiting for one. A photo can only be in one."),
-            AccessOutcome.CopyIsThere => (StatusCodes.Status409Conflict, "That category has a copy of some of these photos already, or had one that was removed from it."),
+            AccessOutcome.DeclinedBefore => (StatusCodes.Status409Conflict, "Some of this media was declined for this category before. Whoever runs it can still approve it."),
+            AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too much media waiting for approval. Wait until some of it has been looked at."),
+            AccessOutcome.InAnotherCategory => (StatusCodes.Status409Conflict, "Some of this media is in another category, or waiting for one. A photo or video can only be in one."),
+            AccessOutcome.CopyIsThere => (StatusCodes.Status409Conflict, "That category has a copy of some of this media already, or had one that was removed from it."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
         };
 

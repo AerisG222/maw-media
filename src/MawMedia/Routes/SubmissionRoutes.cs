@@ -148,7 +148,7 @@ public static class SubmissionRoutes
 
         return outcome == AccessOutcome.InUse
             ? TypedResults.Problem(
-                "Some of these photos belong to the site's library, and nobody could find them again.",
+                "Some of this media belongs to the site's library, and nobody could find it again.",
                 statusCode: StatusCodes.Status409Conflict)
             : SubmissionAnswer(outcome);
     }
@@ -177,7 +177,7 @@ public static class SubmissionRoutes
         {
             AccessOutcome.InUse => IsPlaceCover(),
             AccessOutcome.UnknownGroup => TypedResults.Problem(
-                "Some of these photos are only for groups that the other category is not shared with. Share it with those groups first, or change who sees the photos.",
+                "Some of this media is only for groups that the other category is not shared with. Share the category with those groups first, or change who sees the media.",
                 statusCode: StatusCodes.Status409Conflict),
             _ => SubmissionAnswer(outcome)
         };
@@ -224,14 +224,14 @@ public static class SubmissionRoutes
     static ProblemHttpResult? Validate(Guid[]? mediaIds) =>
         mediaIds switch
         {
-            not { Length: > 0 } => Invalid("At least one photo is required."),
-            { Length: > MAX_MEDIA } => Invalid($"At most {MAX_MEDIA} photos can be changed at once."),
+            not { Length: > 0 } => Invalid("At least one photo or video is required."),
+            { Length: > MAX_MEDIA } => Invalid($"At most {MAX_MEDIA} media items can be changed at once."),
             _ => null
         };
 
     static ProblemHttpResult IsPlaceCover() =>
         TypedResults.Problem(
-            "One of these photos is the cover of a place, which shows everybody where it was taken, and this category hides that. Choose another cover first.",
+            "Some of this media is the cover of a place, which shows everybody where it was taken, and this category hides that. Choose another cover first.",
             statusCode: StatusCodes.Status409Conflict);
 
     // nobody has the empty id, so somebody signed in and not let in yet is refused like a stranger
