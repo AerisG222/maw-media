@@ -550,7 +550,7 @@ public class SubmissionTests
         Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Friend, third, copy));
 
         Assert.Equal(AccessOutcome.Applied, await Move(conn, u.Friend, category, second, photo));
-        Assert.Equal([(upload, second), (copied, third)], await conn.QueryAsync<(Guid, Guid)>("SELECT id, category_id FROM media.upload WHERE id IN (@upload, @copied) ORDER BY id;", new { upload, copied }));
+        Assert.Equal([(upload, second), (copied, third)], await conn.QueryAsync<(Guid, Guid)>("SELECT id, category_id FROM media.upload WHERE id IN (@upload, @copied) ORDER BY id = @copied;", new { upload, copied }));
     });
 
     // see media.get_uploads for why not once it is approved
@@ -753,6 +753,7 @@ public class SubmissionTests
         "_offset" => "0",
         "_refresh_after" => "INTERVAL '1 day'",
         "_kind" => "'country'",
+        "_settings_version" => "1",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "say above what to ask with")
     };
 

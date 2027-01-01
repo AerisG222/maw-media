@@ -2,7 +2,8 @@ using NodaTime;
 
 namespace MawMedia.Models;
 
-// a file somebody sent, or is sending.  see tables/media.upload.sql for what each status means
+// a file somebody sent, or is sending.  see tables/media.upload.sql for what each status means,
+// and funcs/media.get_uploads.sql for Processing
 public sealed record Upload(
     Guid Id,
     Guid CategoryId,
@@ -13,7 +14,8 @@ public sealed record Upload(
     long FileSize,
     Instant? FileModified,
     long ReceivedBytes,
-    Instant Created
+    Instant Created,
+    string? Processing
 );
 
 // what somebody has uploaded, and what they still may.  AllowedBytes is null for those who are held

@@ -6,8 +6,8 @@ second sign-ins (3.10); and phase 3: a permission does what it says (3.4). So is
 owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4), what had to change before strangers
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
 view only links, and joining from one (4.9). Phase 6 has begun, with one
-category for each photo, and uploading (5.1), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
-Last updated: 2026-12-31
+category for each photo, uploading (5.1), and processing what is uploaded up to full hd (5.2), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
+Last updated: 2027-01-01
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
@@ -1302,7 +1302,7 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
   guess, and the stages already are what decides it.
 - **A claim is a lease** of a few minutes, which the processor renews as it goes. A computer that is
   switched off half way loses it, and somebody else gets the task. What it sends after that is
-  refused. After three attempts a task has failed, which admins are to see and be able to try again.
+  refused. After three attempts a task has failed, which admins see and can have tried again.
 - A processor says which version of the settings below it has, and is given nothing if it is not the
   api's, so that one left behind does not make different files.
 
@@ -1314,6 +1314,7 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
 | `GET /processing/claims/{id}/source` | the original, in parts if asked |
 | `PUT /processing/claims/{id}/files/{scale}?offset=` | one result, in chunks as in 5.1. `poster=true` for that of a video. Offset 0 starts it over |
 | `POST /processing/claims/{id}/renew`, `/complete`, `/fail` | |
+| `GET /processing`, `POST /processing/retry` | for admins: how it is going, and trying again what failed |
 
 - All but the first are about a **claim**, whose id is made anew each time a task is handed out. So
   nothing has to compare who is asking with who has it, and once it is over they all answer 410.
@@ -1369,11 +1370,18 @@ It never took more than 1.1 GB. That is with `magick` going on in a file once it
   `media.add_category_media` decides whether it shows at once or waits for approval, as for any other
   photo. If the category does not take it any more, it is still theirs, among those in no category.
 - What an admin uploads to a category of the library is the library's.
-- So every screen has to manage with sizes missing: show the largest there is, and for a video its
-  poster, with "still being prepared". Both the web app and the Android one need checking for this,
-  as everything published until now has always been complete.
-- Whoever uploaded sees how far each is. Admins have a screen with what is waiting, what failed, and
-  when each processor last asked for work, or nobody would notice that one had stopped.
+- **Done** in the web app: it manages with sizes missing, and shows the largest there is, and for a video its
+  poster, with "still being prepared". It goes by the files a photo or video has: `full` is made last, and
+  everything published has it (checked on 2027-01-01, all 174,892), so one without is not complete.
+  It asks again by itself, less and less often for what has waited long. A
+  category downloaded meanwhile has the largest size there is of each.
+- The Android app shows a photo in the largest size it has already, and the poster of a video until it is
+  played. Playing one that has no video yet does not say why it fails: still to do there. Nor does
+  it ask again about a category it has open.
+- **Done**: whoever uploaded sees how far each is. Admins have a screen, Admin > Processing, with what is waiting, what
+  failed, to be tried again, and when each processor last asked for work (`media.processor`), or nobody would notice
+  that one had stopped. It warns when something waits that no processor still running would take, which is so
+  for stage 4 until there is one.
 
 ### 5.3 Afterwards
 
@@ -1564,7 +1572,7 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
    another category, and whoever approves it seeing its original. Still to do, before anybody but
    admins uploads: what is uploaded for approval counting towards the 500 that may wait while it is
    no photo yet
-4. the app managing with sizes missing, and the screen for admins
+4. **done** - the app managing with sizes missing, and the screen for admins
 5. the same program on another machine, for stage 4, and `archive`
 
 Not for anybody but admins until all five are done, as until then there is one copy of what they

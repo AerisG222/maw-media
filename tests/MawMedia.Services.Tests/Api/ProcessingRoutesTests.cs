@@ -239,6 +239,40 @@ public class ProcessingRoutesTests
     }
 
     [Fact]
+    public async Task AdminsSeeWhoAskedAndHaveWhatFailedTriedAgain()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+        using var client = Processor();
+        using var admin = Client(u.AdminExternalId, $"{ApiScopes.StatsRead} {ApiFactory.QualifiedScope(ApiScopes.MediaWrite)}");
+        using var friend = Client(u.FriendExternalId, $"{ApiScopes.StatsRead} {ApiFactory.QualifiedScope(ApiScopes.MediaWrite)}");
+        var root = new Uri("/api/v1/processing", UriKind.Relative);
+        var retry = new Uri("/api/v1/processing/retry", UriKind.Relative);
+        var upload = await Upload(u, "photo.jpg", [1]);
+        var name = $"left behind {upload}";
+
+        // given nothing, and all the more to be noticed
+        await client.PostAsJsonAsync(Uri(""), new ProcessingRequest(name, [ProcessingStage.Rest], ScalePlan.SETTINGS_VERSION + 1), JsonOptions, Token);
+        await Claim(client, upload);
+
+        var task = await QuerySingle<Guid>("UPDATE media.processing_task SET status = 'failed', attempts = 3, error = 'no room', finished = NOW() WHERE upload_id = @upload RETURNING id;", new { upload });
+        var status = (await admin.GetFromJsonAsync<ProcessingStatus>(root, JsonOptions, Token))!;
+
+        Assert.Equal(4, status.Stages.Count);
+        Assert.Contains(status.Processors, p => p.Name == "test" && p.IsCurrent && !p.IsSilent);
+        var behind = Assert.Single(status.Processors, p => p.Name == name);
+        Assert.Equal((false, 4), (behind.IsCurrent, Assert.Single(behind.Stages)));
+        var failure = Assert.Single(status.Failures, f => f.Id == task);
+        Assert.Equal(("photo.jpg", 1, "no room"), (failure.FileName, failure.Stage, failure.Error));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.GetAsync(root, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await friend.PostAsJsonAsync(retry, new { }, JsonOptions, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(root, Token)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(retry, new { taskIds = new[] { task } }, JsonOptions, Token)).StatusCode);
+        Assert.Equal(ProcessingStage.Preview, (await Claim(client, upload)).Stage);
+    }
+
+    [Fact]
     public async Task ItTakesTheScopeAndTheScopeGivesNothingElse()
     {
         using var anonymous = Factory.CreateClient();

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MawMedia.Authorization.Claims;
 using MawMedia.Models;
+using MawMedia.Processing.Scale;
 using MawMedia.Routes.Extensions;
 using MawMedia.Services.Abstractions;
 using MawMedia.ViewModels;
@@ -17,6 +18,9 @@ public static class CategoryRoutes
 {
     const int SEARCH_LIMIT = 50;
     const string SCALE_FULL = "full";
+
+    // those that show all of a photo
+    static readonly List<string> _smallToLarge = [.. ScaleSpec.AllScales.Where(s => !s.IsCropToFill).Select(s => s.Code).Distinct()];
 
     public const int MAX_NAME_LENGTH = 200;
 
@@ -608,10 +612,23 @@ public static class CategoryRoutes
         var media = await repo.GetCategoryMedia(userId, string.Empty, categoryId, token);
 
         return media
-            .SelectMany(m => m.Files)
-            .Where(f => string.Equals(SCALE_FULL, f.Scale, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(m => BestFiles([.. m.Files]))
             .Select(f => f.Path)
             .ToArray();
+    }
+
+    // in full, or as large as there is while that is still being made: a smaller one is missed less
+    // than one that is not there, which nobody would be told.  none of a video that does not play yet
+    public static IEnumerable<MediaFile> BestFiles(IReadOnlyList<MediaFile> files)
+    {
+        var full = files.Where(f => string.Equals(SCALE_FULL, f.Scale, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        return full.Count > 0
+            ? full
+            : files
+                .Where(f => f.Type != "video-poster" && _smallToLarge.Contains(f.Scale))
+                .OrderByDescending(f => _smallToLarge.IndexOf(f.Scale))
+                .Take(1);
     }
 
     // a short, stable fingerprint of the set of files - order independent, so the

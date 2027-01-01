@@ -1,7 +1,11 @@
+using System.Security.Claims;
+using MawMedia.Authorization.Claims;
+using MawMedia.Models;
 using MawMedia.Processing.Scale;
 using MawMedia.Processing.Work;
 using MawMedia.Services;
 using MawMedia.Services.Abstractions;
+using MawMedia.ViewModels;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using static MawMedia.Routes.AccessAnswers;
@@ -15,6 +19,8 @@ namespace MawMedia.Routes;
 // they have: they are nobody the database knows, and can reach only the file of a task they hold.
 //
 // 410 for everything about a claim that is over, whatever ended it.  there is nothing left to do then
+//
+// how it is all going, and trying again what was given up on, are for admins
 public static class ProcessingRoutes
 {
     const int MAX_NAME_LENGTH = 100;
@@ -24,6 +30,20 @@ public static class ProcessingRoutes
 
     public static RouteGroupBuilder MapProcessingRoutes(this RouteGroupBuilder group)
     {
+        group
+            .MapGet("/", GetStatus)
+            .WithName("get-processing-status")
+            .WithSummary("How Processing Is Going")
+            .WithDescription("What is waiting at each stage, when each processor last asked for work, and what failed. Admin only.")
+            .RequireAuthorization(AuthorizationPolicies.StatsReader);
+
+        group
+            .MapPost("/retry", Retry)
+            .WithName("retry-processing-tasks")
+            .WithSummary("Try Again")
+            .WithDescription("Puts failed tasks back in the list of work: those given, or all without any. Admin only.")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
         group
             .MapPost("/claims", Claim)
             .WithName("claim-processing-task")
@@ -72,6 +92,26 @@ public static class ProcessingRoutes
         return group;
     }
 
+    static async Task<Results<Ok<ProcessingStatus>, ForbidHttpResult>> GetStatus(
+        IProcessingRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
+    ) =>
+        // the function decides who is an admin; null is its refusal
+        user.GetMediaUserId() is { } userId && await repo.GetStatus(userId, token) is { } status
+            ? TypedResults.Ok(status)
+            : TypedResults.Forbid();
+
+    static async Task<Results<NoContent, ForbidHttpResult>> Retry(
+        IProcessingRepository repo,
+        ClaimsPrincipal user,
+        [FromBody] RetryProcessingRequest request,
+        CancellationToken token
+    ) =>
+        user.GetMediaUserId() is { } userId && await repo.Retry(userId, request.TaskIds, token) == AccessOutcome.Applied
+            ? TypedResults.NoContent()
+            : TypedResults.Forbid();
+
     static async Task<Results<Ok<ProcessingClaim>, NoContent, ProblemHttpResult>> Claim(
         IProcessingRepository repo,
         [FromBody] ProcessingRequest request,
@@ -87,6 +127,8 @@ public static class ProcessingRoutes
         {
             return Invalid("Say which stages to hand out.");
         }
+
+        await repo.NoteProcessor(request, token);
 
         if (request.SettingsVersion != ScalePlan.SETTINGS_VERSION)
         {

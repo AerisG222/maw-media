@@ -99,6 +99,15 @@ erDiagram
         TIMESTAMPTZ finished "nullable"
     }
 
+    %% who asks for that work, and when they last did
+    processor {
+        TEXT name PK
+        SMALLINT[] stages
+        INTEGER settings_version
+        TIMESTAMPTZ created
+        TIMESTAMPTZ last_seen
+    }
+
     %% allow list narrowing the groups a category grants; no rows = follow category
     media_group {
         UUID media_id PK, FK "on delete cascade"
@@ -155,7 +164,7 @@ erDiagram
     classDef category_ref fill:#2e3f2a,stroke:#a3be8c,color:#eceff4,stroke-dasharray:5 3
     classDef people_ref fill:#4a2626,stroke:#bf616a,color:#eceff4,stroke-dasharray:5 3
     classDef place_ref fill:#4a3a1f,stroke:#ebcb8b,color:#eceff4,stroke-dasharray:5 3
-    class type,scale,media,file,upload,processing_task,media_group,comment,favorite media
+    class type,scale,media,file,upload,processing_task,processor,media_group,comment,favorite media
     class group,user access_ref
     class category,category_media,category_submission category_ref
     class face people_ref

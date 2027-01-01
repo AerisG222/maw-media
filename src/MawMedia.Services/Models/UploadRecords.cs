@@ -15,6 +15,7 @@ sealed record UploadRecord
     public Instant? FileModified { get; init; }
     public long ReceivedBytes { get; init; }
     public Instant Created { get; init; }
+    public string? Processing { get; init; }
 }
 
 sealed record UploadAllowanceRecord

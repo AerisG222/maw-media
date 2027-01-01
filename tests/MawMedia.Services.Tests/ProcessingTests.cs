@@ -253,6 +253,105 @@ public class ProcessingTests
         Assert.Null(await Fail(conn, claim));
     });
 
+    [Fact]
+    public async Task AdminsSeeHowItIsGoing() => await Run(async (conn, u) =>
+    {
+        // what else this database has, which is not this test's
+        await conn.ExecuteAsync("UPDATE media.processing_task SET status = 'done'; DELETE FROM media.processor;");
+
+        Assert.Equal("[]", (await Status()).GetProperty("failures").GetRawText());
+
+        // one waits, one is being done, and one failed for good
+        var failing = await Received(conn, u.Admin, u.Category);
+
+        for (var i = 0; i < 3; i++)
+        {
+            await Fail(conn, (await Claim(conn, 1))!.Value);
+            await RunOut(conn);
+        }
+
+        await Received(conn, u.Admin, u.Category);
+        var claim = (await Claim(conn, 1))!.Value;
+        await Received(conn, u.Admin, u.Category);
+
+        await Note(conn, "test", 7);
+        await Note(conn, "left behind", 6);
+
+        var status = await Status();
+        var stages = status.GetProperty("stages").EnumerateArray().ToList();
+
+        Assert.Equal([1, 2, 3, 4], stages.Select(s => s.GetProperty("stage").GetInt32()));
+        Assert.Equal((1, 0, 1, 1), (Count("waiting"), Count("retrying"), Count("claimed"), Count("failed")));
+        Assert.Equal(JsonValueKind.String, stages[0].GetProperty("oldest").ValueKind);
+        Assert.Equal(JsonValueKind.Null, stages[1].GetProperty("oldest").ValueKind);
+
+        var failure = Assert.Single(status.GetProperty("failures").EnumerateArray());
+
+        Assert.Equal(("IMG_1.jpg", "went wrong", "test"), (failure.GetProperty("file_name").GetString(), failure.GetProperty("error").GetString(), failure.GetProperty("claimed_by").GetString()));
+        Assert.Equal(JsonValueKind.Null, failure.GetProperty("media_id").ValueKind);
+
+        Assert.Equal(
+            [("left behind", false, "[]"), ("test", true, "[1]")],
+            status.GetProperty("processors").EnumerateArray().Select(p => (p.GetProperty("name").GetString()!, p.GetProperty("is_current").GetBoolean(), p.GetProperty("working_on").GetRawText())));
+
+        // whoever sent it is told as well
+        Assert.Equal("failed", await conn.ExecuteScalarAsync<string>("SELECT processing FROM media.get_uploads(@admin) WHERE id = @failing;", new { admin = u.Admin, failing }));
+
+        // and nobody else about any of it
+        Assert.Null(await conn.ExecuteScalarAsync<string?>("SELECT media.get_processing_status(@friend, 7);", new { friend = u.Friend }));
+
+        // one at a long video does not ask, and is not gone
+        await conn.ExecuteAsync("UPDATE media.processor SET last_seen = NOW() - INTERVAL '1 hour';");
+        Assert.All((await Status()).GetProperty("processors").EnumerateArray(), p => Assert.True(p.GetProperty("is_silent").GetBoolean()));
+        Assert.True(await Renew(conn, claim));
+        Assert.Equal(["test"], await conn.QueryAsync<string>("SELECT name FROM media.processor WHERE last_seen = NOW();"));
+
+        // one not seen for long is forgotten when another asks
+        await conn.ExecuteAsync("UPDATE media.processor SET last_seen = NOW() - INTERVAL '31 days';");
+        await Note(conn, "test", 7);
+        Assert.Equal(["test"], await conn.QueryAsync<string>("SELECT name FROM media.processor;"));
+
+        int Count(string what) => stages[0].GetProperty(what).GetInt32();
+
+        async Task<JsonElement> Status() => JsonSerializer.Deserialize<JsonElement>(
+            (await conn.ExecuteScalarAsync<string>("SELECT media.get_processing_status(@admin, 7);", new { admin = u.Admin }))!);
+
+        static Task Note(NpgsqlConnection conn, string name, int version) =>
+            conn.ExecuteAsync("SELECT media.note_processor(@name, ARRAY[1, 2]::SMALLINT[], @version);", new { name, version });
+    });
+
+    [Fact]
+    public async Task AdminsCanHaveWhatFailedTriedAgain() => await Run(async (conn, u) =>
+    {
+        await conn.ExecuteAsync("UPDATE media.processing_task SET status = 'done';");
+
+        var tasks = new List<Guid>();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var upload = await Received(conn, u.Admin, u.Category);
+            tasks.Add(await conn.ExecuteScalarAsync<Guid>("UPDATE media.processing_task SET status = 'failed', attempts = 3, finished = NOW() WHERE upload_id = @upload RETURNING id;", new { upload }));
+        }
+
+        Assert.Equal(1, await Retry(u.Friend, null));
+        Assert.Null(await Claim(conn, _all));
+
+        // the one asked for, and as often as if it were new
+        Assert.Equal(0, await Retry(u.Admin, [tasks[1]]));
+        Assert.Equal("waiting", await Fail(conn, (await Claim(conn, _all))!.Value));
+        await RunOut(conn);
+        Assert.NotNull(await Claim(conn, _all));
+        Assert.Null(await Claim(conn, _all));
+
+        // the rest, and not the one somebody is at
+        Assert.Equal(0, await Retry(u.Admin, null));
+        Assert.NotNull(await Claim(conn, _all));
+        Assert.Null(await Claim(conn, _all));
+
+        Task<int> Retry(Guid user, Guid[]? ids) =>
+            conn.ExecuteScalarAsync<int>("SELECT media.retry_processing_tasks(@user, @ids);", new { user, ids });
+    });
+
     // ------------------------------------------------------------------ helpers
 
     // as if it had been sent.  only admins can for now, and these are about what comes after

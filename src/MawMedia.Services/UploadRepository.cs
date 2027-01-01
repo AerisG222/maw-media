@@ -226,5 +226,5 @@ public sealed class UploadRepository
     }
 
     static Upload Build(UploadRecord r) =>
-        new(r.Id, r.CategoryId, r.CategoryName, r.Status, r.Reason, r.FileName, r.FileSize, r.FileModified, r.ReceivedBytes, r.Created);
+        new(r.Id, r.CategoryId, r.CategoryName, r.Status, r.Reason, r.FileName, r.FileSize, r.FileModified, r.ReceivedBytes, r.Created, r.Processing);
 }

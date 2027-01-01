@@ -3,6 +3,12 @@
 -- by its id an admin can have anybody's, and whoever decides about a category can have those of
 -- the photos waiting for it, to look at the original first.  not once they have decided: it says
 -- where the photo was taken and more, which the category may show to nobody.
+--
+-- processing is how the first of the work on it stands, which makes it show: a status of
+-- media.processing_task, or null before it is all here.
+-- 2027-01-01 - add processing to return
+DROP FUNCTION IF EXISTS media.get_uploads(UUID, UUID);
+
 CREATE OR REPLACE FUNCTION media.get_uploads
 (
     _user_id UUID,
@@ -20,7 +26,8 @@ RETURNS TABLE
     file_size BIGINT,
     file_modified TIMESTAMPTZ,
     received_bytes BIGINT,
-    created TIMESTAMPTZ
+    created TIMESTAMPTZ,
+    processing TEXT
 )
 AS $$
     SELECT
@@ -34,10 +41,14 @@ AS $$
         up.file_size,
         up.file_modified,
         up.received_bytes,
-        up.created
+        up.created,
+        t.status
     FROM media.upload up
     INNER JOIN media.category c
         ON c.id = up.category_id
+    LEFT OUTER JOIN media.processing_task t
+        ON t.upload_id = up.id
+        AND t.stage = 1
     WHERE
         (
             _upload_id IS NULL

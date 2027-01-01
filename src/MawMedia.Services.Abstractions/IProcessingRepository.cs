@@ -1,3 +1,4 @@
+using MawMedia.Models;
 using MawMedia.Processing.Work;
 
 namespace MawMedia.Services.Abstractions;
@@ -10,6 +11,9 @@ public interface IProcessingRepository
 {
     // whether there is room on the disk for that much more
     bool HasRoomFor(long bytes);
+
+    // that it asked, which admins see.  also of one that is to be given nothing
+    Task NoteProcessor(ProcessingRequest request, CancellationToken token = default);
 
     // null when there is nothing for it to do
     Task<ProcessingClaim?> Claim(string processor, IReadOnlyList<ProcessingStage> stages, CancellationToken token = default);
@@ -26,6 +30,12 @@ public interface IProcessingRepository
     Task<(ProcessingOutcome Outcome, string? Problem)> Complete(Guid claimId, ProcessingResult result, CancellationToken token = default);
 
     Task<bool> Fail(Guid claimId, ProcessingFailure failure, CancellationToken token = default);
+
+    // null for anybody but an admin
+    Task<ProcessingStatus?> GetStatus(Guid userId, CancellationToken token = default);
+
+    // what was given up on.  all of it without ids
+    Task<AccessOutcome> Retry(Guid userId, IReadOnlyList<Guid>? taskIds, CancellationToken token = default);
 }
 
 public enum ProcessingOutcome

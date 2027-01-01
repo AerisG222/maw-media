@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MawMedia.Models;
 using MawMedia.Processing;
 using MawMedia.Processing.Metadata;
 using MawMedia.Processing.Scale;
@@ -7,6 +8,8 @@ using MawMedia.Processing.Work;
 using MawMedia.Services.Abstractions;
 using MawMedia.Services.Models;
 using Microsoft.Extensions.Logging;
+using NodaTime;
+using NodaTime.Serialization.SystemTextJson;
 using Npgsql;
 
 namespace MawMedia.Services;
@@ -18,6 +21,14 @@ public sealed partial class ProcessingRepository
     static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
     const int MAX_ATTEMPTS = 3;
+
+    // how media.get_processing_status writes its json, as strict as StatRepository's for its own
+    static readonly JsonSerializerOptions _statusJson = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    }.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
 
     readonly ProcessingStore _store;
     readonly UploadStore _uploads;
@@ -42,13 +53,23 @@ public sealed partial class ProcessingRepository
 
     public bool HasRoomFor(long bytes) => _store.HasRoomFor(bytes);
 
+    public Task NoteProcessor(ProcessingRequest request, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return Execute(
+            "SELECT media.note_processor(@name, @stages, @version);",
+            new { name = request.Processor, stages = ToNumbers(request.Stages), version = request.SettingsVersion },
+            token);
+    }
+
     public async Task<ProcessingClaim?> Claim(string processor, IReadOnlyList<ProcessingStage> stages, CancellationToken token = default)
     {
         var claimId = Guid.CreateVersion7();
 
         var claimed = await ExecuteScalarInTransaction<bool>(
             "SELECT media.claim_processing_task(@claimId, @processor, @stages, @lease, @maxAttempts);",
-            new { claimId, processor, stages = stages.Select(s => (short)s).ToArray(), lease = Lease, maxAttempts = MAX_ATTEMPTS },
+            new { claimId, processor, stages = ToNumbers(stages), lease = Lease, maxAttempts = MAX_ATTEMPTS },
             token);
 
         // thrown away between the two, if there is no record
@@ -137,7 +158,7 @@ public sealed partial class ProcessingRepository
                             height = f.Height,
                             bytes = f.Bytes
                         })),
-                    nextStages = GetNextStages(result).Select(s => (short)s).ToArray()
+                    nextStages = ToNumbers(GetNextStages(result))
                 },
                 // all of it or none, whatever becomes of whoever asked
                 CancellationToken.None);
@@ -188,6 +209,22 @@ public sealed partial class ProcessingRepository
 
         return status != null;
     }
+
+    public async Task<ProcessingStatus?> GetStatus(Guid userId, CancellationToken token = default) =>
+        await ExecuteScalar<string>(
+            "SELECT media.get_processing_status(@userId, @version);",
+            new { userId, version = ScalePlan.SETTINGS_VERSION },
+            token) is { } json
+            ? JsonSerializer.Deserialize<ProcessingStatus>(json, _statusJson)
+            : null;
+
+    public async Task<AccessOutcome> Retry(Guid userId, IReadOnlyList<Guid>? taskIds, CancellationToken token = default) =>
+        (AccessOutcome)await ExecuteScalarInTransaction<int>(
+            "SELECT media.retry_processing_tasks(@userId, @taskIds);",
+            new { userId, taskIds = taskIds?.ToArray() },
+            token);
+
+    static short[] ToNumbers(IEnumerable<ProcessingStage> stages) => [.. stages.Select(s => (short)s)];
 
     // it has to be all that the stage is for, and nothing else, as nobody else will make what is missing
     string? FindProblem(Guid claimId, ProcessingClaimRecord record, ProcessingResult result)

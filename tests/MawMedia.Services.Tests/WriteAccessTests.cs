@@ -105,7 +105,10 @@ public class WriteAccessTests
         "create_upload", "delete_abandoned_uploads", "delete_upload", "finish_upload", "set_upload_progress",
 
         // by who has a claim on the work, which are programs rather than people: ProcessingTests
-        "claim_processing_task", "complete_processing_task", "fail_processing_task", "renew_processing_claim",
+        "claim_processing_task", "complete_processing_task", "fail_processing_task", "note_processor", "renew_processing_claim",
+
+        // for admins, with no permission for it: ProcessingTests
+        "retry_processing_tasks",
 
         // called only by other functions
         "assign_location_place", "close_group_invitations", "ensure_category_teaser", "ensure_personal_group", "let_in", "mark_access_changed", "publish_media", "resolve_place", "use_sign_in_token"

@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Net;
 using Dapper;
 using MawMedia;
+using MawMedia.Models;
+using MawMedia.Routes;
 using MawMedia.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -61,6 +63,28 @@ public class CategoryDownloadTests
             new { category = s.Category, media = s.Media[1] });
 
         Assert.Equal(["m0.avif"], await Entries(await client.GetAsync(Download(s), token), token));
+    }
+
+    // whoever downloads would not notice one that is left out
+    [Fact]
+    public async Task OneWithSizesStillToComeIsThereAsLargeAsItIs()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var s = await CreateSubject(2);
+
+        using var client = Client(s.ExternalId, ApiScopes.MediaRead);
+
+        await Sql("UPDATE media.file SET scale_id = (SELECT id FROM media.scale WHERE code = 'nhd') WHERE media_id = @media;", new { media = s.Media[1] });
+
+        Assert.Equal(["m0.avif", "m1.avif"], await Entries(await client.GetAsync(Download(s), token), token));
+
+        Assert.Equal(["photo/full-hd"], Best("photo/qvg-fill", "photo/full-hd", "photo/nhd"));
+        Assert.Equal(["photo/full"], Best("photo/5k", "photo/full", "photo/nhd"));
+        Assert.Equal(["video/nhd"], Best("video-poster/full-hd", "video/qvg", "video/nhd"));
+        Assert.Equal([], Best("video-poster/nhd", "video-poster/full-hd"));
+
+        static IEnumerable<string> Best(params string[] files) =>
+            CategoryRoutes.BestFiles([.. files.Select(f => new MediaFile(Guid.Empty, f.Split('/')[1], f.Split('/')[0], f))]).Select(f => f.Path);
     }
 
     [Fact]
