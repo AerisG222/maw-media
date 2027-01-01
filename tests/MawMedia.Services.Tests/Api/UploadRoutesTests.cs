@@ -52,7 +52,7 @@ public class UploadRoutesTests
         Assert.Equal(name, original.Content.Headers.ContentDisposition?.FileNameStar);
 
         // by ids alone
-        Assert.True(File.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), upload.Id.ToString(), "original")));
+        Assert.True(File.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), DateFolder.For(upload.Id), upload.Id.ToString(), "original")));
 
         Assert.Equal(1_000, (await Overview(client)).UsedBytes);
     }
@@ -98,7 +98,7 @@ public class UploadRoutesTests
         using var client = Client(u.AdminExternalId, ApiScopes.MediaWrite);
         var upload = await Create(client, u.Category, "clip.mov", 3);
 
-        await File.WriteAllBytesAsync(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), upload.Id.ToString(), "part"), [1, 2, 3], Token);
+        await File.WriteAllBytesAsync(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), DateFolder.For(upload.Id), upload.Id.ToString(), "part"), [1, 2, 3], Token);
 
         Assert.Equal(3, (await Get(client, upload.Id)).ReceivedBytes);
         Assert.Equal(new UploadProgress(3, "checking"), await Added(client, upload.Id, 3, []));
@@ -121,7 +121,7 @@ public class UploadRoutesTests
         await Added(client, second.Id, 0, content);
 
         Assert.Equal("duplicate", await Checked(client, second.Id));
-        Assert.False(Directory.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), second.Id.ToString())));
+        Assert.False(Directory.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), DateFolder.For(second.Id), second.Id.ToString())));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Uri($"/{second.Id}/original"), Token)).StatusCode);
         Assert.Equal(content, await client.GetByteArrayAsync(Uri($"/{first}/original"), Token));
 
@@ -260,7 +260,7 @@ public class UploadRoutesTests
         var u = await RestrictionUniverse.Create(_fixture);
         using var client = Client(u.AdminExternalId, ApiScopes.MediaWrite);
         var upload = await Create(client, u.Category, "clip.mov", 10);
-        var dir = Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), upload.Id.ToString());
+        var dir = Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), DateFolder.For(upload.Id), upload.Id.ToString());
 
         await Added(client, upload.Id, 0, [1, 2, 3]);
         await Checker.RemoveAbandoned(Token);

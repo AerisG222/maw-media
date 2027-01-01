@@ -1,6 +1,6 @@
 -- the files people send, one row for each.  the file itself is at
--- /media-upload/{user_id}/{id}/original, or 'part' next to that while it arrives: see
--- docs/content-management.md, section 5.1
+-- /media-upload/{user_id}/{year}/{date}/{id}/original, or 'part' next to that while it arrives.  the
+-- date is the one in the id: see docs/content-management.md, section 5.1
 --
 --   uploading   not all of it is here
 --   checking    it is, and is being hashed.  apart from uploading, as that takes minutes for a

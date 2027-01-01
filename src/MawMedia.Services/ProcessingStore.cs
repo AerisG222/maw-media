@@ -6,8 +6,10 @@ namespace MawMedia.Services;
 
 // what is made of uploaded files, on disk:
 //
-//   {assets}/uploads/.incoming/{claim id}/{scale}            while it arrives, or {scale}.poster
-//   {assets}/uploads/{media id}/{scale}/{slug}.avif          from when its task is done
+//   {assets}/uploads/.incoming/{claim id}/{scale}                     while it arrives, or {scale}.poster
+//   {assets}/uploads/{year}/{date}/{media id}/{scale}/{slug}.avif     from when its task is done
+//
+// the date is when the first of them was made, which is when the media was: see DateFolder
 //
 // 'uploads' is the only part of the assets the api can write to.  what the publisher puts beside it is out
 // of its reach (deploy/templates/kube.yml.j2).  one disk, so that moving a file there takes no time.
@@ -91,11 +93,11 @@ public sealed class ProcessingStore
 
     // the address it then has, as media.file has it
     public static string BuildPath(Guid mediaId, string scale, string fileName) =>
-        $"{Constants.AssetBaseUrl}/{FOLDER}/{mediaId}/{scale}/{fileName}";
+        $"{Constants.AssetBaseUrl}/{FOLDER}/{DateFolder.For(mediaId)}/{mediaId}/{scale}/{fileName}";
 
     public void Publish(Guid claimId, string scale, bool isPoster, Guid mediaId, string fileName)
     {
-        var path = Path.Combine(_root, mediaId.ToString(), scale, fileName);
+        var path = Path.Combine(MediaDir(mediaId), scale, fileName);
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
@@ -103,7 +105,7 @@ public sealed class ProcessingStore
     }
 
     // of something that did not become a photo after all
-    public void DeleteMedia(Guid mediaId) => Delete(Path.Combine(_root, mediaId.ToString()));
+    public void DeleteMedia(Guid mediaId) => Delete(MediaDir(mediaId));
 
     public void Discard(Guid claimId) => Delete(Path.Combine(_incoming, claimId.ToString()));
 
@@ -112,6 +114,8 @@ public sealed class ProcessingStore
         Directory.Exists(_incoming)
             ? [.. Directory.EnumerateDirectories(_incoming).Select(d => Guid.TryParse(Path.GetFileName(d), out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty)]
             : [];
+
+    string MediaDir(Guid mediaId) => Path.Combine(_root, DateFolder.For(mediaId), mediaId.ToString());
 
     string Incoming(Guid claimId, string scale, bool isPoster)
     {

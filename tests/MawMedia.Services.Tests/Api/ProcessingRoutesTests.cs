@@ -62,7 +62,7 @@ public class ProcessingRoutesTests
 
         Assert.Equal((Instant.FromUtc(2026, 8, 14, 14, 50, 36), """ab\u0000"""), (taken, comment));
 
-        var path = $"/assets/uploads/{media}/qvg/berraschung-1.avif";
+        var path = $"/assets/uploads/{DateFolder.For(media)}/{media}/qvg/berraschung-1.avif";
 
         Assert.Equal(_avif, await admin.GetByteArrayAsync(new Uri(path, UriKind.Relative), Token));
         Assert.Equal(["nhd", "qqvg", "qqvg-fill", "qvg", "qvg-fill"], await Scales(media));
@@ -81,7 +81,7 @@ public class ProcessingRoutesTests
             await Done(client, claim, MediaType.Image, 1000, 750);
 
             Assert.Superset(scales.ToHashSet(), (await Scales(media)).ToHashSet());
-            Assert.True(File.Exists(Path.Combine(ApiFactory.AssetRoot, "uploads", media.ToString(), scales[0], "berraschung-1.avif")));
+            Assert.True(File.Exists(Path.Combine(ApiFactory.AssetRoot, "uploads", DateFolder.For(media), media.ToString(), scales[0], "berraschung-1.avif")));
         }
 
         // nothing left behind, and nothing left to do
@@ -190,7 +190,7 @@ public class ProcessingRoutesTests
 
         Assert.Equal(HttpStatusCode.NoContent, (await Post(client, claim.Id, "fail", new ProcessingFailure("no such format", Refuse: true))).StatusCode);
 
-        Assert.False(Directory.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), upload.ToString())));
+        Assert.False(Directory.Exists(Path.Combine(ApiFactory.UploadRoot, u.Admin.ToString(), DateFolder.For(upload), upload.ToString())));
         Assert.False(Directory.Exists(Incoming(claim.Id)));
 
         // whoever sent it is told

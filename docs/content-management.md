@@ -1131,19 +1131,23 @@ browser / android --chunks--> api --> /media-upload + media.upload row
 **Where they go**
 
 ```
-/media-upload/{user id}/{upload id}/part        while it arrives
-/media-upload/{user id}/{upload id}/original    once whole, renamed in place
-/media-assets/uploads/{media id}/{scale}/{slug}.avif  what is made from it (5.2)
+/media-upload/{user id}/2027/2027-01-01/{upload id}/part        while it arrives
+/media-upload/{user id}/2027/2027-01-01/{upload id}/original    once whole, renamed in place
+/media-assets/uploads/2027/2027-01-01/{media id}/{scale}/{slug}.avif  what is made from it (5.2)
 ```
 
-- A folder for each person, and in it one for each file. Nothing of the path comes from the
+- A folder for each person, in it one for each year and day, and in that one for each file. So none has to hold
+  thousands, and somebody looking on the disk can find what was sent when. The day is in the id already, which is a
+  uuid v7, so it is not stored, and a file is found by its id alone (`DateFolder`). It is the day in utc: what is
+  sent in the evening in America is under the day after.
+- Nothing of the path comes from the
   uploader, so no name can escape it, clash, or be one the disk refuses. The folder says who
   uploaded the file, and stays the same if its category or its owner changes later.
 - **The original is not moved again.** The two areas are separate mounts, so moving would be
   copying, up to 20 GB. It also stays apart from everything `/assets` can serve: an original
   carries gps and more, and is only handed out by a route that checks who asks.
 - An upload nobody has added to for 7 days is removed, with what had arrived.
-- The archive (5.3) has the same two folders, with the file under its own name, and a small json
+- The archive (5.3) has the same folders, with the file under its own name, and a small json
   file beside it saying who, when, and which category. So it makes sense without the database.
 - The old routes, `/upload`, stay until the Android app uses the new ones. They put files directly in
   the user's folder, by name, so the two do not meet. Production had none on 2026-12-31.
@@ -1382,8 +1386,8 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
   Only what is certainly no photo or video is refused, as that deletes it. Whatever could be down to the
   processor is tried again, and it waits longer after each failure in a row, so that a full disk
   does not use up the attempts of everything there is.
-- Files go to `/assets/uploads/{media id}/{scale}/{slug}.avif`. Not year and category name as
-  now, since both can be edited; and still ending in the slug, because category
+- Files go to `/assets/uploads/{year}/{date}/{media id}/{scale}/{slug}.avif`, by the day it was made (5.1). Not the year and
+  name of the category as now, since both can be edited; and still ending in the slug, because category
   downloads name the files in the zip from it.
 - Start with jpeg, heic, png, webp, avif, mov and mp4. RAW stays with the publisher for now, and
   will probably be wanted here later. There the NEF from the camera is what is backed up, and a DNG made from it, which

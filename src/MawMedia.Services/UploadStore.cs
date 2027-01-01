@@ -7,10 +7,10 @@ namespace MawMedia.Services;
 
 // uploaded files on disk:
 //
-//   {root}/{user id}/{upload id}/part        while it arrives
-//   {root}/{user id}/{upload id}/original    once whole
+//   {root}/{user id}/{year}/{date}/{upload id}/part        while it arrives
+//   {root}/{user id}/{year}/{date}/{upload id}/original    once whole
 //
-// nothing of a path comes from whoever sends the file.  what UploadService stores is directly in
+// the date is when it was begun: see DateFolder.  nothing of a path comes from whoever sends the file.  what UploadService stores is directly in
 // {root}/{user id}, so the two do not meet.
 public sealed class UploadStore
 {
@@ -99,7 +99,7 @@ public sealed class UploadStore
         }
     }
 
-    string Dir(Guid userId, Guid uploadId) => Path.Combine(_root, userId.ToString(), uploadId.ToString());
+    string Dir(Guid userId, Guid uploadId) => Path.Combine(_root, userId.ToString(), DateFolder.For(uploadId), uploadId.ToString());
     string Part(Guid userId, Guid uploadId) => Path.Combine(Dir(userId, uploadId), PART);
     string Original(Guid userId, Guid uploadId) => Path.Combine(Dir(userId, uploadId), ORIGINAL);
 
