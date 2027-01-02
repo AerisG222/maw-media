@@ -356,6 +356,7 @@ function main() {
     queue "funcs/media.find_category_slug.sql"
     queue "funcs/media.finish_upload.sql"
     queue "funcs/media.get_add_media_mode.sql"
+    queue "funcs/media.get_approval_room.sql"
     queue "funcs/media.bearing_degrees.sql"
     queue "funcs/media.distance_meters.sql"
     queue "funcs/media.fix_inaccurate_location.sql"

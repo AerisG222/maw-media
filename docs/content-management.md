@@ -1054,7 +1054,8 @@ media.category_group       + can_contribute BOOLEAN NOT NULL DEFAULT FALSE
 - Once approved it is seen by whoever the category is shared with, **including groups and
   links added later**. The add screen says so, as they are trusting the owner with that.
 - It counts towards the quota of the person who added it. There is also a limit on how many
-  each person can have waiting, 500, so that nobody can flood a queue.
+  each person can have waiting, 1000, so that nobody can flood a queue. What they upload for
+  approval counts from the moment it is sent (`media.get_approval_room`).
 
 | | |
 |---|---|
@@ -1618,15 +1619,14 @@ needs phase 4. **Invitations must not go live before the changes in 4.6.** Faces
 3. the shared library, the list of work, and the upload processor (**done**, and to be
    deployed: `deploy/README.md`): thumbnails show soon after
    uploading, and then photos can be looked at and videos play. Also **done**: moving a photo to
-   another category, and whoever approves it seeing its original. Still to do, before anybody but
-   admins uploads: what is uploaded for approval counting towards the 500 that may wait while it is
-   no photo yet
+   another category, whoever approves it seeing its original, and what is uploaded for approval
+   counting towards the 1000 that may wait while it is no photo yet
 4. **done** - the app managing with sizes missing, and the screen for admins
 5. **done**, and to be deployed - a second upload processor on the server, for videos and the largest sizes, and
    second copies of originals (5.3)
 
-Not for anybody but admins until all five are in production, and what 3 still has to do is done, as until then there is
-one copy of what they upload.
+Not for anybody but admins until all five are in production, as until then there is one copy of what they upload.
+Taking the check for that out of `media.create_upload` is then what opens it, and the same in the web app.
 
 ### Phase 3
 

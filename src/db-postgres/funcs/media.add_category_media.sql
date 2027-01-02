@@ -7,7 +7,7 @@
 --   2  no such category, or one of the photos is not the caller's
 --  10  one is the cover of a place, which this category would hide the location of
 --  20  one was declined before.  whoever runs the category can still approve it
---  21  the caller would have more than 500 waiting
+--  21  the caller would have too many waiting: media.get_approval_room
 --  24  one is in another category, or waiting for one
 --  26  this category has a copy of one already
 --
@@ -133,14 +133,7 @@ BEGIN
             -- so that two calls at once, for two categories, are both counted
             PERFORM 1 FROM media.user u WHERE u.id = _user_id FOR NO KEY UPDATE;
 
-            IF CARDINALITY(_new) +
-            (
-                SELECT COUNT(1)
-                FROM media.category_submission s
-                WHERE s.submitted_by = _user_id
-                    AND s.declined_at IS NULL
-            ) > 500
-            THEN
+            IF CARDINALITY(_new) > media.get_approval_room(_user_id) THEN
                 RAISE NOTICE 'user % has too many photos waiting', _user_id;
                 RETURN 21;
             END IF;

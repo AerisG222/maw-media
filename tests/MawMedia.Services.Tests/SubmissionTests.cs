@@ -197,7 +197,7 @@ public class SubmissionTests
     [Fact]
     public async Task OnlySoManyCanWait() => await Run(async (conn, u, category, _) =>
     {
-        var photos = await Photos(conn, u.Outsider, 501);
+        var photos = await Photos(conn, u.Outsider, 1001);
 
         Assert.Equal(AccessOutcome.TooManySubmissions, await Add(conn, u.Outsider, category, photos));
         Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photos[1..]));
@@ -206,6 +206,61 @@ public class SubmissionTests
         // one that was looked at no longer counts
         await Decline(conn, u.Friend, category, photos[1]);
         Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, photos[0]));
+    });
+
+    // or they would be refused once all of them were sent
+    [Fact]
+    public async Task WhatIsUploadedForApprovalHasItsPlaceFromTheStart() => await Run(async (conn, u, category, _) =>
+    {
+        var own = Guid.CreateVersion7();
+        await conn.ExecuteAsync("SELECT media.create_category(@user, @own, 'own', '2027-07-04');", new { user = u.Admin, own });
+        await conn.ExecuteAsync("SELECT media.set_category_owner(@admin, @own, @user);", new { admin = u.Admin, own, user = u.Outsider });
+        Assert.Equal("publish", await conn.ExecuteScalarAsync<string>("SELECT media.get_add_media_mode(@user, @own);", new { user = u.Outsider, own }));
+
+        await Uploads(own, "received", 5);
+        await Uploads(category, "refused", 5);
+        await Uploads(category, "duplicate", 5);
+        Assert.Equal(1000, await Room());
+
+        await Uploads(category, "uploading", 400);
+        await Uploads(category, "checking", 300);
+        await Uploads(category, "received", 299);
+        Assert.Equal(1, await Room());
+
+        var (first, second) = (await Photo(conn, u.Outsider, "a"), await Photo(conn, u.Outsider, "b"));
+        Assert.Equal(AccessOutcome.TooManySubmissions, await Add(conn, u.Outsider, category, first, second));
+        // as far as being let in, which only admins are for now
+        Assert.Equal(AccessOutcome.NotAllowed, await Upload(category));
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, first));
+        Assert.Equal(AccessOutcome.TooManySubmissions, await Upload(category));
+
+        // where nobody has to approve it
+        Assert.Equal(AccessOutcome.NotAllowed, await Upload(own));
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, own, await Photo(conn, u.Outsider, "c")));
+
+        // one that is made into a photo has the same place, so it is never turned away
+        await conn.ExecuteAsync(
+            "UPDATE media.upload SET media_id = @second WHERE id = (SELECT id FROM media.upload WHERE category_id = @category AND status = 'received' LIMIT 1);",
+            new { second, category });
+        Assert.Equal(AccessOutcome.Applied, await Add(conn, u.Outsider, category, second));
+        Assert.Equal(0, await Room());
+
+        await Approve(conn, u.Friend, category, null, second);
+        Assert.Equal(1, await Room());
+
+        Task<int> Room() => conn.ExecuteScalarAsync<int>("SELECT media.get_approval_room(@user);", new { user = u.Outsider });
+
+        Task<AccessOutcome> Upload(Guid to) =>
+            conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.create_upload(@user, uuidv7(), @to, 'a.jpg', 10, NULL, 1000000);", new { user = u.Outsider, to });
+
+        Task Uploads(Guid to, string status, int count) =>
+            conn.ExecuteAsync(
+                """
+                INSERT INTO media.upload (id, user_id, category_id, status, file_name, file_size, sha256, created, modified)
+                SELECT uuidv7(), @user, @to, @status, 'a.jpg', 10, UUID_SEND(uuidv7()), NOW(), NOW()
+                FROM GENERATE_SERIES(1, @count);
+                """,
+                new { user = u.Outsider, to, status, count });
     });
 
     [Fact]

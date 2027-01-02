@@ -120,6 +120,7 @@ static class AccessAnswers
         {
             AccessOutcome.NotAllowed => (StatusCodes.Status403Forbidden, "You can not upload to this category."),
             AccessOutcome.NotFound => (StatusCodes.Status404NotFound, "This no longer exists, or is not yours."),
+            AccessOutcome.TooManySubmissions => (StatusCodes.Status409Conflict, "You have too much media waiting for approval. Try again once some of it has been looked at."),
             AccessOutcome.OverAllowance => (StatusCodes.Status409Conflict, "This is more than you may upload. Ask an admin for more room."),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
         };
