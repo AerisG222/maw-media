@@ -1359,7 +1359,8 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
   `media:process`, that allows nothing else. It can only read the file of a task it holds. Unlike
   maw-media-ai it needs no user in the database: `MediaIdentityClaimsTransformation` leaves a program
   it does not know alone.
-- To let one in: in Auth0, add the permission `media:process` to the api, make a "Machine to Machine"
+- To let one in: in Auth0, add the permission `media:process` to the api, with the api's identifier in front as
+  the others there have (`https://media.mikeandwan.us/media:process`), make a "Machine to Machine"
   application, and allow it that permission and no other.
 - All of them go through the gateway, the server's too, and send chunks of 1 MB, which it lets through without a
   location of its own.

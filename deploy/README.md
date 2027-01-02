@@ -235,12 +235,15 @@ The site and the database go first when the cores are busy (`--cpu-shares`).
 
 They are installed everywhere, and run where they can sign in. To turn them on in an environment:
 
-1. in Auth0, add the permission `media:process` to that environment's api, make a "Machine to Machine" application,
-   and give it that permission and no other
+1. in Auth0, add the permission to that environment's api, named like the others there, with the api's identifier in
+   front: `https://media.mikeandwan.us/media:process` for production, `https://dev-media.mikeandwan.us/media:process` for
+   dev. Then make a "Machine to Machine" application, and give it that permission and no other
 2. put its id and secret in `~/maw-media/<env>/ansible/vars.yml`, as `upload_processor_client_id` and
    `upload_processor_client_secret`
 3. deploy. `~/maw-media/scripts/logs.sh upload-processors` should have `takes Preview, View from ...` and
    `takes Play, Rest from ...`
+
+On dev there is no deploy: `tools/upload-processor-dev-run.sh` runs one, and says where its id and secret go.
 
 Without them uploads wait in the list of work, and nothing is lost. `systemctl --user stop
 maw-media-upload-processor-heavy` pauses one: it finishes the photo it is at, and gives back anything longer, which
