@@ -239,6 +239,38 @@ public class CategoryOwnershipTests
         });
     }
 
+    // owning one lets somebody invite people, which is for a role to allow
+    [Fact]
+    public async Task ACategoryGoesOnlyToWhoeverCouldHaveMadeOne()
+    {
+        var u = await RestrictionUniverse.Create(_fixture);
+
+        await Run(u, async conn =>
+        {
+            var id = await Create(conn, u.Friend, "Mine");
+
+            Assert.Equal(27, await SetOwner(conn, u.Admin, id, u.Both));
+            Assert.Equal(new[] { u.Admin, u.Friend }.Order(), (await Owners(u.Admin)).Order());
+            Assert.Empty(await Owners(u.Friend));
+
+            await LetCreate(conn, u.Both);
+            Assert.Contains(u.Both, await Owners(u.Admin));
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Both));
+
+            // whoever no longer could keeps what they have
+            await conn.ExecuteAsync("DELETE FROM media.user_role WHERE user_id = @both;", new { both = u.Both });
+            Assert.DoesNotContain(u.Both, await Owners(u.Admin));
+            Assert.Equal(u.Both, Assert.Single(await Managed(conn, u.Both)).Owner);
+            Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Both));
+
+            // of those here, as other tests have people of their own
+            async Task<List<Guid>> Owners(Guid user) =>
+                (await conn.QueryAsync<Guid>(
+                    "SELECT id FROM media.get_category_owners(@user) WHERE id = ANY(@here);",
+                    new { user, here = new[] { u.Admin, u.Friend, u.Both, u.Outsider } })).ToList();
+        });
+    }
+
     [Fact]
     public async Task ACategoryAndItsPhotosGoToTheNewOwnerAndLeaveTheOldOne()
     {
@@ -252,6 +284,7 @@ public class CategoryOwnershipTests
             await Put(conn, id, u.Spare.Id, u.Friend);
             await Put(conn, id, u.Open.Id, u.Both);
 
+            await LetCreate(conn, u.Outsider);
             Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Outsider));
 
             Assert.Equal((id, u.Outsider, true, 2L), Assert.Single((await Managed(conn, u.Outsider)).Select(c => (c.Id, c.Owner!.Value, c.IsDraft, c.Count))));
@@ -311,6 +344,7 @@ public class CategoryOwnershipTests
                 """,
                 new { id, group = u.OutsiderGroup, media = u.Spare.Id, personal, user = u.Friend });
 
+            await LetCreate(conn, u.Both);
             Assert.Equal(0, await SetOwner(conn, u.Admin, id, u.Both));
             Assert.Equal([await Personal(conn, u.Both)], await RestrictedTo(conn, u.Spare.Id));
 
@@ -369,6 +403,15 @@ public class CategoryOwnershipTests
 
     static Task<int> SetOwner(NpgsqlConnection conn, Guid user, Guid id, Guid? owner) =>
         conn.ExecuteScalarAsync<int>("SELECT media.set_category_owner(@user, @id, @owner);", new { user, id, owner });
+
+    // by the role the friend has for it
+    static Task LetCreate(NpgsqlConnection conn, Guid user) =>
+        conn.ExecuteAsync(
+            """
+            INSERT INTO media.user_role (user_id, role_id, created, created_by)
+            SELECT @user, rp.role_id, NOW(), @by FROM media.role_permission rp WHERE rp.permission_code = @permission LIMIT 1;
+            """,
+            new { user, by = Constants.USER_ADMIN, permission = Permissions.CategoryCreate });
 
     static Task<Guid?> OwnerOf(NpgsqlConnection conn, Guid media) =>
         conn.ExecuteScalarAsync<Guid?>("SELECT owner_id FROM media.media WHERE id = @media;", new { media });

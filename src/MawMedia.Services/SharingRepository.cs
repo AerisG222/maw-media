@@ -25,6 +25,9 @@ public sealed class SharingRepository
             .Select(p => new KnownPerson(p.Id, p.Name, p.GroupIds))
             .ToList();
 
+    public async Task<IReadOnlyList<SharedPerson>> GetCategoryOwners(Guid userId, CancellationToken token = default) =>
+        (await Query<SharedPerson>("SELECT * FROM media.get_category_owners(@userId);", new { userId }, token)).ToList();
+
     public async Task<IReadOnlyList<GroupMember>> GetMembers(Guid userId, Guid groupId, CancellationToken token = default) =>
         (await Query<GroupMember>("SELECT * FROM media.get_group_members(@userId, @groupId);", new { userId, groupId }, token)).ToList();
 

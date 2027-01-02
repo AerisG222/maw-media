@@ -145,6 +145,7 @@ static class AccessAnswers
             AccessOutcome.InUse => (StatusCodes.Status409Conflict, "This is still in use."),
             AccessOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Somebody already has this email address. If it is really them, attach the sign-in to them instead."),
             AccessOutcome.UserDisabled => (StatusCodes.Status409Conflict, "This user is disabled."),
+            AccessOutcome.MayNotOwn => (StatusCodes.Status409Conflict, "This user can not create categories, so can not be given one. Give them a role that allows it first."),
             AccessOutcome.AdminGroupFollowsRole => (StatusCodes.Status400BadRequest, "The admin group comes with the admin role. Give or take the role instead."),
             AccessOutcome.InvalidToken => (StatusCodes.Status410Gone, "This has already been used, or is too old. Please ask for a new one."),
             AccessOutcome.SignInTaken => (StatusCodes.Status409Conflict, "This account can not be added. It already belongs to somebody here, or has been turned away."),

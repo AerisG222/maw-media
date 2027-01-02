@@ -394,6 +394,7 @@ function main() {
     queue "funcs/media.get_landmark_classes_to_fetch.sql"
     queue "funcs/media.get_permissions.sql"
     queue "funcs/media.get_people.sql"
+    queue "funcs/media.get_category_owners.sql"
     queue "funcs/media.get_roles.sql"
     queue "funcs/media.get_own_sign_ins.sql"
     queue "funcs/media.get_own_groups.sql"

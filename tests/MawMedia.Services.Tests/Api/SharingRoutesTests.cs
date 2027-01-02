@@ -95,6 +95,14 @@ public class SharingRoutesTests
         var path = $"categories/{category}/owner";
 
         Assert.Equal(HttpStatusCode.Forbidden, await Send(owner, HttpMethod.Put, path, new { ownerId = u.Friend }));
+
+        // only to somebody who could have made it, which those to pick from are
+        Assert.Equal(HttpStatusCode.Conflict, await Send(admin, HttpMethod.Put, path, new { ownerId = u.Both }));
+        var owners = await Get<SharedPerson[]>(admin, "categories/owners");
+        Assert.Contains(owners, p => p.Id == u.Friend);
+        Assert.DoesNotContain(owners, p => p.Id == u.Both);
+        Assert.Empty(await Get<SharedPerson[]>(owner, "categories/owners"));
+
         Assert.Equal(HttpStatusCode.NoContent, await Send(admin, HttpMethod.Put, path, new { ownerId = u.Friend }));
         Assert.Equal(u.Friend, (await Get<ManagedCategory>(reader, $"categories/managed/{category}")).OwnerId);
 

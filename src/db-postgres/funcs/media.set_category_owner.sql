@@ -7,6 +7,11 @@
 --  10  one of the photos that would go with it is the cover of a place.  only the library's may
 --      be one - see media.get_is_private
 --  12  the user is disabled
+--  27  the user may not have one
+--
+-- it takes category:create to be given one, as owning it lets somebody make groups, invite people and make
+-- links, which is for a role to allow (media.get_category_owners).  whoever loses that later keeps what they
+-- have.
 --
 -- its photos go with it, or the new owner could not correct them: those that had the same owner
 -- as the category.  what somebody else added stays theirs, as it was never the owner's to give.
@@ -68,6 +73,11 @@ BEGIN
         IF _disabled_at IS NOT NULL THEN
             RAISE NOTICE 'user % is disabled', _owner_id;
             RETURN 12;
+        END IF;
+
+        IF NOT media.has_permission(_owner_id, 'category:create') THEN
+            RAISE NOTICE 'user % may not have a category', _owner_id;
+            RETURN 27;
         END IF;
     ELSIF _admin_group_id IS NULL THEN
         -- as in media.create_category

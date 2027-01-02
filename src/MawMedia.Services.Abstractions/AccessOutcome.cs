@@ -30,5 +30,6 @@ public enum AccessOutcome
     RemovedBefore = 23,
     InAnotherCategory = 24,
     OverAllowance = 25,
-    CopyIsThere = 26
+    CopyIsThere = 26,
+    MayNotOwn = 27
 }

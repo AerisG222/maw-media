@@ -622,7 +622,10 @@ An admin chooses, when making a category here, whether it is theirs or the libra
 Everybody else's is their own.
 
 **An admin can change whose it is later** (`media.set_category_owner`,
-`PUT /categories/{id}/owner`), to anybody or to the library:
+`PUT /categories/{id}/owner`), to the library or to whoever could have made it, which takes
+`category:create`. Owning one lets somebody make groups, invite people and make links, and that is for
+a role to allow. `category:publish` is not needed: without it they ask before sharing with a site group,
+as with any of theirs. Whoever loses the role keeps the categories they have.
 
 - The photos in it that had the same owner go with it. What somebody else added stays theirs.
 - Who it is shared with stays, but for the owner before, who then sees it only through a group.

@@ -162,6 +162,9 @@ public class ShareLinkJoinTests
         await Join(conn, elsewhere, another);
 
         // one of them has since been given the category, so is no longer somebody to remove
+        await conn.ExecuteAsync(
+            "INSERT INTO media.user_role (user_id, role_id, created, created_by) SELECT @outsider, rp.role_id, NOW(), @admin FROM media.role_permission rp WHERE rp.permission_code = 'category:create' LIMIT 1;",
+            new { outsider = u.Outsider, admin = u.Admin });
         Assert.Equal(AccessOutcome.Applied, await conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.set_category_owner(@admin, @category, @outsider);", new { admin = u.Admin, category = u.Category, outsider = u.Outsider }));
         Assert.Equal(AccessOutcome.Applied, await conn.ExecuteScalarAsync<AccessOutcome>("SELECT media.revoke_share_link(@outsider, @link, TRUE);", new { outsider = u.Outsider, link }));
 

@@ -10,6 +10,7 @@ public interface ISharingRepository
 {
     Task<IReadOnlyList<OwnGroup>> GetGroups(Guid userId, CancellationToken token = default);
     Task<IReadOnlyList<KnownPerson>> GetPeople(Guid userId, CancellationToken token = default);
+    Task<IReadOnlyList<SharedPerson>> GetCategoryOwners(Guid userId, CancellationToken token = default);
 
     // empty for a group that is not the caller's
     Task<IReadOnlyList<GroupMember>> GetMembers(Guid userId, Guid groupId, CancellationToken token = default);

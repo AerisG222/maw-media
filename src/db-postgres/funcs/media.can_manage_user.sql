@@ -46,6 +46,7 @@
 --   24  the photo is in another category, or waiting for one
 --   25  it is more than they may upload
 --   26  the category has a copy of the photo already
+--   27  the user may not have a category
 CREATE OR REPLACE FUNCTION media.can_manage_user
 (
     _user_id UUID,

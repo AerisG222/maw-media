@@ -214,6 +214,7 @@ public class SubmissionTests
     {
         var own = Guid.CreateVersion7();
         await conn.ExecuteAsync("SELECT media.create_category(@user, @own, 'own', '2027-07-04');", new { user = u.Admin, own });
+        await Permit(conn, u.Outsider, Permissions.CategoryCreate);
         await conn.ExecuteAsync("SELECT media.set_category_owner(@admin, @own, @user);", new { admin = u.Admin, own, user = u.Outsider });
         Assert.Equal("publish", await conn.ExecuteScalarAsync<string>("SELECT media.get_add_media_mode(@user, @own);", new { user = u.Outsider, own }));
 

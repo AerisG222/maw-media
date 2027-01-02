@@ -37,6 +37,13 @@ public static class CategorySharingRoutes
             .RequireAuthorization(AuthorizationPolicies.MediaWriter);
 
         group
+            .MapGet("/owners", GetOwners)
+            .WithName("category-owners")
+            .WithSummary("Possible Owners")
+            .WithDescription("Who a category can be given to, which is whoever can create one.  For admins, and empty for anybody else")
+            .RequireAuthorization(AuthorizationPolicies.MediaWriter);
+
+        group
             .MapPut("/{id:guid}/owner", SetOwner)
             .WithName("category-owner")
             .WithSummary("Change Owner")
@@ -99,6 +106,12 @@ public static class CategorySharingRoutes
         [FromRoute] Guid userId,
         CancellationToken token
     ) => SharingAnswer(await repo.SetCategoryPerson(Caller(user), id, userId, false, token));
+
+    static async Task<Ok<IReadOnlyList<SharedPerson>>> GetOwners(
+        ISharingRepository repo,
+        ClaimsPrincipal user,
+        CancellationToken token
+    ) => TypedResults.Ok(await repo.GetCategoryOwners(Caller(user), token));
 
     static async Task<Results<NoContent, ProblemHttpResult>> SetOwner(
         ISharingRepository repo,
