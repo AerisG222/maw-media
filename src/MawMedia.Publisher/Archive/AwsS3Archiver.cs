@@ -16,7 +16,7 @@ sealed class AwsS3Archiver
     // creds stored in ~/.aws/config
     // note that the first "default" section seems pretty important, so do not remove that
     const string SSO_CREDS = "mawpower";
-    const string S3_BUCKET = "mikeandwan-us-assets";
+    public const string S3_BUCKET = "mikeandwan-us-assets";
 
     AmazonS3Client? _client;
     TransferUtility? _transfer;

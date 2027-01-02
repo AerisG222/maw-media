@@ -131,9 +131,16 @@ through the api with its own Auth0 client. A deploy removes its old
 `maw-media-archive-uploads.timer` sends the original of what people upload to S3 Deep Archive, once it is published
 (`src/MawMedia.Jobs.ArchiveUploads`, `docs/content-management.md` section 5.3). They go to `uploads/` in the bucket the
 publisher uses, which has its own by year. The job can only add to that folder, never read, replace or delete, so a
-stolen key can not touch what is there. It is installed everywhere, and runs where there is a key.
+stolen key can not touch what is there. It is installed everywhere, and runs where there is a key and a bucket.
 
-To turn it on, which is for production only, as what is sent can not be taken back with this key:
+**Only production has a bucket**, so nothing is sent from dev or staging, even if they were given the key. To test
+there, make another bucket, and a key for only that:
+
+- staging: set `archive_aws_test_bucket` in its `vars.yml`, and the three settings of step 5 below
+- dev: `tools/jobs-dev-run.sh archive-uploads` says what to put in the env file. It asks for the name of the bucket
+  before it sends anything, and refuses production's
+
+To turn it on in production:
 
 1. **Make the key.** In AWS, IAM, Users, create `maw-media-archive` without access to the console. Under Permissions,
    "Create inline policy", JSON:

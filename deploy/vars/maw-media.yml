@@ -32,10 +32,13 @@ container_upload_processor_heavy: maw-media-upload-processor-heavy
 # in that environment's vars.yml
 upload_processor_enabled: "{{ upload_processor_client_id | default('') | length > 0 }}"
 upload_processor_api_host: "{{ 'media' if mawenv == 'prod' else mawenv ~ '-media' }}.mikeandwan.us"
-# whether second copies of uploads are made, which is where there is a key to make them with: archive_aws_region,
-# archive_aws_access_key_id and archive_aws_secret_access_key in that environment's vars.yml.  prod only, as what is
-# sent can not be taken back (deploy/README.md)
-archive_uploads_enabled: "{{ archive_aws_access_key_id | default('') | length > 0 }}"
+# the bucket second copies of uploads go to.  only production can name the real one, whatever key another environment
+# has: what is sent is paid for and can not be taken back (deploy/README.md).  to test elsewhere, make a bucket for it
+# and set archive_aws_test_bucket in that environment's vars.yml
+archive_bucket: "{{ 'mikeandwan-us-assets' if mawenv == 'prod' else archive_aws_test_bucket | default('') }}"
+# whether they are made, which is where there is a bucket and a key: archive_aws_region, archive_aws_access_key_id and
+# archive_aws_secret_access_key in that environment's vars.yml
+archive_uploads_enabled: "{{ archive_bucket | length > 0 and archive_aws_access_key_id | default('') | length > 0 }}"
 # whether the landmarks timer runs.  prod only for now: each pass calls wikipedia and
 # wikidata, and staging has no need to fill its own copy.  the timer is installed
 # everywhere, so it can be started by hand (systemctl --user start

@@ -167,7 +167,7 @@ internal sealed class FullProcessCommand
 
         await _productionDeployer.Deploy(category);
 
-        if (!ContinuePrompt("Remote Asset Archive?"))
+        if (!ContinuePrompt($"Send the originals of {category.Media.Count()} files to AWS ({AwsS3Archiver.S3_BUCKET}, paid for 180 days at the least)?"))
         {
             return STATUS_USER_CANCELLED;
         }

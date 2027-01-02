@@ -4,6 +4,8 @@ namespace MawMedia.Jobs.ArchiveUploads;
 // deploy/templates/maw-media-archive-uploads.timer.j2
 public sealed class ArchiveConfig
 {
+    // never in appsettings.json: only a deploy to production names the real one (deploy/vars/maw-media.yml), so that
+    // test data does not end up there, where it is paid for and can not be taken back
     public string Bucket { get; set; } = "";
 
     public string Region { get; set; } = "";

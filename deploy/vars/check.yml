@@ -9,6 +9,7 @@ aspnet_env: Staging
 kestrel_cert_password: check-only
 location_correction_userid: 00000000-0000-0000-0000-000000000000
 revgeo_google_api_key: check-only
+archive_aws_test_bucket: check-only
 archive_aws_region: us-east-1
 archive_aws_access_key_id: check-only
 archive_aws_secret_access_key: check-only

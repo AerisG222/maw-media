@@ -1431,6 +1431,8 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
     (`views/media.upload_to_archive.sql`). What is never shown to anybody is not worth keeping twice, and Deep Archive
     charges for 180 days at the least. The app tells the owner of a draft to keep their own copies until then. In a
     category of the library that only admins see it counts as published, as those are meant to be that way.
+  - **Only from production**: nowhere else has a bucket, even with a key (`deploy/vars/maw-media.yml`). Running the job
+    on dev takes a bucket made for testing, and typing its name.
   - **The database says which file there is which** (`media.media.archive_key`), and nothing is written beside them. Its
     nightly backups are kept away from the server too, so it is not lost with that.
   - **The library's are noted in the same place**, by the publisher, once it has sent them. Those sent before 2027 are
