@@ -384,8 +384,9 @@ function main() {
     queue "funcs/media.get_groups.sql"
     queue "funcs/media.get_inaccurate_locations.sql"
     queue "funcs/media.get_is_admin.sql"
-    # in sql rather than plpgsql, so what it calls has to be there
+    # in sql rather than plpgsql, so what they call has to be there
     queue "funcs/media.find_uploads.sql"
+    queue "funcs/media.get_share_link_state.sql"
     queue "funcs/media.get_is_draft.sql"
     queue "funcs/media.get_landmark_cells_to_lookup.sql"
     queue "funcs/media.get_landmark_classes.sql"
@@ -434,7 +435,6 @@ function main() {
     queue "funcs/media.get_share_link_access.sql"
     queue "funcs/media.get_share_link_can_join.sql"
     queue "funcs/media.get_share_link_people.sql"
-    queue "funcs/media.get_share_link_state.sql"
     queue "funcs/media.get_share_links.sql"
 
     # not with the other views, as it asks media.get_share_link_state

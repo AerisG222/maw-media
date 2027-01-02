@@ -150,6 +150,23 @@ public class SharingTests
         Assert.Equal(AccessOutcome.NotFound, await Do(conn, "request_category_share", u.Both, category, u.FriendGroup));
     });
 
+    // whoever has the link sees it, so it is published, for as long as that works
+    [Theory]
+    [InlineData("revoked_at = NOW()")]
+    [InlineData("expires = NOW()")]
+    public async Task ALinkThatWorksMakesItNoDraft(string ending) => await Run(async (conn, u, category) =>
+    {
+        Assert.True(await IsDraft(conn, category));
+
+        Assert.Equal(0, await conn.ExecuteScalarAsync<int>(
+            "SELECT media.create_share_link(@user, uuidv7(), @category, UUID_SEND(uuidv7()), '\\x01', NULL, NULL);",
+            new { user = u.Friend, category }));
+        Assert.False(await IsDraft(conn, category));
+
+        await conn.ExecuteAsync($"UPDATE media.share_link SET {ending} WHERE category_id = @category;", new { category });
+        Assert.True(await IsDraft(conn, category));
+    });
+
     [Fact]
     public async Task SharingWithNobodyMakesItADraftAgain() => await Run(async (conn, u, category) =>
     {

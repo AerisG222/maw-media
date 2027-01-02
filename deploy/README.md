@@ -195,7 +195,7 @@ To turn it on, which is for production only, as what is sent can not be taken ba
 5. put `archive_aws_region` (the bucket's), `archive_aws_access_key_id` and `archive_aws_secret_access_key` in
    `~/maw-media/prod/ansible/vars.yml`, and deploy
 
-Admin, Processing shows how many have no second copy yet, and warns when one has waited for a day.
+Admin, Processing shows how many are not in AWS yet, and warns when one has waited for a day.
 
 **Getting something back**: find it in `uploads/{user id}/{year}/{date}/{upload id}/`. `upload.json` beside each says who
 sent it, when, and for which category, and can be read at once. The original has to be restored first, in the S3

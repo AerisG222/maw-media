@@ -55,6 +55,12 @@ public sealed class UploadArchiverTests
             new { category = u.Category, friend = u.Friend, personal = Guid.CreateVersion7() });
         Assert.Empty(await Waiting(conn, u));
 
+        // a link anyone can open shows it too
+        await Link(conn, u);
+        Assert.Equal([upload], await Waiting(conn, u));
+        await conn.ExecuteAsync("UPDATE media.share_link SET revoked_at = NOW() WHERE category_id = @category;", new { category = u.Category });
+        Assert.Empty(await Waiting(conn, u));
+
         await Share(conn, u);
         Assert.Equal([upload], await Waiting(conn, u));
 
@@ -115,6 +121,12 @@ public sealed class UploadArchiverTests
             new { category = u.Category });
         await conn.ExecuteAsync("SELECT media.set_upload_archived(@upload, 'no answer');", new { upload });
         Assert.Equal((1, 1, true), await Status());
+
+        // nor is anything when a link made just now is all that shows it
+        await conn.ExecuteAsync("DELETE FROM media.category_group WHERE category_id = @category;", new { category = u.Category });
+        Assert.Equal((0, 0, false), await Status());
+        await Link(conn, u);
+        Assert.Equal((1, 1, false), await Status());
 
         async Task<(int, int, bool)> Status()
         {
@@ -253,6 +265,11 @@ public sealed class UploadArchiverTests
 
         return id;
     }
+
+    static Task Link(NpgsqlConnection conn, Universe u) =>
+        conn.ExecuteAsync(
+            "INSERT INTO media.share_link (id, category_id, token_hash, token_encrypted, created, created_by) VALUES (uuidv7(), @category, UUID_SEND(uuidv7()), '\\x01', NOW(), @friend);",
+            new { category = u.Category, friend = u.Friend });
 
     static Task Share(NpgsqlConnection conn, Universe u) =>
         conn.ExecuteAsync(

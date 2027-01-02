@@ -660,7 +660,8 @@ correct, and sharing with one person comes free.
   or photo keeps it, as the caller cannot have meant to remove what they were not shown.
   So nobody, admins included, can hide something from its owner.
 - Draft is not a state that is kept. A category is one while it is shared with nobody else
-  (`media.get_is_draft`), so sharing it is what publishes it.
+  and no view only link to it works (`media.get_is_draft`), so sharing it or making a link is
+  what publishes it. It is a draft again once the last of those is undone, or the link ends.
 - A category with no photos has no tile, and is in none of the ordinary listings.
   `GET /categories/managed` has your own whatever is in them, and for an admin every draft.
   `GET /categories/managed/{id}` is one of them, or any other the caller may edit or share.
@@ -1429,14 +1430,13 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
   - **Only what is published**: approved if it had to be, and in a category that is no draft
     (`views/media.upload_to_archive.sql`). What is never shown to anybody is not worth keeping twice, and Deep Archive
     charges for 180 days at the least. The app tells the owner of a draft to keep their own copies until then. In a
-    category of the library that only admins see it counts as published, as those are meant to be that way. In one that
-    is shared by nothing but a view only link it does not, as that is still shown as a draft.
+    category of the library that only admins see it counts as published, as those are meant to be that way.
   - **What was sent stays**, whatever becomes of the photo or its category. Nobody can take it back from here.
   - **A job of its own, with a key of its own** that can only add, in one folder, and a rule on the bucket that refuses
     to replace anything. The upload processors open files from strangers, so they do not get it. Versioning of the
     bucket would have undone damage rather than prevented it, and kept every file the publisher sends again.
   - A file is hashed again before it is sent, and one that is no longer what was uploaded is not.
-  - Admin, Processing says what has no second copy yet, and warns after a day.
+  - Admin, Processing says what is not in AWS yet, and warns after a day.
   - What is kept can be another file than the sizes were made from, once RAW is taken (5.2).
 - **Faces later**: that runs on the desktop, from the local asset tree, where uploaded originals are not (5.4).
 

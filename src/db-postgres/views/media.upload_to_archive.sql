@@ -9,7 +9,7 @@
 -- what is in one counts.  media.get_is_draft can not tell the two apart.
 --
 -- since is when it became so: when it was put there, or when the category was first shared with any of
--- those it is shared with now, whichever is later.
+-- those it is shared with now, or by a link that works now, whichever is later.
 CREATE OR REPLACE VIEW media.upload_to_archive
 AS
 SELECT
@@ -26,13 +26,22 @@ SELECT
     GREATEST(
         cm.created,
         (
-            SELECT MIN(cg.created)
-            FROM media.category_group cg
-            INNER JOIN media.group g
-                ON g.id = cg.group_id
-            WHERE cg.category_id = cm.category_id
-                AND g.id IS DISTINCT FROM media.get_admin_group_id()
-                AND g.kind <> 'personal'
+            SELECT MIN(shared.created)
+            FROM
+            (
+                SELECT cg.created
+                FROM media.category_group cg
+                INNER JOIN media.group g
+                    ON g.id = cg.group_id
+                WHERE cg.category_id = cm.category_id
+                    AND g.id IS DISTINCT FROM media.get_admin_group_id()
+                    AND NOT (g.kind = 'personal' AND g.owner_id IS NOT DISTINCT FROM c.owner_id)
+                UNION ALL
+                SELECT sl.created
+                FROM media.share_link sl
+                WHERE sl.category_id = cm.category_id
+                    AND media.get_share_link_state(sl.id) = 'working'
+            ) shared
         )
     ) AS since
 FROM media.upload up
