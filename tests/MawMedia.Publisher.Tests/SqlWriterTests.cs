@@ -1,4 +1,6 @@
 using MawMedia.Processing;
+using MawMedia.Processing.Scale;
+using MawMedia.Publisher.Archive;
 using MawMedia.Publisher.Models;
 using MawMedia.Publisher.Sql;
 
@@ -77,6 +79,35 @@ public class SqlWriterTests
         finally
         {
             dir.Delete(recursive: true);
+        }
+    }
+
+    // as the src file is called on the web, which is how those sent before this was noted can be found
+    [Fact]
+    public async Task GenerateArchiveSql_SaysWhereEachOriginalIs()
+    {
+        var root = Directory.CreateTempSubdirectory("mmp-sql-");
+
+        try
+        {
+            var category = new Category("Test", "/photos/ann's hike", new DateTime(2026, 7, 4), "admin", root.FullName, "/remote", "server", "user", "key");
+            var media = new MediaFile("/photos/ann's hike/a.NEF", MediaType.Image);
+            var key = AwsS3Archiver.BuildKey(category, media.OriginalFilepath);
+
+            Assert.Equal("2026/ann's hike/a.NEF", key);
+            Assert.Equal("/assets/2026/ann's hike/src/a.NEF", category.BuildMediaFilePath(ScaleSpec.Src, media.OriginalFilepath));
+
+            Directory.CreateDirectory(category.LocalMediaPath);
+            await new SqlWriter().GenerateArchiveSql(category, [new ArchivedFile(media.Id, key)]);
+
+            Assert.Contains(
+                $"media.set_media_archived('{media.Id}', '2026/ann''s hike/a.NEF', NULL)",
+                await File.ReadAllTextAsync(category.ArchiveSqlFile, TestContext.Current.CancellationToken),
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
         }
     }
 

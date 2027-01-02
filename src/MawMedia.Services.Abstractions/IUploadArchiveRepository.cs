@@ -6,6 +6,7 @@ namespace MawMedia.Services.Abstractions;
 public interface IUploadArchiveRepository
 {
     Task<IReadOnlyList<UploadToArchive>> GetWaiting(CancellationToken token = default);
-    Task<bool> SetArchived(Guid uploadId, CancellationToken token = default);
-    Task<bool> SetFailed(Guid uploadId, string error, CancellationToken token = default);
+    // key is what it is called in the bucket
+    Task<bool> SetArchived(Guid mediaId, string key, CancellationToken token = default);
+    Task<bool> SetFailed(Guid mediaId, string error, CancellationToken token = default);
 }

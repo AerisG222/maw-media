@@ -1,13 +1,9 @@
 using System.Security.Cryptography;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using MawMedia.Models;
 using MawMedia.Services;
 using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using NodaTime;
-using NodaTime.Serialization.SystemTextJson;
 
 namespace MawMedia.Jobs.ArchiveUploads;
 
@@ -29,10 +25,10 @@ public sealed record ArchivePass(
 // docs/content-management.md, section 5.3, and views/media.upload_to_archive.sql for which those are.
 //
 //   {prefix}/{user id}/{year}/{date}/{upload id}/{name it came with}
-//   {prefix}/{user id}/{year}/{date}/{upload id}/upload.json              who, when and where
 //
-// as on the server, but for the name.  one at a time, and each is noted as soon as it is there, so a pass that
-// is stopped loses nothing but the one it was at.
+// which is kept with the media (archive_key), as the database is what says whose it is and what became of it.
+// one at a time, and each is noted as soon as it is there, so a pass that is stopped loses nothing but the one
+// it was at.
 //
 //   - a file that is gone, or is no longer what was uploaded, is a failure of its own, and the others go on.  a
 //     broken file is not to be kept as if it were the original;
@@ -41,17 +37,7 @@ public sealed record ArchivePass(
 internal sealed class UploadArchiver
     : IUploadArchiver
 {
-    // no upload is called this, as it is neither a photo nor a video
-    internal const string DETAILS = "upload.json";
-
     const int BUFFER_BYTES = 128 * 1024;
-
-    // for people to read: names as they are, rather than escaped
-    static readonly JsonSerializerOptions _json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    }.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
 
     readonly ILogger<UploadArchiver> _log;
     readonly IUploadArchiveRepository _repository;
@@ -95,26 +81,28 @@ internal sealed class UploadArchiver
             if (await FindProblem(upload, token) is { } problem)
             {
                 _log.LogError("Upload {Upload} can not be archived: {Problem}", upload.Id, problem);
-                await _repository.SetFailed(upload.Id, problem, token);
+                await _repository.SetFailed(upload.MediaId, problem, token);
                 failed++;
                 continue;
             }
 
+            var key = KeyOf(upload);
+
             try
             {
-                await Archive(upload, token);
+                await _archive.Add(key, new FileInfo(_uploads.GetOriginalPath(upload.UserId, upload.Id)!), upload.Sha256, token);
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
                 _log.LogError(ex, "Upload {Upload} was not archived.", upload.Id);
-                await _repository.SetFailed(upload.Id, ex.Message, token);
+                await _repository.SetFailed(upload.MediaId, ex.Message, token);
                 failed++;
                 stoppedBecause = ex.Message;
                 break;
             }
 
             // it is there, so this is said even when asked to stop
-            await _repository.SetArchived(upload.Id, CancellationToken.None);
+            await _repository.SetArchived(upload.MediaId, key, CancellationToken.None);
             archived++;
             bytes += upload.FileSize;
         }
@@ -143,24 +131,7 @@ internal sealed class UploadArchiver
         }
     }
 
-    async Task Archive(UploadToArchive upload, CancellationToken token)
-    {
-        var folder = $"{_prefix}/{upload.UserId}/{DateFolder.For(upload.Id)}/{upload.Id}";
-        var file = new FileInfo(_uploads.GetOriginalPath(upload.UserId, upload.Id)!);
-
-        await _archive.Add($"{folder}/{upload.FileName}", file, upload.Sha256, token);
-
-        await _archive.Add($"{folder}/{DETAILS}", JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            upload.FileName,
-            upload.FileSize,
-            upload.FileModified,
-            Sha256 = Convert.ToHexStringLower(upload.Sha256),
-            Uploaded = upload.Created,
-            UploadedBy = new { Id = upload.UserId, Name = upload.UserName },
-            // when it was archived.  it may have been moved since
-            Category = new { Id = upload.CategoryId, Name = upload.CategoryName, Year = upload.CategoryYear },
-            upload.MediaId
-        }, _json), token);
-    }
+    // as on the server, but for the name
+    string KeyOf(UploadToArchive upload) =>
+        $"{_prefix}/{upload.UserId}/{DateFolder.For(upload.Id)}/{upload.Id}/{upload.FileName}";
 }

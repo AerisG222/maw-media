@@ -36,11 +36,11 @@ sealed class AwsS3Archiver
         });
     }
 
-    public async Task ArchiveMedia(Category category, MediaFile media)
+    public async Task<ArchivedFile> ArchiveMedia(Category category, MediaFile media)
     {
         var localPath = Path.Combine(category.LocalMediaPath, ScaleSpec.Src.Code, Path.GetFileName(media.OriginalFilepath));
 
-        await ArchiveFile(category, localPath);
+        return new ArchivedFile(media.Id, await ArchiveFile(category, localPath));
     }
 
     public async Task ArchivePp3(Category category, FileInfo pp3File)
@@ -48,14 +48,14 @@ sealed class AwsS3Archiver
         await ArchiveFile(category, pp3File.FullName);
     }
 
-    async Task ArchiveFile(Category category, string localFilePath)
+    async Task<string> ArchiveFile(Category category, string localFilePath)
     {
         if (_transfer == null)
         {
             throw new ApplicationException("You must first authenticate with AWS before trying to archive media!");
         }
 
-        var key = $"{category.EffectiveDate.Year}/{category.BaseDirectoryName}/{Path.GetFileName(localFilePath)}";
+        var key = BuildKey(category, localFilePath);
 
         var uploadRequest = new TransferUtilityUploadRequest
         {
@@ -66,7 +66,13 @@ sealed class AwsS3Archiver
         };
 
         await _transfer.UploadAsync(uploadRequest);
+
+        return key;
     }
+
+    // as its web address, without /assets and src
+    internal static string BuildKey(Category category, string file) =>
+        $"{category.EffectiveDate.Year}/{category.BaseDirectoryName}/{Path.GetFileName(file)}";
 
     static AWSCredentials LoadSsoCredentials(string profile)
     {

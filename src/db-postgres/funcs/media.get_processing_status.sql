@@ -143,8 +143,8 @@ BEGIN
                 'error', MIN(a.archive_error),
                 'oldest', to_char(MIN(a.since) AT TIME ZONE 'UTC', _instant),
                 'is_late', COALESCE(MIN(a.since) < NOW() - INTERVAL '1 day', FALSE),
-                'archived', (SELECT COUNT(1) FROM media.upload up WHERE up.archived IS NOT NULL),
-                'last_archived', (SELECT to_char(MAX(up.archived) AT TIME ZONE 'UTC', _instant) FROM media.upload up)
+                'archived', (SELECT COUNT(1) FROM media.media m WHERE m.archived IS NOT NULL),
+                'last_archived', (SELECT to_char(MAX(m.archived) AT TIME ZONE 'UTC', _instant) FROM media.media m)
             )
             FROM media.upload_to_archive a
         )

@@ -53,23 +53,12 @@ public sealed class S3ArchiveStoreTests
     }
 
     [Fact]
-    public async Task WhatIsWrittenBesideItCanBeReadAtOnce()
-    {
-        using var client = Client();
-
-        await Store(client).Add("uploads/a/upload.json", "{}"u8.ToArray(), Token);
-
-        Assert.Equal("{}"u8.ToArray(), Assert.Single(_bucket.Objects).Value);
-        Assert.Null(_bucket.StorageClass);
-    }
-
-    [Fact]
     public async Task BeingRefusedIsAFailure()
     {
         _bucket.IsClosed = true;
         using var client = Client();
 
-        var ex = await Assert.ThrowsAsync<AmazonS3Exception>(() => Store(client).Add("uploads/a/upload.json", "{}"u8.ToArray(), Token));
+        var ex = await Assert.ThrowsAsync<AmazonS3Exception>(() => Store(client).Add("uploads/a/b.jpg", new FileInfo(_file), SHA256.HashData([]), Token));
 
         Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
     }

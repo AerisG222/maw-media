@@ -31,6 +31,29 @@ sealed class SqlWriter
         await WritePostscript(sw);
     }
 
+    // where the originals are on aws.  by itself, as it is only known once they are, which is long after the rest
+    // was imported
+    public async Task GenerateArchiveSql(Category category, IEnumerable<ArchivedFile> archived)
+    {
+        using var sw = new StreamWriter(category.ArchiveSqlFile);
+
+        await WritePreamble(sw);
+
+        foreach (var file in archived)
+        {
+            await sw.WriteLineAsync(
+                $"""
+                IF NOT media.set_media_archived({SqlAsString(file.MediaId)}, {SqlString(file.Key)}, NULL) THEN
+                    RAISE EXCEPTION 'media % is not there, or was archived before', {SqlAsString(file.MediaId)};
+                END IF;
+
+                """
+            );
+        }
+
+        await WritePostscript(sw);
+    }
+
     static async Task WriteCategory(StreamWriter writer, Category category)
     {
         await writer.WriteLineAsync(

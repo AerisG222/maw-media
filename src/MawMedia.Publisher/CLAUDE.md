@@ -20,7 +20,8 @@ It was a repository of its own, maw-media-publisher, until 2026-12-31. Its histo
 - `Commands/FullProcessCommand.cs`: the whole pipeline (find, then exif, then scale, then SQL, then deploy, then
   archive). It also defines the exit codes and the parallelism limits.
 - `Finder/`: finds media. It pairs `abc.NEF` with `abc.dng` and `*.pp3`, assigns slugs and detects file clashes.
-- `Sql/`, `Deploy/`, `Archive/`: SQL generation, local or production deploy, and S3 Deep Archive.
+- `Sql/`, `Deploy/`, `Archive/`: SQL generation, local or production deploy, and S3 Deep Archive. What was archived is
+  then noted in both databases (`archive.sql`, `media.set_media_archived`), so these need that function first.
 
 What it shares with the upload processor is in `src/MawMedia.Processing`, which knows nothing of categories, web
 paths or the database:

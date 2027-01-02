@@ -498,7 +498,7 @@ function main() {
     queue "funcs/media.set_place_cover.sql"
     queue "funcs/media.set_place_parent.sql"
     queue "funcs/media.set_point_of_interest.sql"
-    queue "funcs/media.set_upload_archived.sql"
+    queue "funcs/media.set_media_archived.sql"
     queue "funcs/media.set_upload_progress.sql"
     queue "funcs/media.set_user_disabled.sql"
     queue "funcs/media.set_user_groups.sql"

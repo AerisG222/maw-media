@@ -7,7 +7,7 @@ owners and drafts (4.1, 4.2), groups people own and sharing with them (4.3, 4.4)
 are let in (4.6, 4.8), invitations (4.3), and adding photos to a category with approval (4.10). So is phase 5:
 view only links, and joining from one (4.9). Phase 6 has begun, with one
 category for each photo, uploading (5.1), and processing what is uploaded (5.2), for admins only so far. The rest is proposed; what is settled and what still needs deciding is in section 9
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 Let people other than the primary admin create categories, upload photos and videos,
 and look after them inside the application, with each person able to do only what they
@@ -1148,8 +1148,8 @@ browser / android --chunks--> api --> /media-upload + media.upload row
   copying, up to 20 GB. It also stays apart from everything `/assets` can serve: an original
   carries gps and more, and is only handed out by a route that checks who asks.
 - An upload nobody has added to for 7 days is removed, with what had arrived.
-- The archive (5.3) has the same folders, with the file under its own name, and `upload.json`
-  beside it saying who, when, and which category. So it makes sense without the database.
+- The archive (5.3) has the same folders, with the file under its own name. Where each is, is kept
+  with the media (`archive_key`), and who sent it, when, and what became of it only there.
 - The old routes, `/upload`, stay until the Android app uses the new ones. They put files directly in
   the user's folder, by name, so the two do not meet. Production had none on 2026-12-31.
 
@@ -1431,6 +1431,12 @@ Up to there it never took more than 1.1 GB. That is with `magick` going on in a 
     (`views/media.upload_to_archive.sql`). What is never shown to anybody is not worth keeping twice, and Deep Archive
     charges for 180 days at the least. The app tells the owner of a draft to keep their own copies until then. In a
     category of the library that only admins see it counts as published, as those are meant to be that way.
+  - **The database says which file there is which** (`media.media.archive_key`), and nothing is written beside them. Its
+    nightly backups are kept away from the server too, so it is not lost with that.
+  - **The library's are noted in the same place**, by the publisher, once it has sent them. Those sent before 2027 are
+    not noted yet. Each is in the bucket as its `src` file is on the web, without `/assets` and `src`:
+    `/assets/2026/hike/src/a.NEF` is `2026/hike/a.NEF`. On the dev restore every one of 174,892 has just one such file,
+    so a script can work them out, and check them against a list of what is in the bucket.
   - **What was sent stays**, whatever becomes of the photo or its category. Nobody can take it back from here.
   - **A job of its own, with a key of its own** that can only add, in one folder, and a rule on the bucket that refuses
     to replace anything. The upload processors open files from strangers, so they do not get it. Versioning of the

@@ -108,7 +108,7 @@ public class WriteAccessTests
         "claim_processing_task", "complete_processing_task", "fail_processing_task", "note_processor", "renew_processing_claim",
 
         // by the job that makes second copies, which is no person either: UploadArchiverTests
-        "set_upload_archived",
+        "set_media_archived",
 
         // for admins, with no permission for it: ProcessingTests
         "retry_processing_tasks",

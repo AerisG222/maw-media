@@ -181,6 +181,53 @@ END
 $$;
 -- 2026-12-27 - end - media can belong to somebody
 
+-- 2027-01-02 - begin - the copy of its original on aws
+-- for the library's, which the publisher sends, as for what people upload, which the archive-uploads job
+-- does.  a media has one original, so this is the one place to look.
+--
+--   archived       when it was sent.  it stays whatever becomes of the media or its category, as the copy does
+--   archive_key    what it is called in the bucket, folders included, and the only thing that says what a
+--                  file there is
+--   archive_error  why it was not sent, the last time that was tried
+--
+-- a library media with none of these may well have a copy: they were not noted before this
+ALTER TABLE media.media
+    ADD COLUMN IF NOT EXISTS archived TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS archive_key TEXT,
+    ADD COLUMN IF NOT EXISTS archive_error TEXT;
+
+DO
+$$
+BEGIN
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.media'::regclass
+            AND conname = 'uq_media_media$archive_key'
+    )
+    THEN
+        ALTER TABLE media.media
+        ADD CONSTRAINT uq_media_media$archive_key
+        UNIQUE (archive_key);
+    END IF;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'media.media'::regclass
+            AND conname = 'ck_media_media$archived'
+    )
+    THEN
+        ALTER TABLE media.media
+        ADD CONSTRAINT ck_media_media$archived
+        CHECK ((archived IS NULL) = (archive_key IS NULL));
+    END IF;
+END
+$$;
+-- 2027-01-02 - end - the copy of its original on aws
+
 GRANT INSERT, UPDATE, SELECT
 ON media.media
 TO maw_media;

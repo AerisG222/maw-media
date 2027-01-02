@@ -6,7 +6,6 @@ using MawMedia.Models;
 using MawMedia.Services.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
-using NodaTime;
 using Npgsql;
 
 namespace MawMedia.Services.Tests;
@@ -76,27 +75,35 @@ public sealed class UploadArchiverTests
         var second = await Received(conn, u.Friend, u.Category, u.Spare.Id);
 
         // what went wrong waits for the others
-        Assert.True(await Set(first, "no answer"));
+        Assert.True(await Set(u.Open.Id, "no answer"));
         Assert.Equal([second, first], await Waiting(conn, u));
 
-        Assert.True(await Set(first, null));
+        Assert.Null(await Key(u.Open.Id));
+
+        Assert.True(await Set(u.Open.Id, null));
+        Assert.Equal($"uploads/{u.Open.Id}", await Key(u.Open.Id));
         Assert.Equal([second], await Waiting(conn, u));
-        Assert.Null(await conn.ExecuteScalarAsync<string?>("SELECT archive_error FROM media.upload WHERE id = @first;", new { first }));
+        Assert.Null(await conn.ExecuteScalarAsync<string?>("SELECT archive_error FROM media.media WHERE id = @id;", new { id = u.Open.Id }));
 
         // and nothing takes that back
-        Assert.False(await Set(first, "too late"));
+        Assert.False(await Set(u.Open.Id, "too late"));
         Assert.False(await Set(Guid.CreateVersion7(), null));
         Assert.Equal([second], await Waiting(conn, u));
 
+        Assert.Equal($"uploads/{u.Open.Id}", await Key(u.Open.Id));
+
         Task<bool> Set(Guid id, string? error) =>
-            conn.ExecuteScalarAsync<bool>("SELECT media.set_upload_archived(@id, @error);", new { id, error });
+            conn.ExecuteScalarAsync<bool>("SELECT media.set_media_archived(@id, @key, @error);", new { id, key = error == null ? $"uploads/{id}" : null, error });
+
+        Task<string?> Key(Guid id) =>
+            conn.ExecuteScalarAsync<string?>("SELECT archive_key FROM media.media WHERE id = @id;", new { id });
     });
 
     [Fact]
     public async Task AdminsSeeWhatHasNoCopyYet() => await Run(async (conn, u) =>
     {
         // those of other tests
-        await conn.ExecuteAsync("UPDATE media.upload SET archived = NOW() - INTERVAL '1 year';");
+        await conn.ExecuteAsync("UPDATE media.media m SET archived = NOW() - INTERVAL '1 year', archive_key = m.id::TEXT FROM media.upload_to_archive a WHERE a.media_id = m.id;");
         Assert.Equal((0, 0, false), await Status());
 
         var upload = await Received(conn, u.Friend, u.Category, u.Open.Id);
@@ -119,7 +126,7 @@ public sealed class UploadArchiverTests
             SET LOCAL ROLE svc_maw_media;
             """,
             new { category = u.Category });
-        await conn.ExecuteAsync("SELECT media.set_upload_archived(@upload, 'no answer');", new { upload });
+        await conn.ExecuteAsync("SELECT media.set_media_archived(@media, NULL, 'no answer');", new { media = u.Open.Id });
         Assert.Equal((1, 1, true), await Status());
 
         // nor is anything when a link made just now is all that shows it
@@ -153,38 +160,28 @@ public sealed class UploadArchiverTests
         var repository = new UploadArchiveRepository(new FakeLogger<UploadArchiveRepository>(), own);
 
         var upload = Assert.Single(await repository.GetWaiting(Token), w => w.Id == id);
-        Assert.Equal((u.Friend, u.Open.Id, u.Category, "Überraschung.jpg", (short)2001), (upload.UserId, upload.MediaId, upload.CategoryId, upload.FileName, upload.CategoryYear));
+        Assert.Equal((u.Friend, u.Open.Id, "Überraschung.jpg", 10L), (upload.UserId, upload.MediaId, upload.FileName, upload.FileSize));
         Assert.Equal(id.ToByteArray(), upload.Sha256);
 
-        Assert.True(await repository.SetFailed(id, "no answer", Token));
-        Assert.True(await repository.SetArchived(id, Token));
+        Assert.True(await repository.SetFailed(u.Open.Id, "no answer", Token));
+        Assert.True(await repository.SetArchived(u.Open.Id, $"uploads/{id}", Token));
         Assert.DoesNotContain(await repository.GetWaiting(Token), w => w.Id == id);
     }
 
     // ------------------------------------------------------------------ a pass
 
     [Fact]
-    public async Task EachIsKeptUnderItsOwnNameWithWhatItIs()
+    public async Task EachIsKeptUnderItsOwnNameWhichIsNoted()
     {
         var upload = await OnDisk("Überraschung.jpg", [1, 2, 3]);
         var (archive, repository) = (new FakeArchive(), new FakeRepository([upload]));
 
         Assert.Equal(new ArchivePass(1, 1, 3, 0, null), await Archiver(archive, repository).RunAsync(Token));
 
-        var folder = $"uploads/{upload.UserId}/{DateFolder.For(upload.Id)}/{upload.Id}";
-        Assert.Equal([$"{folder}/Überraschung.jpg", $"{folder}/upload.json"], archive.Added.Keys);
-        Assert.Equal([1, 2, 3], archive.Added[$"{folder}/Überraschung.jpg"]);
-
-        var text = System.Text.Encoding.UTF8.GetString(archive.Added[$"{folder}/upload.json"]);
-        var details = JsonSerializer.Deserialize<JsonElement>(text);
-
-        // for people to read
-        Assert.Contains("Überraschung.jpg", text, StringComparison.Ordinal);
-        Assert.Equal("Ann", details.GetProperty("uploadedBy").GetProperty("name").GetString());
-        Assert.Equal("Hike", details.GetProperty("category").GetProperty("name").GetString());
-        Assert.Equal("2027-07-04T12:00:00Z", details.GetProperty("uploaded").GetString());
-        Assert.Equal(Convert.ToHexStringLower(upload.Sha256), details.GetProperty("sha256").GetString());
-        Assert.Equal([(upload.Id, null)], repository.Noted);
+        var (key, content) = Assert.Single(archive.Added);
+        Assert.Equal($"uploads/{upload.UserId}/{DateFolder.For(upload.Id)}/{upload.Id}/Überraschung.jpg", key);
+        Assert.Equal([1, 2, 3], content);
+        Assert.Equal([(upload.MediaId, key, null)], repository.Noted);
     }
 
     // what is no longer as it was sent is not to be kept as if it were
@@ -204,7 +201,7 @@ public sealed class UploadArchiverTests
         Assert.Equal((1, 2, null), (pass.Archived, pass.Failed, pass.StoppedBecause));
         Assert.All(archive.Added.Keys, key => Assert.Contains(fine.Id.ToString(), key, StringComparison.Ordinal));
         Assert.Equal(
-            [(gone.Id, "The file is not on the server any more."), (broken.Id, "The file is not what was uploaded any more."), (fine.Id, null)],
+            [(gone.MediaId, null, "The file is not on the server any more."), (broken.MediaId, null, "The file is not what was uploaded any more."), (fine.MediaId, Assert.Single(archive.Added).Key, null)],
             repository.Noted);
     }
 
@@ -234,13 +231,10 @@ public sealed class UploadArchiverTests
         {
             Id = Guid.CreateVersion7(),
             UserId = Guid.CreateVersion7(),
-            UserName = "Ann",
-            CategoryName = "Hike",
-            CategoryYear = 2027,
+            MediaId = Guid.CreateVersion7(),
             FileName = name,
             FileSize = content.Length,
-            Sha256 = SHA256.HashData(content),
-            Created = Instant.FromUtc(2027, 7, 4, 12, 0)
+            Sha256 = SHA256.HashData(content)
         };
 
         store.Create(upload.UserId, upload.Id);
@@ -277,7 +271,7 @@ public sealed class UploadArchiverTests
             new { category = u.Category, group = u.OutsiderGroup, friend = u.Friend });
 
     static async Task<IReadOnlyList<Guid>> Waiting(NpgsqlConnection conn, Universe u) =>
-        [.. await conn.QueryAsync<Guid>("SELECT id FROM media.get_uploads_to_archive() WHERE category_id = @category;", new { category = u.Category })];
+        [.. await conn.QueryAsync<Guid>("SELECT a.id FROM media.get_uploads_to_archive() WITH ORDINALITY a INNER JOIN media.upload up ON up.id = a.id WHERE up.category_id = @category ORDER BY a.ordinality;", new { category = u.Category })];
 
     async Task Run(Func<NpgsqlConnection, Universe, Task> test)
     {
@@ -294,17 +288,17 @@ public sealed class UploadArchiverTests
     sealed class FakeRepository(IReadOnlyList<UploadToArchive> waiting)
         : IUploadArchiveRepository
     {
-        public List<(Guid Id, string? Error)> Noted { get; } = [];
+        public List<(Guid Id, string? Key, string? Error)> Noted { get; } = [];
 
         public Task<IReadOnlyList<UploadToArchive>> GetWaiting(CancellationToken token = default) => Task.FromResult(waiting);
 
-        public Task<bool> SetArchived(Guid uploadId, CancellationToken token = default) => Note(uploadId, null);
+        public Task<bool> SetArchived(Guid mediaId, string key, CancellationToken token = default) => Note(mediaId, key, null);
 
-        public Task<bool> SetFailed(Guid uploadId, string error, CancellationToken token = default) => Note(uploadId, error);
+        public Task<bool> SetFailed(Guid mediaId, string error, CancellationToken token = default) => Note(mediaId, null, error);
 
-        Task<bool> Note(Guid id, string? error)
+        Task<bool> Note(Guid id, string? key, string? error)
         {
-            Noted.Add((id, error));
+            Noted.Add((id, key, error));
             return Task.FromResult(true);
         }
     }
@@ -315,18 +309,14 @@ public sealed class UploadArchiverTests
         public OrderedDictionary<string, byte[]> Added { get; } = [];
         public string? Refusal { get; init; }
 
-        public async Task Add(string key, FileInfo file, byte[] sha256, CancellationToken token) =>
-            await Add(key, await File.ReadAllBytesAsync(file.FullName, token), token);
-
-        public Task Add(string key, byte[] content, CancellationToken token)
+        public async Task Add(string key, FileInfo file, byte[] sha256, CancellationToken token)
         {
             if (Refusal != null)
             {
                 throw new InvalidOperationException(Refusal);
             }
 
-            Added.Add(key, content);
-            return Task.CompletedTask;
+            Added.Add(key, await File.ReadAllBytesAsync(file.FullName, token));
         }
     }
 }

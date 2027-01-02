@@ -1,22 +1,21 @@
 using System.Runtime.InteropServices;
-using MawMedia.Publisher.Models;
 
 namespace MawMedia.Publisher.Sql;
 
 sealed class ScriptWriter
 {
-    public async Task WriteRunnerScript(Category category)
+    public async Task WriteRunnerScript(string scriptFile, string sqlFile)
     {
-        if (File.Exists(category.ScriptFile))
+        if (File.Exists(scriptFile))
         {
-            File.Move(category.ScriptFile, $"{category.ScriptFile}.old");
+            File.Move(scriptFile, $"{scriptFile}.old");
         }
 
         StreamWriter? writer = null;
 
         try
         {
-            writer = new StreamWriter(category.ScriptFile);
+            writer = new StreamWriter(scriptFile);
 
             await writer.WriteLineAsync(
                 """
@@ -32,7 +31,7 @@ sealed class ScriptWriter
 
                 """);
 
-            await WriteRunScript(writer, category.SqlFile);
+            await WriteRunScript(writer, sqlFile);
         }
         finally
         {
@@ -44,10 +43,10 @@ sealed class ScriptWriter
 
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
                 {
-                    var currMode = File.GetUnixFileMode(category.ScriptFile);
+                    var currMode = File.GetUnixFileMode(scriptFile);
                     var newMode = currMode | UnixFileMode.UserExecute;
 
-                    File.SetUnixFileMode(category.ScriptFile, newMode);
+                    File.SetUnixFileMode(scriptFile, newMode);
                 }
             }
         }

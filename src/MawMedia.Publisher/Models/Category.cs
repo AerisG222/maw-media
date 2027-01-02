@@ -24,6 +24,11 @@ public class Category
     public string RemoteMediaPath => Path.Combine(RemoteYearPath, BaseDirectoryName);
     public string SqlFile => Path.Combine(SourceDirectory, "category.sql");
     public string ScriptFile => Path.Combine(SourceDirectory, "import.sh");
+
+    // once archived, by when the source directory has been moved
+    public string ArchiveSqlFile => Path.Combine(LocalMediaPath, "archive.sql");
+    public string ArchiveScriptFile => Path.Combine(LocalMediaPath, "archive.sh");
+
     public string Slug => SlugHelper.MakeSafeSlug(Name);
 
     public Category(

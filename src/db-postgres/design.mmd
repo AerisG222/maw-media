@@ -253,6 +253,9 @@ erDiagram
         NUMERIC(8_6) exif_latitude "generated from metadata"
         NUMERIC(9_6) exif_longitude "generated from metadata"
         UUID owner_id FK "null = in the library"
+        TIMESTAMPTZ archived "nullable, when its original was sent to aws"
+        TEXT archive_key UK "nullable, what that is called in the bucket"
+        TEXT archive_error "nullable, why it was not sent"
     }
 
     file {
@@ -282,8 +285,6 @@ erDiagram
         TEXT source_id "nullable, unique with user_id and source"
         JSONB source_metadata "nullable"
         UUID media_id FK "nullable, what was made of it"
-        TIMESTAMPTZ archived "nullable, when its second copy was made"
-        TEXT archive_error "nullable, why it has none"
         TIMESTAMPTZ created
         TIMESTAMPTZ modified
     }

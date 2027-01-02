@@ -332,6 +332,38 @@ internal sealed class FullProcessCommand
 
     static async Task ArchiveMedia(Category category)
     {
+        var archived = new ConcurrentBag<ArchivedFile>();
+
+        try
+        {
+            await ArchiveMedia(category, archived);
+        }
+        catch (Exception ex) when (!archived.IsEmpty)
+        {
+            // what did get there is noted all the same
+            AnsiConsole.MarkupLineInterpolated($"[bold red]!!** Only {archived.Count} of {category.Media.Count()} files were archived: {ex.Message} **!![/]");
+            await NoteArchived(category, archived);
+
+            throw;
+        }
+
+        await NoteArchived(category, archived);
+    }
+
+    // production first, as the other can be restored from that
+    static async Task NoteArchived(Category category, ConcurrentBag<ArchivedFile> archived)
+    {
+        AnsiConsole.MarkupLine("[green] Noting where the originals are in the databases[/]");
+
+        await _sqlWriter.GenerateArchiveSql(category, archived);
+        await _scriptWriter.WriteRunnerScript(category.ArchiveScriptFile, category.ArchiveSqlFile);
+
+        await _productionDeployer.NoteArchived(category);
+        await _localDeployer.NoteArchived(category);
+    }
+
+    static async Task ArchiveMedia(Category category, ConcurrentBag<ArchivedFile> archived)
+    {
         var pp3Archive = new FileInfo(Path.Combine(category.LocalMediaPath, ScaleSpec.Src.Code, LocalDeployer.PP3_ZIP));
 
         // note: authenticate does not block, so the progress and spinner will appear from 3 lines down and look
@@ -357,7 +389,7 @@ internal sealed class FullProcessCommand
                 {
                     token.ThrowIfCancellationRequested();
 
-                    await _archiver.ArchiveMedia(category, media);
+                    archived.Add(await _archiver.ArchiveMedia(category, media));
 
                     lock (_lock)
                     {
@@ -377,7 +409,7 @@ internal sealed class FullProcessCommand
     static async Task GenerateSql(Category category)
     {
         await _sqlWriter.GenerateSql(category);
-        await _scriptWriter.WriteRunnerScript(category);
+        await _scriptWriter.WriteRunnerScript(category.ScriptFile, category.SqlFile);
     }
 
     static bool PrintParametersAndContinue(Category category)

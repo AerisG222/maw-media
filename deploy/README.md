@@ -197,9 +197,21 @@ To turn it on, which is for production only, as what is sent can not be taken ba
 
 Admin, Processing shows how many are not in AWS yet, and warns when one has waited for a day.
 
-**Getting something back**: find it in `uploads/{user id}/{year}/{date}/{upload id}/`. `upload.json` beside each says who
-sent it, when, and for which category, and can be read at once. The original has to be restored first, in the S3
-console or with `aws s3api restore-object`, which takes up to two days. Use an account of your own, as the key can not.
+**Getting something back**: the database says where each is, by the name it was sent with, or by the id of the photo
+or video. That goes for the library's too, but for those published before 2027, which were not noted:
+
+```sql
+SELECT m.id, m.archive_key, m.archived, c.year, c.name AS category, u.name AS sent_by
+FROM media.media m
+LEFT JOIN media.category_media cm ON cm.media_id = m.id
+LEFT JOIN media.category c ON c.id = cm.category_id
+LEFT JOIN media.upload up ON up.media_id = m.id
+LEFT JOIN media.user u ON u.id = up.user_id
+WHERE m.archive_key ILIKE '%dsc_1234%';
+```
+
+It has to be restored first, in the S3 console or with `aws s3api restore-object`, which takes up to two days. Use an
+account of your own, as the key can not.
 
 ## Upload processors
 

@@ -9,7 +9,41 @@ public class ProductionDeployer
 {
     public async Task Deploy(Category category)
     {
-        using var client = new SshClient(
+        using var client = Connect(category);
+
+        AnsiConsole.MarkupLineInterpolated($"[green] Copying files to {category.RemoteServer}[/]");
+        EnsureRemoteAssetYearDirectoryExists(category, client);
+        await CopyAssetsToRemote(category);
+
+        AnsiConsole.MarkupLineInterpolated($"[green] Applying SQL updates to {category.RemoteServer}[/]");
+        ApplySqlScripts(category, client, category.ScriptFile, category.SqlFile);
+
+        client.Disconnect();
+    }
+
+    // says where the originals are on aws
+    public async Task NoteArchived(Category category)
+    {
+        using var client = Connect(category);
+
+        await Cli
+            .Wrap("rsync")
+            .WithArguments([
+                "-ah",
+                category.ArchiveScriptFile,
+                category.ArchiveSqlFile,
+                $"{category.RemoteUsername}@{category.RemoteServer}:{category.RemoteMediaPath}/"
+            ])
+            .ExecuteAsync();
+
+        ApplySqlScripts(category, client, category.ArchiveScriptFile, category.ArchiveSqlFile);
+
+        client.Disconnect();
+    }
+
+    static SshClient Connect(Category category)
+    {
+        var client = new SshClient(
             category.RemoteServer,
             category.RemoteUsername,
             new PrivateKeyFile(category.SshPrivateKeyFile)
@@ -17,14 +51,7 @@ public class ProductionDeployer
 
         client.Connect();
 
-        AnsiConsole.MarkupLineInterpolated($"[green] Copying files to {category.RemoteServer}[/]");
-        EnsureRemoteAssetYearDirectoryExists(category, client);
-        await CopyAssetsToRemote(category);
-
-        AnsiConsole.MarkupLineInterpolated($"[green] Applying SQL updates to {category.RemoteServer}[/]");
-        ApplySqlScripts(category, client);
-
-        client.Disconnect();
+        return client;
     }
 
     static void EnsureRemoteAssetYearDirectoryExists(Category category, SshClient client)
@@ -46,11 +73,11 @@ public class ProductionDeployer
             .ExecuteAsync();
     }
 
-    static void ApplySqlScripts(Category category, SshClient client)
+    static void ApplySqlScripts(Category category, SshClient client, string scriptFile, string sqlFile)
     {
         var dir = ShellQuote(category.RemoteMediaPath);
-        var script = ShellQuote(Path.GetFileName(category.ScriptFile));
-        var sql = ShellQuote(Path.GetFileName(category.SqlFile));
+        var script = ShellQuote(Path.GetFileName(scriptFile));
+        var sql = ShellQuote(Path.GetFileName(sqlFile));
 
         // the import script runs psql w/ ON_ERROR_STOP, so a failed import returns a non-zero exit status.  if it
         // fails, leave the script and sql on the server so the import can be fixed / re-run manually.

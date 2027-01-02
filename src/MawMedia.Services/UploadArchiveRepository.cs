@@ -19,9 +19,9 @@ public sealed class UploadArchiveRepository
     public async Task<IReadOnlyList<UploadToArchive>> GetWaiting(CancellationToken token = default) =>
         (await Query<UploadToArchive>("SELECT * FROM media.get_uploads_to_archive();", null, token)).ToList();
 
-    public Task<bool> SetArchived(Guid uploadId, CancellationToken token = default) =>
-        ExecuteScalarInTransaction<bool>("SELECT media.set_upload_archived(@uploadId);", new { uploadId }, token);
+    public Task<bool> SetArchived(Guid mediaId, string key, CancellationToken token = default) =>
+        ExecuteScalarInTransaction<bool>("SELECT media.set_media_archived(@mediaId, @key, NULL);", new { mediaId, key }, token);
 
-    public Task<bool> SetFailed(Guid uploadId, string error, CancellationToken token = default) =>
-        ExecuteScalarInTransaction<bool>("SELECT media.set_upload_archived(@uploadId, @error);", new { uploadId, error }, token);
+    public Task<bool> SetFailed(Guid mediaId, string error, CancellationToken token = default) =>
+        ExecuteScalarInTransaction<bool>("SELECT media.set_media_archived(@mediaId, NULL, @error);", new { mediaId, error }, token);
 }

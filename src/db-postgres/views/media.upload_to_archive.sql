@@ -22,7 +22,7 @@ SELECT
     up.file_modified,
     up.sha256,
     up.created,
-    up.archive_error,
+    m.archive_error,
     GREATEST(
         cm.created,
         (
@@ -45,13 +45,14 @@ SELECT
         )
     ) AS since
 FROM media.upload up
+INNER JOIN media.media m
+    ON m.id = up.media_id
 INNER JOIN media.category_media cm
-    ON cm.media_id = up.media_id
+    ON cm.media_id = m.id
 INNER JOIN media.category c
     ON c.id = cm.category_id
 WHERE up.status = 'received'
-    AND up.archived IS NULL
-    AND up.media_id IS NOT NULL
+    AND m.archived IS NULL
     AND
     (
         c.owner_id IS NULL

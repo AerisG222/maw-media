@@ -5,5 +5,4 @@ namespace MawMedia.Jobs.ArchiveUploads;
 internal interface IArchiveStore
 {
     Task Add(string key, FileInfo file, byte[] sha256, CancellationToken token);
-    Task Add(string key, byte[] content, CancellationToken token);
 }

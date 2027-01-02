@@ -82,21 +82,6 @@ internal sealed class S3ArchiveStore
         }, token);
     });
 
-    public Task Add(string key, byte[] content, CancellationToken token) => UnlessThere(async () =>
-    {
-        using var stream = new MemoryStream(content);
-
-        await _client.PutObjectAsync(new PutObjectRequest
-        {
-            BucketName = _bucket,
-            Key = key,
-            InputStream = stream,
-            ContentType = "application/json",
-            // not as the file beside it, so that it can be read without waiting for two days
-            IfNoneMatch = NOT_TAKEN
-        }, token);
-    });
-
     static async Task UnlessThere(Func<Task> add)
     {
         try

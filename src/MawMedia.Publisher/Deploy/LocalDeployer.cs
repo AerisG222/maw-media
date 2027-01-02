@@ -36,14 +36,17 @@ public class LocalDeployer
             ])
             .ExecuteAsync();
 
-        await RunLocalImport(category, category.LocalMediaPath);
+        await RunLocalImport(category.ScriptFile, category.LocalMediaPath);
     }
 
-    static async Task RunLocalImport(Category category, string dstDir)
+    public Task NoteArchived(Category category) =>
+        RunLocalImport(category.ArchiveScriptFile, category.LocalMediaPath);
+
+    static async Task RunLocalImport(string scriptFile, string dstDir)
     {
         const int maxAttempts = 5;
         var attempt = 1;
-        var script = Path.Combine(dstDir, Path.GetFileName(category.ScriptFile));
+        var script = Path.Combine(dstDir, Path.GetFileName(scriptFile));
 
         while (attempt <= maxAttempts)
         {
